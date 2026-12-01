@@ -9,6 +9,7 @@ const candidate = process.cwd(), baseline = path.resolve(process.argv[2])
 const { chromium } = await import(pathToFileURL(path.join(process.argv[3], 'index.mjs')))
 const platform = path.resolve(process.argv[4]), output = path.resolve(process.argv[5])
 const behaviorOnly = process.argv.includes('--behavior-only')
+const editingFeasibility = process.argv.includes('--editing-feasibility-only')
 const ownerOf = id => id?.replaceAll('\\', '/').startsWith(baseline.replaceAll('\\', '/')) ? baseline : candidate
 const aliases = {
   react: path.join(candidate, 'packages/grid-react/node_modules/react'),
@@ -68,12 +69,22 @@ const results = [], errors = []
 try {
   for (const framework of ['react', 'vue', 'angular']) {
     // Alternate ordering to reduce systematic warmup/order bias.
-    for (const variant of framework === 'vue' ? ['candidate', 'baseline'] : ['baseline', 'candidate']) {
+    for (const variant of editingFeasibility ? ['candidate'] : framework === 'vue' ? ['candidate', 'baseline'] : ['baseline', 'candidate']) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
       page.on('pageerror', error => { errors.push({ framework, variant, message: error.message }); console.error(framework, variant, error.message) })
       page.setDefaultTimeout(60000)
       await page.goto(`http://127.0.0.1:5214/a1.html?framework=${framework}&variant=${variant}`)
       await page.waitForFunction(() => window.a1Ready, null, { timeout: 60000 })
+      if (editingFeasibility) {
+        const pairing = await page.evaluate(async framework => {
+          const { proveEditingPairing } = await import('/scripts/adapter-sync/editing-feasibility.mjs')
+          return proveEditingPairing(framework)
+        }, framework)
+        results.push({ framework, variant, pairing })
+        console.log(framework, JSON.stringify(pairing))
+        await page.close()
+        continue
+      }
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Performance.enable')
       for (const count of behaviorOnly ? [] : [10000, 30000, 100000]) {
@@ -98,8 +109,11 @@ try {
     }
   }
   fs.mkdirSync(path.dirname(output), { recursive: true })
-  fs.writeFileSync(output, JSON.stringify({ browser: browser.version(), node: process.version, baseline, candidate, notes: 'Source adapters; Angular JIT with real bootstrapApplication/change detection. 120 columns use accessors over compact rows. Default public inputs only. CPU update includes framework flush and Lit updateComplete, excludes two-frame waits. Transform timers instrument both versions equally. Heap is whole-page before/after, not retained allocation or leak evidence. Each cell is isolated by a fresh page per framework/version; GC before workloads, natural GC during each workload.', results, errors }, null, 2))
+  const notes = editingFeasibility
+    ? 'Test-only hosts exercise the adapter synchronization boundaries in Chromium with exact data and marker identity. The baseline adapters do not expose editing inputs.'
+    : 'Source adapters; Angular JIT with real bootstrapApplication/change detection. 120 columns use accessors over compact rows. Default public inputs only. CPU update includes framework flush and Lit updateComplete, excludes two-frame waits. Transform timers instrument both versions equally. Heap is whole-page before/after, not retained allocation or leak evidence. Each cell is isolated by a fresh page per framework/version; GC before workloads, natural GC during each workload.'
+  fs.writeFileSync(output, JSON.stringify({ browser: browser.version(), node: process.version, baseline, candidate, notes, results, errors }, null, 2))
   if (errors.length) throw new Error(JSON.stringify(errors))
-  const failures = results.filter(result => result.variant === 'candidate' && (result.checks && Object.values(result.checks).some(value => value === false) || result.external?.passed === false || result.columns?.passed === false))
+  const failures = results.filter(result => result.variant === 'candidate' && (result.checks && Object.values(result.checks).some(value => value === false) || result.external?.passed === false || result.columns?.passed === false || result.pairing?.passed === false))
   if (failures.length) throw new Error(`${failures.length} candidate behavior checks failed; see ${output}`)
 } finally { await browser.close(); await server.close() }

@@ -25,7 +25,7 @@ try {
   writeFileSync(config, JSON.stringify({
     extends: resolve(root, 'tsconfig.contracts.json'),
     compilerOptions: { paths, typeRoots: [resolve(root, 'node_modules/@types')] },
-    include: [resolve(root, 'tests/contracts/legacy-compatibility.tsx')]
+    include: [resolve(root, 'tests/contracts/legacy-compatibility.tsx'), resolve(root, 'tests/contracts/editing-feasibility.ts')]
   }))
   run(process.execPath, [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', config, '--pretty', 'false'])
   console.log('Packed legacy and runtime contracts: passed')
