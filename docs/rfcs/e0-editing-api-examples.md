@@ -1,6 +1,6 @@
 # E0 — Proposed editing API and examples
 
-**Status** · All signatures and examples are proposed and require architect approval. The examples describe a future API; LitGrid v1.3.0 does not expose it. [Architecture RFC](e0-community-editing-architecture.md)
+**Status** · E0-R1. All signatures and examples are proposals for independent architecture re-review. [Architecture RFC](e0-community-editing-architecture.md)
 
 ## TypeScript proposal
 
@@ -37,19 +37,38 @@ export type GridCellChange = Readonly<{
   conflict?: GridEditConflict
 }>
 
-export type GridEditRowContext = Readonly<{
+export type GridEditRow<TRow> = unknown extends TRow ? unknown : Readonly<TRow>
+// Match GridColumn's erased adapter boundary while keeping typed callbacks strict.
+export type GridEditCallback<TRow, TArgs extends unknown[], TResult> =
+  unknown extends TRow ? { invoke(...args: TArgs): TResult }['invoke']
+    : (...args: TArgs) => TResult
+export type GridEditRowContext<TRow = unknown> = Readonly<{
   rowKey: GridRowKey
-  row: unknown
+  row: GridEditRow<TRow>
   getValue(columnKey: string): unknown
 }>
-export type GridEditCellContext = GridEditRowContext & Readonly<{
+export type GridEditCellContext<TRow = unknown> = GridEditRowContext<TRow> & Readonly<{
   address: GridEditAddress
   originalValue: unknown
   proposedValue: unknown
 }>
+export type GridValidationValue = string | number | boolean | null | undefined
+  | readonly GridValidationValue[] | { readonly [key: string]: GridValidationValue }
+export type GridEditValidationContext = Readonly<{
+  rowKey: GridRowKey
+  getValue(columnKey: string): GridValidationValue
+  fields?: GridValidationValue
+}>
+export type GridEditCellValidationContext = GridEditValidationContext & Readonly<{
+  address: GridEditAddress
+  originalValue: GridValidationValue
+  proposedValue: GridValidationValue
+}>
 export type GridEditMessage = Readonly<{ code: string; message: string; columnKey?: string }>
 export type GridEditFeedback = void | readonly GridEditMessage[]
-export type GridEditValidators<T> = Readonly<{
+export type GridEditValidators<T, TRow = unknown> = Readonly<{
+  columns?: readonly string[]
+  project?: GridEditCallback<TRow, [row: GridEditRow<TRow>], GridValidationValue>
   sync?: readonly ((context: T) => GridEditFeedback)[]
   async?: readonly ((context: T, signal: AbortSignal) => Promise<GridEditFeedback>)[]
 }>
@@ -63,15 +82,15 @@ export type GridEditRules = Readonly<{
   minLength?: number
   maxLength?: number
 }>
-export type GridEditValueOptions = Readonly<{
-  editable: boolean | ((context: GridEditCellContext) => boolean)
-  read?: (row: unknown) => unknown
-  parse?: (input: unknown, context: GridEditCellContext) => GridEditParseResult
+export type GridEditValueOptions<TRow = unknown> = Readonly<{
+  editable: boolean | GridEditCallback<TRow, [context: GridEditCellContext<TRow>], boolean>
+  read?: GridEditCallback<TRow, [row: GridEditRow<TRow>], unknown>
+  parse?: GridEditCallback<TRow, [input: unknown, context: GridEditCellContext<TRow>], GridEditParseResult>
   snapshot?: (value: unknown) => unknown
   equals?: (left: unknown, right: unknown) => boolean
   revision?: string | number
   rules?: GridEditRules
-  validators?: GridEditValidators<GridEditCellContext>
+  validators?: GridEditValidators<GridEditCellValidationContext, TRow>
 }>
 export type GridSelectValue = string | number | boolean | null
 export type GridBuiltInEditor =
@@ -80,7 +99,10 @@ export type GridBuiltInEditor =
   | { kind: 'select'; options: readonly Readonly<{ value: GridSelectValue; label: string }>[] }
 
 // Web package. The factory runs once per mount, including each explicit resume.
-export type GridEditorContext = GridEditCellContext & Readonly<{
+export type GridEditorContext = Readonly<{
+  address: GridEditAddress
+  originalValue: unknown
+  proposedValue: unknown
   rawInput: unknown
   label: string
   busy: boolean
@@ -105,15 +127,27 @@ export type GridEditorFactory = (
   actions: GridEditorActions,
   signal: AbortSignal,
 ) => GridEditorInstance
-export type GridColumnEditing = GridEditValueOptions & Readonly<{
+export type GridColumnEditing<TRow = unknown> = GridEditValueOptions<TRow> & Readonly<{
   editor?: GridBuiltInEditor | { kind: 'custom'; create: GridEditorFactory }
 }>
 
+export type GridEditPublicationToken = Readonly<{ transactionId: string; attemptId: string }>
+export type GridEditLocalPublication = Readonly<{
+  kind: 'local'
+  token: GridEditPublicationToken
+  data: unknown[]
+}>
+export type GridEditPublication = GridEditLocalPublication | Readonly<{
+  kind: 'external'
+  token: GridEditPublicationToken
+  state: GridExternalState
+}>
 export type GridEditPersistRequest = Readonly<{
   mode: GridEditMode
   scopeKey?: GridRowKey
   transactionId: string
   attemptId: string
+  publicationToken: GridEditPublicationToken
   changes: readonly GridCellChange[]
   signal: AbortSignal
 }>
@@ -126,14 +160,43 @@ export type GridEditRejected = Readonly<{
   issues?: readonly GridEditIssue[]
   conflicts?: readonly GridEditConflict[]
 }>
-export type GridEditingOptions = Readonly<{
+export type GridEditIndeterminate = Readonly<{
+  status: 'indeterminate'
+  reason: 'transport' | 'partial-application' | 'timeout' | 'unconfirmed'
+  issues?: readonly GridEditIssue[]
+}>
+export type GridEditPersistenceOutcome = GridEditAccepted | GridEditRejected | GridEditIndeterminate
+export type GridEditRecoveryOutcome = GridEditPersistenceOutcome | Readonly<{ status: 'partial-reconciled' }>
+export type GridEditRecoveryState = Readonly<{
+  transactionId: string
+  attemptId: string
+  phase: 'awaiting-publication' | 'recovery' | 'abandoned'
+  outcome: 'accepted' | 'indeterminate' | 'rejected' | 'partial-reconciled'
+  receipt?: GridEditAccepted
+  cause?: 'publication-delayed' | 'publication-mismatch' | 'reload-failed'
+    | 'row-missing' | 'schema-changed' | 'invalid-receipt' | GridEditIndeterminate['reason']
+  affectedRows: readonly GridRowKey[]
+  reconciling: boolean
+}>
+export type GridEditReconcileRequest = GridEditPersistRequest & Readonly<{
+  recovery: GridEditRecoveryState
+}>
+export type GridEditRecoveryCommand = Readonly<{
+  transactionId: string
+  action: 'reconcile' | 'abandon' | 'retry'
+}>
+export type GridEditingOptions<TRow = unknown> = Readonly<{
   mode: GridEditMode
   scopeKey?: GridRowKey
-  rowVersion?: (row: unknown) => string | number | undefined
-  rowValidators?: GridEditValidators<GridEditRowContext>
+  rowVersion?: GridEditCallback<TRow, [row: GridEditRow<TRow>], string | number | undefined>
+  rowValidators?: GridEditValidators<GridEditValidationContext, TRow>
   onCommit: (
     request: GridEditPersistRequest,
-  ) => GridEditAccepted | GridEditRejected | Promise<GridEditAccepted | GridEditRejected>
+  ) => GridEditPersistenceOutcome | Promise<GridEditPersistenceOutcome>
+  onReconcile?: (
+    request: GridEditReconcileRequest,
+  ) => GridEditRecoveryOutcome | void | Promise<GridEditRecoveryOutcome | void>
+  allowIdempotentRetry?: boolean // E3, explicitly supported by the application
 }>
 
 export type GridEditCommitResult =
@@ -144,17 +207,20 @@ export type GridEditCommitResult =
       issues: readonly GridEditIssue[]
       conflicts: readonly GridEditConflict[]
     }>
-  | Readonly<{ status: 'committed' | 'saving' | 'awaiting-publication' | 'superseded'; attemptId: string }>
-  | Readonly<{ status: 'failed'; attemptId: string; issues: readonly GridEditIssue[] }>
+  | Readonly<{ status: 'committed' | 'saving' | 'superseded' | 'reconciled'; attemptId: string }>
+  | Readonly<{ status: 'awaiting-publication' | 'recovery' | 'abandoned'; recovery: GridEditRecoveryState }>
+  | Readonly<{ status: 'rejected'; attemptId: string; issues: readonly GridEditIssue[] }>
 
 export type GridEditingState = Readonly<{
   mode: GridEditMode
+  requestedMode?: GridEditMode
   batchOpen: boolean
   active: Readonly<{ address: GridEditAddress; suspended: boolean }> | null
-  phase: 'idle' | 'editing' | 'saving' | 'awaiting-publication' | 'conflicted'
+  phase: 'idle' | 'editing' | 'saving' | 'awaiting-publication' | 'recovery' | 'conflicted'
   dirtyCellCount: number
   dirtyRowCount: number
   issues: readonly GridEditIssue[]
+  recovery: readonly GridEditRecoveryState[]
 }>
 export interface GridEditingApi {
   getState(): GridEditingState
@@ -162,6 +228,8 @@ export interface GridEditingApi {
   resumeEdit(): boolean
   cancelEdit(): boolean
   commitEdit(): Promise<GridEditCommitResult>
+  publish(publication: GridEditPublication): boolean
+  recover(command: GridEditRecoveryCommand): Promise<GridEditCommitResult>
   beginBatch(): boolean
   getPendingChanges(): readonly GridCellChange[]
   revertChange(address: GridEditAddress): boolean
@@ -177,6 +245,8 @@ export type GridEditingEvent = Readonly<
   | { type: 'end'; address: GridEditAddress; reason: 'staged' | 'committed' | 'cancelled' | 'suspended' | 'invalidated' }
   | { type: 'batch'; action: 'opened' | 'discarded' | 'committed' }
   | { type: 'commit'; result: GridEditCommitResult }
+  | { type: 'recovery'; recovery: GridEditRecoveryState }
+  | { type: 'abandon'; recovery: GridEditRecoveryState; changes: readonly GridCellChange[] }
 >
 
 export interface GridEditingCapability {
@@ -185,34 +255,75 @@ export interface GridEditingCapability {
 export declare function getGridEditing(handle: unknown): GridEditingApi | null
 ```
 
-`row` is a read-only application row view for the relevant adoption, while `getValue` reads effective values for that row, including staged edits. A validator that awaits must consume captured values and must not read or mutate a live application object after suspension. An async validation context provides stable row/dependency data for that run. Cell validators default to the current cell; row validators default to their row; specifying another column targets that column on the same row. The grid assigns issue source and rejects invalid targets. Non-scalar cell values require both `snapshot` and `equals`; default comparison for scalar values is `Object.is`. An omitted editor defaults to text for compatible string values. A custom factory owns its contents inside the host and unregisters owned popup elements on disposal. A custom factory exception surfaces an editor error and disposes any host resources.
+`GridColumn<TRow>` supplies typed rows for synchronous eligibility, reads, parsing and validator projections. A typed consumer can also use `GridEditingOptions<TRow>` for row rules and versions. `row` is a borrowed, shallow read-only view limited to the synchronous call. Untyped consumers narrow `unknown`. A column accessor can change the value type independently of the row. An unconditional contravariant option would break existing erased adapter assignments. A required wrapper generic or blanket `any` would expand the change or forgo checking. The optional generic follows existing column variance, with strict typed callbacks and deliberate bivariance at the erased boundary.
 
-`beginEdit` returns false for off-page, invalid, non-editable or busy targets, for another active buffer, or for batch mode without an open batch. It can bring a reachable current-page cell into view. `resumeEdit` uses the same keyed target. `commitEdit` stages in batch or runs the inline transaction, including retry of a staged inline draft. `commitBatch` closes only after success or an empty commit, and can be retried after correction. Cancel a raw editor buffer with `cancelEdit`. Reverting its address cancels that buffer as well. To abandon an inline draft after a pre-acceptance save error, call `revertChange`; after an accepted but conflicted write, use explicit conflict resolution. Discard and revert return false while busy. Reentrant commit calls return `saving` or `awaiting-publication`. A previously obtained capability becomes unavailable after disable/dispose and must not be reused after remount.
+Both validator kinds receive detached, frozen `GridValidationValue` dependencies. `getValue` exposes the declared columns, plus the current cell for a cell rule. Undeclared access throws and becomes a validation error. A synchronous `project` can select other authoritative row fields for `fields`. Cross-field draft values come from declared columns. Rules in a bundle share one declaration and projection. Cell issues default to the current cell, row issues to the current row, and a specified column targets that column in the same row. The controller validates shape and targets. Custom editors receive only the editor context. Non-scalar stored cell values require `snapshot` and `equals`; values passed to validation must also fit the snapshot domain. Scalars use `Object.is` by default. An omitted editor defaults to text for compatible strings.
 
-`grid-editing-change` is a bubbling/composed, noncancelable `CustomEvent<GridEditingEvent>`; adapters listen once to their own element and bridge the event. Raw draft changes may be coalesced and the state/event contains no automatic copy of every dirty cell. Use `getPendingChanges()` when the application needs the complete snapshot. State changes run before notification, and invalidation events carry no discarded scope's values. A late accepted publication emits the final commit notification even when the initiating command already returned `awaiting-publication`.
+`publish` tags an explicit authoritative adoption and returns true when accepted into the model. A fresh descriptor may use the active token again. A stale token or repeated descriptor cannot adopt. Controlled adapters pair the descriptor with the exact array or external state reference. A same-reference descriptor explicitly requests full local refresh. Publication acceptance alone does not establish persistence.
+
+`recover` performs one action per call by transaction ID. An accepted reconciliation triggers reload/publication only. A callback may return void and deliver data later, using the same token. Reports about indeterminate writes come from authoritative operation records. An abandoned partial write can report `partial-reconciled` after app remediation, coupled with tagged fresh data. Without a reconciliation callback, the app can use its own reload control and publish, or the user can explicitly abandon. Replay is E3 work, requires opt-in, and never runs implicitly on commit.
+
+`beginEdit` returns false for off-page, invalid, guarded or non-editable targets, when another active write or buffer blocks admission, or in batch mode without an open batch. It can bring a reachable current-page cell into view. `resumeEdit` uses the same keyed target. `commitEdit` stages in batch or commits inline, including retry after confirmed rejection and preflight. `commitBatch` closes after publication, explicit abandonment/discard or an empty commit. Cancel raw changes with `cancelEdit` and revert unsaved drafts with `revertChange`. Reverting its address also cancels the raw buffer. During an active transaction, revert/discard return false and write commands report current status. Use `recover` for an admitted write. An old handle provides inert state and false/unavailable results after disable, remount or disposal.
+
+`grid-editing-change` is a bubbling/composed, noncancelable `CustomEvent<GridEditingEvent>`. Adapters listen to their own element and bridge the event. Raw inputs may be coalesced. Query the complete unsaved snapshot with `getPendingChanges()`. Recovery events expose pending, deadline, reload and outcome changes. An abandonment event carries its frozen write set and leaves a scoped row guard until recovery. Scope invalidation emits no discarded scope's values. Event delivery follows transitions and obeys generation checks. A late matching publication emits final success even if the initiating command already returned `awaiting-publication`.
 
 ## Additive package changes
 
 | Surface | Proposal |
 | --- | --- |
 | Core | Add editing value/state/validation/persistence types and internal controller creation. Keep `GridEngine`, `GridEngineRuntime` and `GridConfig` source shapes. The existing selection key configuration supplies identity. |
-| Web | Add optional `edit?: GridColumnEditing` to the common branch of `GridColumn<TRow>`. Add JS-only `editing: GridEditingOptions | undefined` to the concrete element and optional `editing`/`getEditing` capability to structural element declarations. Export `getGridEditing` to narrow an unknown handle without changing legacy required members. Add the DOM event name and event type. |
-| React | Optional `editing` and `onEditingChange` props. Expose the capability on actual handles. Keep `DataGridRef`, `DataGridInstance`, `DataGridRuntimeRef` and legacy callback/object refs assignable; call `getGridEditing(ref.current)` without assertions. |
-| Vue | Optional `editing` prop and `editingChange` emit, with `@editing-change` in templates. Expose the capability from setup. Keep `DataGridInstance` and `DataGridRuntimeInstance` assignable. Column object editing works with the existing typed and untyped API. |
-| Angular | Optional `editing` input and `editingChange` output. Concrete component exposes `getEditing()`; no new required input or changing existing input variance. Test strict templates and use view init/change timing as the existing boundary. |
-| Blazor | Optional `GridColumn.Editing` JSON descriptor and `Editing` settings parameter. Add managed callback `PersistEdits`, event `EditingChanged` and async methods mirroring the JS commands. Keep shipped methods, selection and data synchronization modes. Represent values and keys as JSON without converting numeric identities to strings. |
+| Web | Add optional `edit?: GridColumnEditing<TRow>` to the common branch of `GridColumn<TRow>`. The concrete element exposes JS-only `editing` and `getEditing()`; structural declarations get optional capabilities. Export `getGridEditing` as the legacy-handle probe. |
+| React | Optional `editing`, `editingPublication?: GridEditPublication` and `onEditingChange` props. Expose the capability on actual handles. Keep `DataGridRef`, `DataGridInstance`, `DataGridRuntimeRef` and legacy callback/object refs assignable. |
+| Vue | Optional `editing` and `editingPublication` props and `editingChange` emit, with `@editing-change` in templates. Expose the capability from setup. Keep `DataGridInstance` and `DataGridRuntimeInstance` assignable. |
+| Angular | Optional `editing` and `editingPublication` inputs and `editingChange` output. Concrete component exposes `getEditing()`. Pair marked inputs during its existing synchronization lifecycle and verify strict templates. |
+| Blazor | Optional `GridColumn.Editing` JSON descriptor and `Editing` settings parameter. Add `EditingPublication`, managed `PersistEdits` and optional `ReconcileEdits` callbacks, `EditingChanged` and async commands. Pair the token with the exact managed dataset in one interop patch. Serialize values and keys as JSON without converting numeric identities to strings. |
 
 Use ordinary optional column props before declarative sugar. Compile v1.3.0 source and packed fixture assignments for typed arguments, inferred columns, user-written implementations, old ref shapes and event names. Test actual emitted npm declarations and NuGet contents, including the embedded JS bridge. [PR #71](https://github.com/tipolox/litgrid/pull/71) · [Packed fixture script](../../scripts/check-packed-compatibility.mjs)
 
-## Shared example for the JavaScript surfaces
+## Minimal inline text edit and save
 
-The stock quantity example validates before staging, applies an immutable update once per approved write set and accepts canonical values. The local-only handler is application code. The app uses the original values as optimistic preconditions. For brevity the local store is assumed to stay in the same authorization scope.
+Use F2 or double-click to edit the name. This local callback makes one immutable change to the app's array, tags the matching publication and returns the canonical value. LitGrid supplies the transaction and attempt IDs. This example has no external persistence dependency.
+
+```ts
+import '@tipolox/litgrid-web'
+import type { DataGrid, GridColumn } from '@tipolox/litgrid-web'
+
+type Person = { id: string; name: string; archived: boolean }
+let rows: Person[] = [{ id: 'p-1', name: 'Ada', archived: false }]
+const columns = [
+  { key: 'name', edit: { editable: ({ row }) => !row.archived } },
+] satisfies GridColumn<Person>[]
+await customElements.whenDefined('yc-grid')
+const grid = document.createElement('yc-grid') as DataGrid
+grid.config = { selection: { rowKey: 'id' } }
+grid.columns = columns
+grid.data = rows
+grid.editing = {
+  mode: 'inline',
+  onCommit({ changes: [change], publicationToken }) {
+    if (!change || typeof change.proposedValue !== 'string') return { status: 'rejected' }
+    const { address, proposedValue: name } = change
+    if (address.columnKey !== 'name' || !rows.some(row =>
+      row.id === address.rowKey && row.name === change.originalValue
+    )) return { status: 'rejected' }
+    rows = rows.map(row => row.id === address.rowKey ? { ...row, name } : row)
+    grid.getEditing()?.publish({ kind: 'local', data: rows, token: publicationToken })
+    return { status: 'accepted', canonical: [{ address, value: name }] }
+  },
+}
+document.querySelector('#people')!.append(grid)
+```
+
+## Batch example shared by the JavaScript surfaces
+
+The stock example validates one write set, updates the local store once and returns canonical values. It uses originals as optimistic preconditions. Controlled adapters update the array and token together so their normal effects/watchers/inputs can adopt that exact snapshot. Keep descriptors transient and clear them on terminal settlement or scope/remount while retaining authoritative rows.
 
 ```ts
 // inventory.ts
-import type { GridColumn, GridConfig, GridEditingOptions } from '@tipolox/litgrid-web'
+import type { GridColumn, GridConfig, GridEditingOptions, GridEditLocalPublication } from '@tipolox/litgrid-web'
 
 export type Item = { id: string; sku: string; quantity: number }
+export type StockInput = { data: Item[]; editingPublication?: GridEditLocalPublication }
 export const initial: Item[] = [
   { id: 'a-17', sku: 'BOX-01', quantity: 12 },
   { id: 'a-18', sku: 'BOX-02', quantity: 8 },
@@ -234,11 +345,11 @@ export const columns: GridColumn[] = [
 export function inventoryEditing(
   mode: GridEditingOptions['mode'],
   read: () => Item[],
-  publish: (rows: Item[]) => void,
+  publish: (input: StockInput) => void,
 ): GridEditingOptions {
   return {
     mode,
-    onCommit({ changes, signal }) {
+    onCommit({ changes, signal, publicationToken }) {
       if (signal.aborted) return { status: 'rejected' }
       const rows = read()
       const byKey = new Map(rows.map(row => [row.id, row]))
@@ -253,7 +364,8 @@ export function inventoryEditing(
         replacements.set(row.id, { ...row, quantity: proposedValue })
         canonical.push({ address, value: proposedValue })
       }
-      publish(rows.map(row => replacements.get(row.id) ?? row))
+      const data = rows.map(row => replacements.get(row.id) ?? row)
+      publish({ data, editingPublication: { kind: 'local', data, token: publicationToken } })
       return { status: 'accepted', canonical }
     },
   }
@@ -273,13 +385,17 @@ let rows = initial
 grid.config = config
 grid.columns = columns
 grid.data = rows
-grid.editing = inventoryEditing('inline', () => rows, next => {
-  rows = next
-  grid.data = next
+grid.editing = inventoryEditing('batch', () => rows, ({ data, editingPublication }) => {
+  rows = data
+  if (editingPublication) grid.getEditing()?.publish(editingPublication)
 })
 grid.setAttribute('aria-label', 'Stock levels')
 document.querySelector('#inventory')!.append(grid)
-grid.getEditing()?.beginEdit({ rowKey: 'a-17', columnKey: 'quantity' })
+const editing = grid.getEditing()
+editing?.beginBatch()
+// The user edits cells using F2/double-click and stages with Enter.
+document.querySelector('#save-stock')!.addEventListener('click', () => void editing?.commitBatch())
+document.querySelector('#discard-stock')!.addEventListener('click', () => editing?.discardBatch())
 ```
 
 ### React
@@ -287,21 +403,22 @@ grid.getEditing()?.beginEdit({ rowKey: 'a-17', columnKey: 'quantity' })
 ```tsx
 import { useMemo, useRef, useState } from 'react'
 import { DataGrid, getGridEditing, type DataGridRef } from '@tipolox/litgrid-react'
-import { columns, config, initial, inventoryEditing } from './inventory'
+import { columns, config, initial, inventoryEditing, type StockInput } from './inventory'
 
 export function StockGrid() {
-  const [rows, setRows] = useState(initial)
+  const [input, setInput] = useState<StockInput>({ data: initial })
   const current = useRef(initial)
   const grid = useRef<DataGridRef>(null)
   const options = useMemo(() => inventoryEditing('batch', () => current.current, next => {
-    current.current = next
-    setRows(next)
+    current.current = next.data
+    setInput(next)
   }), [])
   return <>
     <button onClick={() => getGridEditing(grid.current)?.beginBatch()}>Edit stock</button>
     <button onClick={() => void getGridEditing(grid.current)?.commitBatch()}>Save batch</button>
     <button onClick={() => getGridEditing(grid.current)?.discardBatch()}>Discard batch</button>
-    <DataGrid ref={grid} data={rows} config={config} columns={columns} editing={options}
+    <DataGrid ref={grid} data={input.data} editingPublication={input.editingPublication}
+      config={config} columns={columns} editing={options}
       ariaLabel="Stock levels" />
   </>
 }
@@ -313,10 +430,10 @@ export function StockGrid() {
 <script setup lang="ts">
 import { shallowRef } from 'vue'
 import { DataGrid, getGridEditing, type DataGridInstance } from '@tipolox/litgrid-vue'
-import { columns, config, initial, inventoryEditing } from './inventory'
+import { columns, config, initial, inventoryEditing, type StockInput } from './inventory'
 const grid = shallowRef<DataGridInstance | null>(null)
-const rows = shallowRef(initial)
-const editing = inventoryEditing('batch', () => rows.value, next => { rows.value = next })
+const input = shallowRef<StockInput>({ data: initial })
+const editing = inventoryEditing('batch', () => input.value.data, next => { input.value = next })
 const api = () => getGridEditing(grid.value)
 </script>
 
@@ -324,7 +441,8 @@ const api = () => getGridEditing(grid.value)
   <button @click="api()?.beginBatch()">Edit stock</button>
   <button @click="api()?.commitBatch()">Save batch</button>
   <button @click="api()?.discardBatch()">Discard batch</button>
-  <DataGrid ref="grid" :data="rows" :config="config" :columns="columns"
+  <DataGrid ref="grid" :data="input.data" :editing-publication="input.editingPublication"
+    :config="config" :columns="columns"
     :editing="editing" aria-label="Stock levels" />
 </template>
 ```
@@ -334,7 +452,7 @@ const api = () => getGridEditing(grid.value)
 ```ts
 import { Component, signal } from '@angular/core'
 import { DataGridComponent } from '@tipolox/litgrid-angular'
-import { columns, config, initial, inventoryEditing } from './inventory'
+import { columns, config, initial, inventoryEditing, type StockInput } from './inventory'
 
 @Component({
   selector: 'app-stock-grid',
@@ -344,21 +462,21 @@ import { columns, config, initial, inventoryEditing } from './inventory'
     <button (click)="grid.getEditing()?.beginBatch()">Edit stock</button>
     <button (click)="grid.getEditing()?.commitBatch()">Save batch</button>
     <button (click)="grid.getEditing()?.discardBatch()">Discard batch</button>
-    <litgrid-data-grid #grid [data]="rows()" [columns]="columns" [config]="config"
-      [editing]="options" [ariaLabel]="'Stock levels'" />
+    <litgrid-data-grid #grid [data]="input().data" [editingPublication]="input().editingPublication"
+      [columns]="columns" [config]="config" [editing]="options" [ariaLabel]="'Stock levels'" />
   `,
 })
 export class StockGrid {
   readonly columns = columns
   readonly config = config
-  readonly rows = signal(initial)
-  readonly options = inventoryEditing('batch', () => this.rows(), rows => this.rows.set(rows))
+  readonly input = signal<StockInput>({ data: initial })
+  readonly options = inventoryEditing('batch', () => this.input().data, next => this.input.set(next))
 }
 ```
 
 ### Blazor
 
-The proposed C# surface uses `Func<GridEditRequest, CancellationToken, Task<GridEditReceipt>>? PersistEdits` and asynchronous commands such as `ValueTask<bool> BeginBatchAsync()`, `ValueTask<GridEditCommitResult> CommitBatchAsync()` and `ValueTask<bool> DiscardBatchAsync()`. `GridEditRequest.Changes` carries wire addresses and original/proposed JSON values, plus `TransactionId` and `AttemptId` on the request. The bridge delivers acceptance independently of when Blazor's subsequent render synchronizes `Data`. The sample uses app-owned records, with an explicit qualified field mapping.
+The proposed C# surface uses `Func<GridEditRequest, CancellationToken, Task<GridEditReceipt>>? PersistEdits` and async begin, commit, discard and recovery commands. The request includes original/proposed JSON values, the IDs and the publication token. `GridEditPublication<TItem>.Local(token, rows)` associates an exact managed collection instance with the write. A Blazor render pairs that instance and token with its serialized data. The callback receipt can reach JS before the subsequent render.
 
 ```razor
 @using System.Text.Json
@@ -368,12 +486,14 @@ The proposed C# surface uses `Func<GridEditRequest, CancellationToken, Task<Grid
 <button @onclick="SaveBatch">Save batch</button>
 <button @onclick="DiscardBatch">Discard batch</button>
 <DataGrid TItem="Item" @ref="grid" Data="rows" Config="config" Columns="columns"
-          Editing="editing" PersistEdits="SaveStockAsync" AriaLabel="Stock levels" />
+          Editing="editing" EditingPublication="publication"
+          PersistEdits="SaveStockAsync" AriaLabel="Stock levels" />
 
 @code {
     private record Item(string Id, string Sku, int Quantity);
     private DataGrid<Item>? grid;
     private Item[] rows = [new("a-17", "BOX-01", 12), new("a-18", "BOX-02", 8)];
+    private GridEditPublication<Item>? publication;
     private readonly GridConfig config = new() { Selection = new() { RowKey = "Id" } };
     private readonly GridEditingSettings editing = new() { Mode = "batch" };
     private readonly GridColumn[] columns = [
@@ -409,6 +529,7 @@ The proposed C# surface uses `Func<GridEditRequest, CancellationToken, Task<Grid
             }
             rows = rows.Select(row => proposed.TryGetValue(row.Id, out var quantity)
                 ? row with { Quantity = quantity } : row).ToArray();
+            publication = GridEditPublication<Item>.Local(request.PublicationToken, rows);
             receipt = GridEditReceipt.Accepted(request.Changes.Select(change =>
                 new GridEditCanonical(change.Address, change.ProposedValue)).ToArray());
             StateHasChanged();
@@ -418,53 +539,81 @@ The proposed C# surface uses `Func<GridEditRequest, CancellationToken, Task<Grid
 }
 ```
 
-Use the actual flattened field keys from the Blazor row mapping. JS async tasks are retired by generation even when a managed operation cannot be interrupted. Pending bridge invocations must never keep a disposed component alive or synchronously wait for a render that depends on their return.
+Use the flattened field keys from the Blazor row mapping. JS retires stale managed invocations by generation. An interop callback returns independently of the render that publishes authoritative data.
 
-## Asynchronous external persistence
+## Advanced validation, persistence and recovery
 
-In external mode, start with the ordinary `queryMode: 'external'`, `onQueryChange` listener and `setExternalState`/controlled external state. Supply a stable editing scope for the tenant and collection. The handler reloads the *current* query after a successful write and returns the service receipt. The query listener remains responsible for normal result gates and for canceling stale loads. Here `stockApi.save` is application-owned, checks row-version preconditions and implements idempotency.
+E3 external editing uses the ordinary external query contract. The application supplies `stockApi` and an `issueStockRefresh()` helper that calls `refreshQuery()` and returns `getQuery()`. The app routes that refresh to `publishCurrentPage` alone, avoiding an untagged terminal result for the same request. Normal search/page/sort queries still use the existing loader and stale-response checks. Bind the tenant scope and optimistic row versions to authorization and concurrency checks on the server. The service implements idempotency and an authoritative status lookup.
 
-```ts
-grid.editing = {
-  mode: 'batch',
-  scopeKey: 'tenant-7/stock',
-  rowVersion: row => (row as { etag: string }).etag,
-  async onCommit({ changes, signal, transactionId, scopeKey }) {
-    const receipt = await stockApi.save({ scopeKey, transactionId, changes, signal })
-    if (receipt.status === 'accepted' && !signal.aborted && getActiveStockScope() === scopeKey) {
-      grid.refreshQuery()
-    }
-    return receipt
-  },
-}
-```
-
-Use the same callback shape in React, Vue and Angular and the managed receipt equivalent in Blazor. Bind the request scope to authorization on the server. If the current page reload fails after an accepted write, the application can retry the load without another write.
-
-A nested field can use its own stable key and a read mapping. This row validator uses the tentative row values for a cross-field check, then consults an application-provided quota verifier. The persistence handler maps `limits.max` to the service field; each validator receives a signal for its own run.
+A typed projection selects a non-column row field. Both validators receive detached effective column values, and the asynchronous callback can safely read them after awaiting. App persistence maps `limits.max` to the service field.
 
 ```ts
-const limitColumn: GridColumn = {
+type StockRow = Item & { limits: { max: number }; region: string; etag: string }
+const limitColumn: GridColumn<StockRow> = {
   key: 'limits.max',
-  accessor: row => (row as { limits: { max: number } }).limits.max,
+  accessor: row => row.limits.max,
   edit: {
     editable: true,
-    read: row => (row as { limits: { max: number } }).limits.max,
+    read: row => row.limits.max,
+    revision: 1,
     editor: { kind: 'number' },
   },
 }
-const rowValidators: GridEditingOptions['rowValidators'] = {
+const rowValidators: NonNullable<GridEditingOptions<StockRow>['rowValidators']> = {
+  columns: ['limits.max', 'quantity'],
+  project: row => row.region,
   sync: [({ getValue }) => Number(getValue('limits.max')) < Number(getValue('quantity'))
     ? [{ columnKey: 'limits.max', code: 'below-stock', message: 'Set a limit at least as high as stock.' }]
     : undefined],
-  async: [async ({ rowKey, getValue }, signal) => {
-    const limit = getValue('limits.max')
-    const available = await stockApi.checkQuota(rowKey, limit, signal)
+  async: [async ({ rowKey, getValue, fields }, signal) => {
+    const quota = await stockApi.readQuota(rowKey, String(fields), signal)
+    const available = Number(getValue('limits.max')) <= quota
     return available ? undefined
       : [{ columnKey: 'limits.max', code: 'quota', message: 'This limit exceeds your quota.' }]
   }],
 }
+
+async function publishCurrentPage(request: GridEditPersistRequest) {
+  if (request.signal.aborted || getActiveStockScope() !== request.scopeKey) return
+  const page = await stockApi.loadPage(issueStockRefresh(), request.scopeKey, request.signal)
+  if (!request.signal.aborted && getActiveStockScope() === request.scopeKey) {
+    grid.getEditing()?.publish({ kind: 'external', state: page, token: request.publicationToken })
+  }
+}
+
+const editing: GridEditingOptions<StockRow> = {
+  mode: 'batch',
+  scopeKey: 'tenant-7/stock',
+  rowVersion: row => row.etag,
+  rowValidators,
+  allowIdempotentRetry: true,
+  async onCommit(request) {
+    const { changes, scopeKey, transactionId, signal } = request
+    let outcome: GridEditPersistenceOutcome
+    try {
+      outcome = await stockApi.save({ changes, scopeKey, transactionId, signal })
+    } catch {
+      return { status: 'indeterminate', reason: 'transport' }
+    }
+    if (outcome.status === 'accepted') {
+      void publishCurrentPage(request).catch(showReloadError)
+    }
+    return outcome
+  },
+  async onReconcile(request) {
+    if (request.recovery.outcome === 'accepted' && request.recovery.receipt) {
+      await publishCurrentPage(request)
+      return
+    }
+    const outcome = await stockApi.status(request.transactionId, request.scopeKey, request.signal)
+    if (outcome.status !== 'indeterminate') await publishCurrentPage(request).catch(showReloadError)
+    return outcome
+  },
+}
+grid.editing = editing
 ```
+
+An editing event can drive the application's recovery controls, or the user can use the grid's recovery actions. A reload failure after a known write retains acceptance. A transport failure of the write remains indeterminate; reconciliation checks status, and an explicit retry can reuse the same logical ID when supported. Application-owned reload errors and status records must also be scoped to the current tenant.
 
 ## Custom editor example and adapter bridge
 
