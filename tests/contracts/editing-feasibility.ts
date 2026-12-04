@@ -1,4 +1,4 @@
-import type { GridColumn, GridRowKey } from '@tipolox/litgrid-web'
+import type { GridColumn, GridEditingOptions, GridRowKey } from '@tipolox/litgrid-web'
 import type { DataGridRef, DataGridRuntimeRef } from '@tipolox/litgrid-react'
 import type { DataGridInstance, DataGridRuntimeInstance } from '@tipolox/litgrid-vue'
 
@@ -34,9 +34,22 @@ const person: ProposedColumn<Person> = {
 const erased: ProposedColumn = person
 const unmodified: GridColumn = erased
 const implemented: GridColumn<Person> = {
-  key: 'name', edit: { editable: ({ row }) => !row.archived, read: row => row.name }
+  key: 'name', edit: {
+    editable: ({ row }) => !row.archived,
+    read: row => row.name,
+    validators: { project: row => ({ archived: row.archived }), sync: [context => {
+      void context.getValue('name')
+      // @ts-expect-error Validators only receive detached values.
+      void context.row
+    }] }
+  }
 }
 const implementedErased: GridColumn = implemented
+const typedOptions: GridEditingOptions<Person> = {
+  mode: 'inline', rowValidators: { project: row => row.id, sync: [context => { void context.fields }] },
+  onCommit: () => ({ status: 'rejected' })
+}
+const erasedOptions: GridEditingOptions = typedOptions
 const legacyColumn: ProposedColumn = { key: 'unrestricted' }
 // @ts-expect-error Typed columns still require a real key or an explicit accessor.
 const invalidKey: ProposedColumn<Person> = { key: 'other' }
@@ -63,4 +76,4 @@ const optionalVue: DataGridInstance & Capability = vueRef
 const legacyReact: DataGridRef = liveReact
 const legacyVue: DataGridInstance = liveVue
 
-void [unmodified, implementedErased, legacyColumn, invalidKey, untyped, wrongRow, optionalReact, optionalVue, legacyReact, legacyVue]
+void [unmodified, implementedErased, erasedOptions, legacyColumn, invalidKey, untyped, wrongRow, optionalReact, optionalVue, legacyReact, legacyVue]

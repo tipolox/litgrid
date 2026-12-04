@@ -431,6 +431,18 @@ For structural changes (insertions, removals, reordering, or key changes), prefe
 
 **Asynchronous validation:** The caller owns request IDs/cancellation and must ignore responses from stale edits or sites. Neither targeted refresh nor full local refresh fetches data, performs validation, or authorizes a backend update.
 
+## Community editing (Batch 1 draft)
+
+The Batch 1 branch adds opt-in, keyed local inline editing. These APIs are under review for a future release. Configure `selection.rowKey`, explicitly list columns, and add `edit: { editable: true }` to a writable column. The row-key column stays read-only. Set `editing: { mode: 'inline', onCommit }` on Web, React, Vue or Angular and obtain the current handle with `getGridEditing(handle)`.
+
+Applications own their rows and writes. A persistence callback receives a frozen change, an abort signal, an attempt ID and a publication token. After applying the write, publish the authoritative array with `publish({ kind: 'local', data, token })` on Web or pass the exact array and matching `editingPublication` descriptor to the framework adapter in one update. Return an accepted receipt with the canonical value and keyed cell address. The matching publication and receipt may arrive in either order. A scope change retires earlier handles and attempts before adopting the next dataset.
+
+Editors support text, finite numbers, calendar dates in `YYYY-MM-DD`, checkboxes, and typed scalar select options. Numbers and dates use text controls so invalid input remains available for correction. Nullable number and date inputs map an empty field to `null`. A nullable checkbox offers three named choices. `edit.rules` provides required, minimum, maximum and length checks. `edit.validators` and `editing.rowValidators` provide synchronous validation with declared effective-value dependencies and detached field projections. A computed dependency supplies a deterministic `read`.
+
+F2 or double-click starts editing. Enter commits, Escape cancels before dispatch, and Tab moves after confirmation. Scroll and focus changes can suspend the editor with its raw buffer intact. The handle exposes resume, cancel, reconciliation and explicit abandonment. An accepted write awaiting publication can be reconciled with the original token. A guarded row stays blocked until the outstanding outcome and authoritative data are reconciled.
+
+The Blazor package includes the rebuilt shared Web runtime. Managed editing APIs and managed publication handoff remain future adapter work. [Batch 1 engineering report](community-editing-batch-1-preflight.md)
+
 ## Core engine
 
 `@tipolox/litgrid-core` exports `createGridEngine()` and the `GridEngine` contract. The engine owns data transforms and selection without browser or UI dependencies.

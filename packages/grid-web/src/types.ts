@@ -11,7 +11,7 @@ import type {
   SortDirection,
   SelectionIntent
 } from '@tipolox/litgrid-core'
-import type { GridEditingApi, GridEditingOptions, GridEditValueOptions } from '@tipolox/litgrid-core'
+import type { GridBuiltInEditor, GridEditingApi, GridEditingOptions, GridEditValueOptions } from '@tipolox/litgrid-core'
 import type { ColumnStateChangeDetail, GridColumnState } from './columnState/columnState.js'
 
 export type { ColumnStateChangeDetail, GridColumnState }
@@ -37,7 +37,7 @@ export type GridRefreshRange = { start: number; endExclusive: number }
 
 /** Logical or physical column content and header label alignment. */
 export type GridColumnAlign = 'start' | 'center' | 'end' | 'left' | 'right'
-export type GridColumnEditing<TRow = unknown> = GridEditValueOptions<TRow> & Readonly<{ editor?: { kind: 'text' } }>
+export type GridColumnEditing<TRow = unknown> = GridEditValueOptions<TRow> & Readonly<{ editor?: GridBuiltInEditor }>
 
 /**
  * Opt in to checked model keys and typed callback rows with `GridColumn<Person>`.

@@ -2,11 +2,13 @@ export * from './components/DataGrid.js'
 export * from './editing/getGridEditing.js'
 export { syncGridEditing } from './editing/syncGridEditing.js'
 export type {
-  GridCellChange, GridEditAccepted, GridEditAddress, GridEditCallback, GridEditCellContext, GridEditCommitResult,
+  GridBuiltInEditor, GridCellChange, GridEditAccepted, GridEditAddress, GridEditCallback, GridEditCellContext, GridEditCommitResult,
   GridEditConflict, GridEditIndeterminate, GridEditIssue, GridEditLocalPublication, GridEditPersistenceOutcome,
   GridEditPersistRequest, GridEditPublication, GridEditPublicationToken, GridEditReason, GridEditReconcileRequest,
   GridEditRecoveryCommand, GridEditRecoveryState, GridEditRejected, GridEditRow, GridEditRowContext, GridEditTarget,
-  GridEditValueOptions, GridEditingApi, GridEditingCapability, GridEditingEvent, GridEditingOptions, GridEditingState
+  GridEditValueOptions, GridEditingApi, GridEditingCapability, GridEditingEvent, GridEditingOptions, GridEditingState,
+  GridEditCellValidationContext, GridEditValidationContext, GridEditValidators, GridEditRules, GridEditMessage,
+  GridEditFeedback, GridSelectValue, GridValidationValue
 } from '@tipolox/litgrid-core'
 export type { GridQuery, GridQueryFilter, GridQueryReason, GridQueryChangeDetail, GridQuerySnapshot, GridExternalTotal, GridExternalState, SortDirection } from './types.js'
 export type {

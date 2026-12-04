@@ -230,6 +230,140 @@ async function run(page) {
   check('repeated editing disposal and scope invalidation', { ...lifecycle, retained })
 }
 
+async function verifyBuiltInEditors(page) {
+  await page.evaluate(async () => {
+    document.querySelector('main').replaceChildren()
+    const grid = document.createElement('yc-grid')
+    grid.style.width = '1000px'
+    grid.screenReaderAnnouncements = false
+    grid.config = { selection: { rowKey: 'id', mode: 'multi-row' } }
+    grid.columns = [
+      { key: 'name', edit: { editable: true, rules: { required: true, minLength: 2 } } },
+      { key: 'stock', edit: { editable: true, editor: { kind: 'number', nullable: true }, rules: { min: 0 } } },
+      { key: 'date', edit: { editable: true, editor: { kind: 'date' } } },
+      { key: 'enabled', edit: { editable: true, editor: { kind: 'checkbox' } } },
+      { key: 'optional', edit: { editable: true, editor: { kind: 'checkbox', nullable: true } } },
+      { key: 'choice', edit: { editable: true, editor: { kind: 'select', options: [
+        { value: '0', label: 'Text zero' }, { value: 0, label: 'Number zero' }, { value: null, label: 'None' }
+      ] } } },
+      { key: 'limit', edit: { editable: false } },
+      { key: 'conditional', edit: { editable: ({ row }) => !row.locked } }
+    ].map(column => ({ width: 110, ...column }))
+    let rows = Object.freeze([Object.freeze({ id: 1, name: 'Ada', stock: 2, date: '2024-01-01', enabled: true,
+      optional: false, choice: 'unlisted', limit: 5, conditional: 'fixed', locked: true })])
+    const values = window.editorValues = []
+    grid.editing = {
+      mode: 'inline',
+      rowValidators: {
+        columns: ['stock', 'limit'], sync: [context => context.getValue('stock') > context.getValue('limit')
+          ? [{ code: 'stock-limit', message: 'Stock exceeds the limit.', columnKey: 'limit' }] : []]
+      },
+      onCommit(request) {
+        const [change] = request.changes
+        values.push([change.address.columnKey, change.proposedValue])
+        rows = Object.freeze([Object.freeze({ ...rows[0], [change.address.columnKey]: change.proposedValue })])
+        grid.getEditing().publish({ kind: 'local', token: request.publicationToken, data: rows })
+        return { status: 'accepted', canonical: [{ address: change.address, value: change.proposedValue }] }
+      }
+    }
+    grid.data = rows
+    document.querySelector('main').append(grid)
+    await grid.updateComplete
+    window.editorGrid = grid
+  })
+  const grid = page.locator('yc-grid')
+  const edit = grid.locator('.inline-editor :is(input, select)')
+  const begin = async column => {
+    const opened = await page.evaluate(columnKey => window.editorGrid.getEditing().beginEdit({ rowKey: 1, columnKey }), column)
+    assert.equal(opened, true)
+    await edit.waitFor()
+  }
+  const assertRejected = async message => {
+    await page.keyboard.press('Enter')
+    await edit.waitFor()
+    assert.equal(await edit.getAttribute('aria-invalid'), 'true')
+    const labelId = await edit.getAttribute('aria-describedby')
+    assert.equal(await grid.locator(`#${labelId}`).textContent(), message)
+  }
+  const commit = async () => {
+    await page.keyboard.press('Enter')
+    await edit.waitFor({ state: 'detached' })
+  }
+  await begin('name')
+  await edit.fill(' ')
+  await assertRejected('Enter a value.')
+  await page.locator('#after').focus()
+  await edit.waitFor({ state: 'detached' })
+  const message = grid.locator('#litgrid-editing-message')
+  assert.equal(await message.textContent(), 'Enter a value.')
+  const resumeButton = grid.getByRole('button', { name: 'Resume editing' })
+  await resumeButton.focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await edit.inputValue(), ' ')
+  await page.keyboard.press('Escape')
+  check('E2 validation remains accessible after suspension and resumes with the raw input')
+
+  await begin('stock')
+  await edit.fill('2kg')
+  await assertRejected('Enter a finite number.')
+  await edit.fill('6')
+  await assertRejected('Stock exceeds the limit.')
+  assert.deepEqual(await page.evaluate(() => window.editorValues), [])
+  await edit.fill('0')
+  await commit()
+  await begin('stock')
+  await edit.fill('')
+  await commit()
+  await begin('date')
+  await edit.fill('2023-02-29')
+  await assertRejected('Enter a valid date in YYYY-MM-DD format.')
+  await edit.fill('2024-02-29')
+  await commit()
+  check('E2 numbers, date and cross-field validation gate persistence')
+
+  await begin('enabled')
+  assert.equal(await edit.isChecked(), true)
+  await page.keyboard.press('Space')
+  assert.equal(await edit.isChecked(), false)
+  assert.equal(await page.evaluate(() => window.editorGrid.getSelectionSnapshot().rowIndexes.length), 0)
+  await commit()
+  await begin('optional')
+  await edit.selectOption({ label: 'No value' })
+  await commit()
+  await begin('choice')
+  assert.equal(await edit.inputValue(), 'unavailable')
+  await assertRejected('Choose an available option.')
+  await edit.selectOption({ label: 'Number zero' })
+  await commit()
+  assert.deepEqual(await page.evaluate(() => window.editorValues), [
+    ['stock', 0], ['stock', null], ['date', '2024-02-29'], ['enabled', false], ['optional', null], ['choice', 0]
+  ])
+  check('E2 native checkbox and typed select preserve false, zero and null')
+
+  const unavailable = await page.evaluate(() => ['limit', 'conditional'].map(columnKey =>
+    window.editorGrid.getEditing().beginEdit({ rowKey: 1, columnKey })))
+  assert.deepEqual(unavailable, [false, false])
+  const geometries = []
+  for (const [theme, height] of [['light', 36], ['dark', 56]]) {
+    await page.evaluate(async ({ theme, height }) => {
+      const grid = window.editorGrid
+      grid.theme = theme
+      if (height !== 36) grid.setRowHeight(0, height)
+      await grid.updateComplete
+    }, { theme, height })
+    await begin('name')
+    const bounds = await edit.boundingBox()
+    const cellBounds = await cell(page, 0, 0).boundingBox()
+    assert(bounds.height > 0 && bounds.height <= cellBounds.height)
+    assert(bounds.width > 0 && bounds.width <= cellBounds.width)
+    assert(bounds.y >= cellBounds.y && bounds.y + bounds.height <= cellBounds.y + cellBounds.height)
+    geometries.push({ theme, height: cellBounds.height, editorHeight: bounds.height })
+    await page.keyboard.press('Escape')
+  }
+  assert(geometries[1].editorHeight > geometries[0].editorHeight)
+  check('E2 conditional eligibility and geometry with light, dark, fixed and variable rows', { geometries })
+}
+
 await server.listen()
 let browser
 try {
@@ -240,6 +374,7 @@ try {
   await page.goto('http://127.0.0.1:5230/inline-editing', { timeout: 60_000 })
   await page.waitForFunction(() => !!customElements.get('yc-grid'), { timeout: 30_000 })
   await run(page)
+  if (process.argv.includes('--built-in')) await verifyBuiltInEditors(page)
   assert.deepEqual(errors, [])
 } catch (error) {
   errors.push(error.stack)

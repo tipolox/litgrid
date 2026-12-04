@@ -5,6 +5,8 @@ export type * from './features/editing/types.js'
 export { createEditingController, sameEditAddress } from './features/editing/controller.js'
 /** @internal Reuse Core's validated keyed source without registering another index. */
 export { readGridEditingRow } from './features/editing/source.js'
+/** @internal Keep selected option identity consistent with the controller. */
+export { isEditScalar } from './features/editing/validation.js'
 export type { EditingColumn, EditingController } from './features/editing/controller.js'
 export type { GridQuery, GridQueryFilter, GridQueryReason, GridQueryChangeDetail, GridQuerySnapshot, GridExternalTotal, GridExternalState } from './model/GridQuery.js'
 export type { GridConfig, GridQuickSearchConfig, GridPaginationConfig, ResolvedGridConfig, SelectionMode } from './model/GridConfig.js'

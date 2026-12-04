@@ -136,7 +136,7 @@ export class DataGrid extends LitElement {
     const column = this.sourceColumnDefs[index]
     const edit = column.edit
     if (!edit || column.accessor && !edit.read) return undefined
-    return { ...edit, kind: edit.editor?.kind ?? 'text', visible: !this.hiddenColumnKeys.has(key) }
+    return { ...edit, ...(edit.editor ?? { kind: 'text' }), visible: !this.hiddenColumnKeys.has(key) }
   }
 
   private editAddress(rowIndex: number, columnKey: string | undefined): GridEditAddress | undefined {
@@ -235,9 +235,12 @@ export class DataGrid extends LitElement {
       updated: () => this.updateComplete
     }, {
       row, column: key => this.columnForEdit(key),
+      hasColumn: key => this.sourceColumnDefs.some(column => column.key === key),
       read: (source, key) => {
-        const column = this.columnForEdit(key)
-        return column?.read ? column.read(source) : Reflect.get(source as object, key)
+        const column = this.sourceColumnDefs.find(column => column.key === key)
+        if (column?.edit?.read) return column.edit.read(source)
+        if (column?.accessor) throw TypeError('Computed validation dependencies need an explicit read')
+        return Reflect.get(source as object, key)
       },
       displayed: target => !this.editingAdopting && this.locateEdit(target) !== undefined,
       blocked: () => this.editingAdopting > 0,
@@ -809,6 +812,7 @@ export class DataGrid extends LitElement {
     }
 
     .cell.editing-cell { position: relative; }
+    .cell.editing-cell > :not(.inline-editor) { visibility: hidden; }
     .inline-editor {
       position: absolute;
       inset: 1px;
@@ -831,6 +835,7 @@ export class DataGrid extends LitElement {
       border-radius: 2px;
     }
     .inline-editor [aria-invalid="true"] { border-style: dashed; }
+    .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
     .inline-edit-preview { padding-inline: 12px; }
     .inline-editing-actions {
       display: flex;

@@ -1,9 +1,10 @@
 import type { GridRowKey } from '../../model/GridState.js'
 import type {
-  GridCellChange, GridEditAccepted, GridEditAddress, GridEditCommitResult, GridEditConflict,
+  GridBuiltInEditor, GridCellChange, GridEditAccepted, GridEditAddress, GridEditCommitResult, GridEditConflict,
   GridEditIssue, GridEditingApi, GridEditingEvent, GridEditingOptions, GridEditingState,
   GridEditPersistRequest, GridEditPublication, GridEditReason, GridEditRecoveryState, GridEditValueOptions
 } from './types.js'
+import { canEditScalar, editingIssue, isEditScalar, parseEditorValue, validateEdit } from './validation.js'
 
 type Value = string | number | boolean | null
 type Cause = GridEditRecoveryState['cause']
@@ -36,14 +37,12 @@ type Transaction = {
   reconciliation?: { abort: AbortController; timer: unknown; settle: (result: GridEditCommitResult) => void }
 }
 
-export type EditingColumn = GridEditValueOptions & {
-  kind: 'text'
-  visible: boolean
-}
+export type EditingColumn = GridEditValueOptions & GridBuiltInEditor & { visible: boolean }
 type Host = {
   row(key: GridRowKey): unknown
   column(key: string): EditingColumn | undefined
   read(row: unknown, key: string): unknown
+  hasColumn?(key: string): boolean
   displayed(address: GridEditAddress): boolean
   blocked?(): boolean
   schema?(): number
@@ -81,17 +80,13 @@ export function sameEditAddress(a: GridEditAddress, b: GridEditAddress): boolean
   return a.rowKey === b.rowKey && a.columnKey === b.columnKey
 }
 
-function validValue(value: unknown): value is Value {
-  return value === null || typeof value === 'string' || typeof value === 'boolean' ||
-    typeof value === 'number' && Number.isFinite(value)
-}
-
 function readValue(column: EditingColumn, row: unknown, key: string): unknown {
   return column.read ? column.read(row) : Reflect.get(row as object, key)
 }
 
 function compatible(a: EditingColumn, b: EditingColumn | undefined): boolean {
-  return !!b && a.kind === b.kind && a.revision === b.revision
+  return !!b && a.kind === b.kind && a.revision === b.revision &&
+    ('nullable' in a ? a.nullable === true : false) === ('nullable' in b ? b.nullable === true : false)
 }
 
 export function createEditingController(host: Host, options: GridEditingOptions, clock = defaultClock): EditingController {
@@ -104,6 +99,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   let live = true
   let locked = false
   let allowPublication = false
+  let validating = false
   let revision = 0
   let sequence = 0
 
@@ -181,7 +177,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     const row = host.row(address.rowKey)
     if (!column || !row) return undefined
     const original = readValue(column, row, address.columnKey)
-    if (!validValue(original) || (original !== null && typeof original !== 'string')) return undefined
+    if (!canEditScalar(column, original)) return undefined
     const effective = proposed === undefined ? original : proposed
     const eligible = typeof column.editable === 'function' ? column.editable(Object.freeze({
       row, rowKey: address.rowKey, address, originalValue: original, proposedValue: effective,
@@ -247,7 +243,8 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       if (!compatible(editor.column, column)) reason = 'schema-changed'
       else if (!row) reason = 'row-missing'
       else if (!transaction) {
-        const result = resolve(editor.address, editor.raw)
+        const parsed = parseEditorValue(column!, editor.raw)
+        const result = resolve(editor.address, parsed.ok ? parsed.value : undefined)
         value = result?.original
         if (!result?.eligible) reason = 'ineligible'
         else if (!Object.is(value, editor.original)) reason = 'value-changed'
@@ -337,7 +334,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         const value = canonical?.[0]
         const address = tx.request.changes[0].address
         if (!Array.isArray(canonical) || canonical.length !== 1 || !value?.address ||
-            !sameEditAddress(value.address, address) || !validValue(value.value)) {
+            !sameEditAddress(value.address, address) || !canEditScalar(tx.column, value.value)) {
           enterRecovery(tx, 'invalid-receipt')
           return
         }
@@ -397,12 +394,13 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       recheck()
       if (!live || editor !== active || observed !== revision || config !== options) return Promise.resolve(unavailable)
       if (editor.conflict) return Promise.resolve({ status: 'conflict', issues: editor.issues, conflicts: [editor.conflict] })
-      const proposed = editor.raw
-      if (typeof proposed !== 'string' && proposed !== null) {
-        editor.issues = Object.freeze([issue(editor.address, 'text', 'Enter text.', 'parse')])
-        signalChange('validation')
-        return Promise.resolve({ status: 'invalid', issues: editor.issues, conflicts: empty })
-      }
+      const column = host.column(editor.address.columnKey)!
+      const parsed = parseEditorValue(column, editor.raw)
+      if (!parsed.ok) return Promise.resolve(invalid(editor, [issue(editor.address, parsed.code, parsed.message, 'parse')]))
+      const proposed = parsed.value
+      const issues = checks(editor, column, proposed)
+      if (!live || editor !== active || revision !== observed || host.schema?.() !== schema) return Promise.resolve(unavailable)
+      if (issues.length) return Promise.resolve(invalid(editor, issues, proposed))
       if (Object.is(proposed, editor.original)) {
         end('cancelled')
         return Promise.resolve({ status: 'no-changes' })
@@ -448,6 +446,44 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     })
   }
 
+  function checks(editor: Editor, column: EditingColumn, proposed: Value) {
+    const observed = revision
+    const schema = host.schema?.()
+    const row = host.row(editor.address.rowKey)
+    validating = true
+    try {
+      return validateEdit({
+        editor: column, address: editor.address, original: editor.original, proposed,
+        row, rules: column.rules, cell: column.validators, rowRules: options.rowValidators,
+        hasColumn: key => host.hasColumn?.(key) ?? host.column(key) !== undefined,
+        read: key => host.read(row, key),
+        current: () => live && editor === active && observed === revision && schema === host.schema?.()
+      })
+    } finally { validating = false }
+  }
+
+  function invalid(editor: Editor, issues: readonly GridEditIssue[], proposed?: Value): GridEditCommitResult {
+    editor.proposed = Object.is(editor.original, proposed) ? undefined : proposed
+    editor.issues = Object.freeze([...issues])
+    signalChange('validation')
+    return { status: 'invalid', issues: editor.issues, conflicts: empty }
+  }
+
+  function revalidate() {
+    const editor = active
+    if (validating || !editor || transaction || editor.conflict ||
+        !editor.issues.some(issue => issue.source === 'parse' || issue.source === 'rule' || issue.source === 'validator')) return
+    const column = host.column(editor.address.columnKey)
+    if (!column) return
+    const observed = revision
+    const parsed = parseEditorValue(column, editor.raw)
+    const result = parsed.ok ? checks(editor, column, parsed.value) :
+      [editingIssue({ kind: 'cell', address: editor.address }, parsed.code, parsed.message, 'parse')]
+    if (!live || editor !== active || observed !== revision) return
+    editor.issues = Object.freeze([...result])
+    signalChange('validation')
+  }
+
   function find(publication: GridEditPublication): Transaction | undefined {
     if (transaction?.request.publicationToken === publication.token) return transaction
     for (const tx of guarded.values()) if (tx.request.publicationToken === publication.token) return tx
@@ -487,7 +523,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
           else if (!row) evidence.cause = 'row-missing'
           else if (evidence.tagged) {
             const value = readValue(tx.column, row, address.columnKey)
-            if (validValue(value)) evidence.value = value
+            if (isEditScalar(value)) evidence.value = value
             else evidence.cause = 'publication-mismatch'
           }
         } catch { evidence.cause = 'publication-mismatch' }
@@ -495,7 +531,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         tx.evidence = evidence
         verify(tx)
       }
-      if (latest === revision) recheck()
+      if (latest === revision) {
+        recheck()
+        revalidate()
+      }
     } finally { locked = before }
   }
 
@@ -569,7 +608,12 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       } catch { return false }
     }),
     setInput, present: () => live ? active : null,
-    configure(next) { options = next; this.recheck() },
+    configure(next) {
+      const previousRules = options.rowValidators
+      options = next
+      this.recheck()
+      if (previousRules !== next.rowValidators) transact(undefined, revalidate)
+    },
     recheck() {
       transact(undefined, () => {
         recheck()

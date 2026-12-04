@@ -31,10 +31,43 @@ export type GridEditCellContext<TRow = unknown> = GridEditRowContext<TRow> & Rea
   originalValue: unknown
   proposedValue: unknown
 }>
+export type GridValidationValue = string | number | boolean | null | undefined
+  | readonly GridValidationValue[] | { readonly [key: string]: GridValidationValue }
+export type GridEditValidationContext = Readonly<{
+  rowKey: GridRowKey
+  getValue(columnKey: string): GridValidationValue
+  fields?: GridValidationValue
+}>
+export type GridEditCellValidationContext = GridEditValidationContext & Readonly<{
+  address: GridEditAddress
+  originalValue: GridValidationValue
+  proposedValue: GridValidationValue
+}>
+export type GridEditMessage = Readonly<{ code: string; message: string; columnKey?: string }>
+export type GridEditFeedback = void | readonly GridEditMessage[]
+export type GridEditValidators<T, TRow = unknown> = Readonly<{
+  columns?: readonly string[]
+  project?: GridEditCallback<TRow, [GridEditRow<TRow>], GridValidationValue>
+  sync?: readonly ((context: T) => GridEditFeedback)[]
+}>
+export type GridEditRules = Readonly<{
+  required?: boolean
+  min?: number | string
+  max?: number | string
+  minLength?: number
+  maxLength?: number
+}>
+export type GridSelectValue = string | number | boolean | null
+export type GridBuiltInEditor =
+  | Readonly<{ kind: 'text' }>
+  | Readonly<{ kind: 'number' | 'checkbox' | 'date'; nullable?: boolean }>
+  | Readonly<{ kind: 'select'; options: readonly Readonly<{ value: GridSelectValue; label: string }>[] }>
 export type GridEditValueOptions<TRow = unknown> = Readonly<{
   editable: boolean | GridEditCallback<TRow, [GridEditCellContext<TRow>], boolean>
   read?: GridEditCallback<TRow, [GridEditRow<TRow>], unknown>
   revision?: GridRowKey
+  rules?: GridEditRules
+  validators?: GridEditValidators<GridEditCellValidationContext, TRow>
 }>
 export type GridEditPublicationToken = Readonly<{ transactionId: string; attemptId: string }>
 export type GridEditLocalPublication = Readonly<{ kind: 'local'; token: GridEditPublicationToken; data: unknown[] }>
@@ -80,6 +113,7 @@ export type GridEditingOptions<TRow = unknown> = Readonly<{
   mode: 'inline'
   scopeKey?: GridRowKey
   rowVersion?: GridEditCallback<TRow, [GridEditRow<TRow>], GridRowKey | undefined>
+  rowValidators?: GridEditValidators<GridEditValidationContext, TRow>
   onCommit: (request: GridEditPersistRequest) => GridEditPersistenceOutcome | Promise<GridEditPersistenceOutcome>
   onReconcile?: (request: GridEditReconcileRequest) => GridEditPersistenceOutcome | void | Promise<GridEditPersistenceOutcome | void>
 }>

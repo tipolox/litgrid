@@ -3,6 +3,7 @@ import {
   createEditingController, sameEditAddress, type EditingColumn, type GridEditAddress,
   type GridEditCommitResult, type GridEditingApi, type GridEditingEvent, type GridEditingOptions
 } from '@tipolox/litgrid-core'
+import { createBuiltInControl } from './builtInEditor.js'
 
 type Direction = -1 | 0 | 1
 type FocusIntent = { address: GridEditAddress; next?: GridEditAddress; direction: Direction; epoch: number; attempt?: string }
@@ -33,10 +34,18 @@ const isFocusable = (element: HTMLElement) => element.tabIndex >= 0 &&
 export function createInlineHost(surface: Surface, host: CoreHost, options: GridEditingOptions) {
   const { element } = surface
   const listeners = new AbortController()
-  let editor: { cell: HTMLElement; container: HTMLElement; input: HTMLInputElement; address: GridEditAddress; composing: boolean; listeners: AbortController } | undefined
+  let editor: {
+    cell: HTMLElement
+    container: HTMLElement
+    input: HTMLInputElement | HTMLSelectElement
+    control: ReturnType<typeof createBuiltInControl>
+    address: GridEditAddress
+    composing: boolean
+    listeners: AbortController
+  } | undefined
   let preview: { cell: HTMLElement; container: HTMLElement; value: unknown } | undefined
   let actions: HTMLElement | undefined
-  let issueCell: HTMLElement | null = null
+  let issueCells: Set<HTMLElement> | undefined
   let focusIntent: FocusIntent | undefined
   let needsFocus = false
   let live = true
@@ -69,7 +78,11 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
   function editorKey(event: KeyboardEvent) {
     if (!editor || event.target !== editor.input) return
     event.stopPropagation()
-    if (event.isComposing || editor.composing || event.keyCode === 229) return
+    if (event.defaultPrevented || event.isComposing || editor.composing || event.keyCode === 229) return
+    if (editor.input.getAttribute('aria-disabled') === 'true') {
+      if (event.key !== 'Tab') event.preventDefault()
+      return
+    }
     if (event.key === 'Escape') {
       event.preventDefault()
       const { address } = editor
@@ -85,16 +98,25 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     removeEditor()
     const container = element.ownerDocument.createElement('span')
     container.className = 'inline-editor'
-    const input = element.ownerDocument.createElement('input')
-    input.type = 'text'
-    input.autocomplete = 'off'
+    const control = createBuiltInControl(element.ownerDocument, host.column(state.address.columnKey) ?? state.column, state.raw)
+    const input = control.element
     input.setAttribute('aria-label', surface.label(state.address))
-    input.value = String(state.raw ?? '')
-    const mounted = { cell, container, input, address: state.address, composing: false, listeners: new AbortController() }
+    const mounted = { cell, container, input, control, address: state.address, composing: false, listeners: new AbortController() }
     editor = mounted
     const signal = mounted.listeners.signal
-    input.addEventListener('input', () => { if (editor === mounted) controller.setInput(input.value) }, { signal })
-    input.addEventListener('keydown', editorKey, { signal })
+    input.addEventListener(input instanceof HTMLSelectElement ? 'change' : 'input', () => {
+      if (editor === mounted) controller.setInput(control.read())
+    }, { signal })
+    input.addEventListener('pointerdown', event => {
+      event.stopPropagation()
+      if (input.getAttribute('aria-disabled') === 'true') event.preventDefault()
+    }, { signal })
+    input.addEventListener('mousedown', event => event.stopPropagation(), { signal })
+    input.addEventListener('click', event => {
+      event.stopPropagation()
+      if (input.getAttribute('aria-disabled') === 'true') event.preventDefault()
+    }, { signal })
+    input.addEventListener('keydown', event => { if (event instanceof KeyboardEvent) editorKey(event) }, { signal })
     input.addEventListener('compositionstart', () => { mounted.composing = true }, { signal })
     input.addEventListener('compositionend', () => { mounted.composing = false }, { signal })
     container.append(input)
@@ -162,7 +184,8 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       if (!editor) mount(cell, state)
       if (editor) {
         const phase = controller.getState().phase
-        editor.input.readOnly = phase !== 'editing' && phase !== 'conflicted'
+        editor.control.update(host.column(state.address.columnKey) ?? state.column, state.raw)
+        editor.control.setBusy(phase !== 'editing' && phase !== 'conflicted')
         editor.input.setAttribute('aria-invalid', String(!!state.issues.length))
         if (state.issues.length) editor.input.setAttribute('aria-describedby', 'litgrid-editing-message')
         else editor.input.removeAttribute('aria-describedby')
@@ -183,12 +206,24 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
         preview = { cell, container, value: state.proposed }
       }
     }
-    const invalidCell = state?.issues.length ? cell : null
-    if (issueCell !== invalidCell) {
-      issueCell?.removeAttribute('aria-invalid')
-      issueCell = invalidCell
+    let invalid: Set<HTMLElement> | undefined
+    if (state?.issues.length) {
+      invalid = new Set()
+      if (cell) invalid.add(cell)
+      for (const issue of state.issues) if (issue.target.kind === 'cell') {
+        const target = surface.cell(issue.target.address)
+        if (target) invalid.add(target)
+      }
     }
-    issueCell?.setAttribute('aria-invalid', 'true')
+    for (const previous of issueCells ?? []) if (!invalid?.has(previous)) {
+      previous.removeAttribute('aria-invalid')
+      previous.removeAttribute('aria-describedby')
+    }
+    for (const target of invalid ?? []) {
+      target.setAttribute('aria-invalid', 'true')
+      target.setAttribute('aria-describedby', 'litgrid-editing-message')
+    }
+    issueCells = invalid
     if (!editor && gridOwned) focus(surface.viewport())
     refreshActions()
   }
@@ -337,8 +372,11 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       focusIntent = undefined
       removeEditor()
       removePreview()
-      issueCell?.removeAttribute('aria-invalid')
-      issueCell = null
+      for (const target of issueCells ?? []) {
+        target.removeAttribute('aria-invalid')
+        target.removeAttribute('aria-describedby')
+      }
+      issueCells = undefined
       actions?.remove()
       actions = undefined
       controller.dispose()

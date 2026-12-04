@@ -107,3 +107,9 @@ Eleven deterministic transition tests passed. Chromium covered F2, double-click,
 Early Chromium fixture loading timed out twice before the module was served directly. A later run found 54 extra renderer calls across F2/cancel when intermediate viewport focus reinitialized the cursor. Anchoring the keyed cell before editor focus eliminated the calls on rerun. The first NuGet restore was blocked by the sandbox network restriction and passed on the authorized retry.
 
 E1 passed the revised development gate. Approved numerical qualification and progression to Batch 2 remain open.
+
+### E2 development checkpoint
+
+E2 adds text, number, checkbox, date and typed select editors to the same inline lifecycle. Numeric parsing consumes the entire input and accepts finite numbers. Date parsing validates the calendar directly. The controls keep invalid raw input available for correction. Required, range and length checks run before the synchronous cell and row validators. Validating a cross-field dependency uses the projected effective values and freezes detached snapshots. Invalid values, malformed results and validator exceptions prevent persistence.
+
+Chromium passed all four E2 scenarios alongside the E1 regression cases. It verified labeled errors across suspension, numeric and calendar validation, cross-field rejection with zero writes, native checkbox keyboard handling, typed selections and read-only gating. In the geometry check, the editor was 34 px tall in a 36 px light-theme row and 54 px tall in a 56 px dark-theme row. [Combined Chromium evidence](performance/evidence/community-editing/e2-browser.json)

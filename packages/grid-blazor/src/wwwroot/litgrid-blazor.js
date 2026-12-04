@@ -1588,6 +1588,227 @@ function createGridEngine(config = {}) {
 	return engine;
 }
 //#endregion
+//#region ../grid-core/dist/features/editing/validation.js
+var numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+var calendar = /^(\d{4})-(\d{2})-(\d{2})$/;
+var maxSnapshotDepth = 16;
+var maxSnapshotEntries = 2048;
+var maxSnapshotCharacters = 65536;
+var empty$1 = Object.freeze([]);
+function isEditScalar(value) {
+	return value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number" && Number.isFinite(value);
+}
+function calendarDate(value) {
+	const parts = calendar.exec(value);
+	if (!parts || parts[0] !== value) return false;
+	const year = Number(parts[1]);
+	const month = Number(parts[2]);
+	const day = Number(parts[3]);
+	if (year === 0 || month < 1 || month > 12 || day < 1) return false;
+	const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+	return day <= (month === 2 ? leap ? 29 : 28 : [
+		4,
+		6,
+		9,
+		11
+	].includes(month) ? 30 : 31);
+}
+function parseEditorValue(editor, raw) {
+	if (editor.kind === "text") return typeof raw === "string" || raw === null ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "text",
+		message: "Enter text."
+	};
+	if (editor.kind === "select") return isEditScalar(raw) && editor.options.some((option) => Object.is(option.value, raw)) ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "option",
+		message: "Choose an available option."
+	};
+	if (editor.nullable && (raw === null || raw === "" && editor.kind !== "checkbox")) return {
+		ok: true,
+		value: null
+	};
+	if (editor.kind === "checkbox") return typeof raw === "boolean" ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "boolean",
+		message: "Choose a check state."
+	};
+	if (editor.kind === "number") {
+		const parsed = typeof raw === "number" ? raw : typeof raw === "string" && numeric.exec(raw)?.[0] === raw ? Number(raw) : NaN;
+		return Number.isFinite(parsed) ? {
+			ok: true,
+			value: parsed
+		} : {
+			ok: false,
+			code: "number",
+			message: "Enter a finite number."
+		};
+	}
+	return typeof raw === "string" && calendarDate(raw) ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "date",
+		message: "Enter a valid date in YYYY-MM-DD format."
+	};
+}
+function canEditScalar(editor, value) {
+	return editor.kind === "select" ? isEditScalar(value) : parseEditorValue(editor, value).ok && (value === null || typeof value === (editor.kind === "checkbox" ? "boolean" : editor.kind === "number" ? "number" : "string"));
+}
+function editingIssue(target, code, message, source) {
+	return Object.freeze({
+		target: Object.freeze(target),
+		code,
+		message,
+		source
+	});
+}
+function builtInRules(editor, rules, value) {
+	if (rules.required && (value === null || typeof value === "string" && !value.trim())) return {
+		code: "required",
+		message: "Enter a value."
+	};
+	if (value === null) return void 0;
+	const compare = (limit) => {
+		if (typeof value === "number" && typeof limit === "number" && Number.isFinite(limit)) return value - limit;
+		if (editor.kind === "date" && typeof value === "string" && typeof limit === "string" && calendarDate(limit)) return value === limit ? 0 : value < limit ? -1 : 1;
+		return 0;
+	};
+	if (compare(rules.min) < 0) return {
+		code: "min",
+		message: `Enter a value of at least ${rules.min}.`
+	};
+	if (compare(rules.max) > 0) return {
+		code: "max",
+		message: `Enter a value no greater than ${rules.max}.`
+	};
+	if (typeof value === "string" && (rules.minLength !== void 0 || rules.maxLength !== void 0)) {
+		let length = 0;
+		for (const _ of value) length++;
+		if (rules.minLength !== void 0 && length < rules.minLength) return {
+			code: "min-length",
+			message: `Enter at least ${rules.minLength} characters.`
+		};
+		if (rules.maxLength !== void 0 && length > rules.maxLength) return {
+			code: "max-length",
+			message: `Enter no more than ${rules.maxLength} characters.`
+		};
+	}
+}
+function snapshotter() {
+	let remaining = maxSnapshotEntries;
+	let characters = maxSnapshotCharacters;
+	const open = /* @__PURE__ */ new Set();
+	return function copy(input, depth = 0) {
+		if (--remaining < 0 || depth > maxSnapshotDepth) throw TypeError("Snapshot limit");
+		if (typeof input === "string" && (characters -= input.length) < 0) throw TypeError("Snapshot text limit");
+		if (input === void 0 || isEditScalar(input)) return input;
+		if (!input || typeof input !== "object" || open.has(input)) throw TypeError("Unsupported snapshot value");
+		open.add(input);
+		try {
+			if (Array.isArray(input)) {
+				if (input.length > remaining || Reflect.ownKeys(input).length > input.length + 1) throw TypeError("Unsupported snapshot array");
+				const output = [];
+				for (let index = 0; index < input.length; index++) {
+					const property = Object.getOwnPropertyDescriptor(input, String(index));
+					if (!property || !("value" in property)) throw TypeError("Invalid snapshot array item");
+					output.push(copy(property.value, depth + 1));
+				}
+				return Object.freeze(output);
+			}
+			const prototype = Object.getPrototypeOf(input);
+			if (prototype !== null && prototype !== Object.prototype) throw TypeError("Unsupported snapshot record");
+			const result = Object.create(null);
+			for (const key of Reflect.ownKeys(input)) {
+				const property = Object.getOwnPropertyDescriptor(input, key);
+				if (typeof key !== "string" || !property || !("value" in property) || (characters -= key.length) < 0) throw TypeError("Unsupported snapshot property");
+				result[key] = copy(property.value, depth + 1);
+			}
+			return Object.freeze(result);
+		} finally {
+			open.delete(input);
+		}
+	};
+}
+function validateEdit(input) {
+	const cellTarget = {
+		kind: "cell",
+		address: input.address
+	};
+	if (input.rules) {
+		const message = builtInRules(input.editor, input.rules, input.proposed);
+		if (message) return Object.freeze([editingIssue(cellTarget, message.code, message.message, "rule")]);
+	}
+	if (!input.cell?.sync?.length && !input.rowRules?.sync?.length) return empty$1;
+	const issues = [];
+	function run(rules, target, context) {
+		if (!rules?.sync?.length) return;
+		if (input.current?.() === false) return;
+		try {
+			const snapshot = snapshotter();
+			const values = /* @__PURE__ */ new Map();
+			if (target.kind === "cell") values.set(input.address.columnKey, snapshot(input.proposed));
+			for (const key of rules.columns ?? empty$1) {
+				if (typeof key !== "string" || !input.hasColumn(key)) throw TypeError("Unknown validation dependency");
+				if (!values.has(key)) values.set(key, snapshot(key === input.address.columnKey ? input.proposed : input.read(key)));
+			}
+			const fields = rules.project ? snapshot(rules.project(input.row)) : void 0;
+			const getValue = (key) => {
+				if (!values.has(key)) throw TypeError("Undeclared validation dependency");
+				return values.get(key);
+			};
+			const captured = Object.freeze(context({
+				rowKey: input.address.rowKey,
+				getValue,
+				fields
+			}));
+			for (const validator of rules.sync) {
+				if (input.current?.() === false) return;
+				const result = validator(captured);
+				if (result === void 0) continue;
+				if (!Array.isArray(result) || result.length > maxSnapshotEntries) {
+					if (result instanceof Promise) result.catch(() => {});
+					throw TypeError("Invalid validation result");
+				}
+				for (const item of result) {
+					if (!item || typeof item.code !== "string" || !item.code.trim() || typeof item.message !== "string" || !item.message.trim() || item.columnKey !== void 0 && (typeof item.columnKey !== "string" || !input.hasColumn(item.columnKey))) throw TypeError("Invalid validation message");
+					const affected = item.columnKey === void 0 ? target : {
+						kind: "cell",
+						address: Object.freeze({
+							rowKey: input.address.rowKey,
+							columnKey: item.columnKey
+						})
+					};
+					issues.push(editingIssue(affected, item.code, item.message, "validator"));
+				}
+			}
+		} catch {
+			issues.push(editingIssue(target, "validation-failed", "This value could not be validated.", "validator"));
+		}
+	}
+	run(input.cell, cellTarget, (common) => ({
+		...common,
+		address: input.address,
+		originalValue: input.original,
+		proposedValue: input.proposed
+	}));
+	run(input.rowRules, {
+		kind: "row",
+		rowKey: input.address.rowKey
+	}, (common) => common);
+	return Object.freeze(issues);
+}
+//#endregion
 //#region ../grid-core/dist/features/editing/controller.js
 var empty = Object.freeze([]);
 var unavailable = Object.freeze({ status: "unavailable" });
@@ -1612,14 +1833,11 @@ var nextGeneration = 0;
 function sameEditAddress(a, b) {
 	return a.rowKey === b.rowKey && a.columnKey === b.columnKey;
 }
-function validValue(value) {
-	return value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number" && Number.isFinite(value);
-}
 function readValue(column, row, key) {
 	return column.read ? column.read(row) : Reflect.get(row, key);
 }
 function compatible(a, b) {
-	return !!b && a.kind === b.kind && a.revision === b.revision;
+	return !!b && a.kind === b.kind && a.revision === b.revision && ("nullable" in a ? a.nullable === true : false) === ("nullable" in b ? b.nullable === true : false);
 }
 function createEditingController(host, options, clock = defaultClock) {
 	const generation = ++nextGeneration;
@@ -1631,6 +1849,7 @@ function createEditingController(host, options, clock = defaultClock) {
 	let live = true;
 	let locked = false;
 	let allowPublication = false;
+	let validating = false;
 	let revision = 0;
 	let sequence = 0;
 	const transact = (fallback, work) => {
@@ -1738,7 +1957,7 @@ function createEditingController(host, options, clock = defaultClock) {
 		const row = host.row(address.rowKey);
 		if (!column || !row) return void 0;
 		const original = readValue(column, row, address.columnKey);
-		if (!validValue(original) || original !== null && typeof original !== "string") return void 0;
+		if (!canEditScalar(column, original)) return void 0;
 		const effective = proposed === void 0 ? original : proposed;
 		return {
 			column,
@@ -1830,7 +2049,8 @@ function createEditingController(host, options, clock = defaultClock) {
 			if (!compatible(editor.column, column)) reason = "schema-changed";
 			else if (!row) reason = "row-missing";
 			else if (!transaction) {
-				const result = resolve(editor.address, editor.raw);
+				const parsed = parseEditorValue(column, editor.raw);
+				const result = resolve(editor.address, parsed.ok ? parsed.value : void 0);
 				value = result?.original;
 				if (!result?.eligible) reason = "ineligible";
 				else if (!Object.is(value, editor.original)) reason = "value-changed";
@@ -1936,7 +2156,7 @@ function createEditingController(host, options, clock = defaultClock) {
 				const canonical = candidate.canonical;
 				const value = canonical?.[0];
 				const address = tx.request.changes[0].address;
-				if (!Array.isArray(canonical) || canonical.length !== 1 || !value?.address || !sameEditAddress(value.address, address) || !validValue(value.value)) {
+				if (!Array.isArray(canonical) || canonical.length !== 1 || !value?.address || !sameEditAddress(value.address, address) || !canEditScalar(tx.column, value.value)) {
 					enterRecovery(tx, "invalid-receipt");
 					return;
 				}
@@ -2016,16 +2236,13 @@ function createEditingController(host, options, clock = defaultClock) {
 				issues: editor.issues,
 				conflicts: [editor.conflict]
 			});
-			const proposed = editor.raw;
-			if (typeof proposed !== "string" && proposed !== null) {
-				editor.issues = Object.freeze([issue(editor.address, "text", "Enter text.", "parse")]);
-				signalChange("validation");
-				return Promise.resolve({
-					status: "invalid",
-					issues: editor.issues,
-					conflicts: empty
-				});
-			}
+			const column = host.column(editor.address.columnKey);
+			const parsed = parseEditorValue(column, editor.raw);
+			if (!parsed.ok) return Promise.resolve(invalid(editor, [issue(editor.address, parsed.code, parsed.message, "parse")]));
+			const proposed = parsed.value;
+			const issues = checks(editor, column, proposed);
+			if (!live || editor !== active || revision !== observed || host.schema?.() !== schema) return Promise.resolve(unavailable);
+			if (issues.length) return Promise.resolve(invalid(editor, issues, proposed));
 			if (Object.is(proposed, editor.original)) {
 				end("cancelled");
 				return Promise.resolve({ status: "no-changes" });
@@ -2101,6 +2318,54 @@ function createEditingController(host, options, clock = defaultClock) {
 			return promise;
 		});
 	}
+	function checks(editor, column, proposed) {
+		const observed = revision;
+		const schema = host.schema?.();
+		const row = host.row(editor.address.rowKey);
+		validating = true;
+		try {
+			return validateEdit({
+				editor: column,
+				address: editor.address,
+				original: editor.original,
+				proposed,
+				row,
+				rules: column.rules,
+				cell: column.validators,
+				rowRules: options.rowValidators,
+				hasColumn: (key) => host.hasColumn?.(key) ?? host.column(key) !== void 0,
+				read: (key) => host.read(row, key),
+				current: () => live && editor === active && observed === revision && schema === host.schema?.()
+			});
+		} finally {
+			validating = false;
+		}
+	}
+	function invalid(editor, issues, proposed) {
+		editor.proposed = Object.is(editor.original, proposed) ? void 0 : proposed;
+		editor.issues = Object.freeze([...issues]);
+		signalChange("validation");
+		return {
+			status: "invalid",
+			issues: editor.issues,
+			conflicts: empty
+		};
+	}
+	function revalidate() {
+		const editor = active;
+		if (validating || !editor || transaction || editor.conflict || !editor.issues.some((issue) => issue.source === "parse" || issue.source === "rule" || issue.source === "validator")) return;
+		const column = host.column(editor.address.columnKey);
+		if (!column) return;
+		const observed = revision;
+		const parsed = parseEditorValue(column, editor.raw);
+		const result = parsed.ok ? checks(editor, column, parsed.value) : [editingIssue({
+			kind: "cell",
+			address: editor.address
+		}, parsed.code, parsed.message, "parse")];
+		if (!live || editor !== active || observed !== revision) return;
+		editor.issues = Object.freeze([...result]);
+		signalChange("validation");
+	}
 	function find(publication) {
 		if (transaction?.request.publicationToken === publication.token) return transaction;
 		for (const tx of guarded.values()) if (tx.request.publicationToken === publication.token) return tx;
@@ -2150,7 +2415,7 @@ function createEditingController(host, options, clock = defaultClock) {
 					else if (!row) evidence.cause = "row-missing";
 					else if (evidence.tagged) {
 						const value = readValue(tx.column, row, address.columnKey);
-						if (validValue(value)) evidence.value = value;
+						if (isEditScalar(value)) evidence.value = value;
 						else evidence.cause = "publication-mismatch";
 					}
 				} catch {
@@ -2160,7 +2425,10 @@ function createEditingController(host, options, clock = defaultClock) {
 				tx.evidence = evidence;
 				verify(tx);
 			}
-			if (latest === revision) recheck();
+			if (latest === revision) {
+				recheck();
+				revalidate();
+			}
 		} finally {
 			locked = before;
 		}
@@ -2259,8 +2527,10 @@ function createEditingController(host, options, clock = defaultClock) {
 		setInput,
 		present: () => live ? active : null,
 		configure(next) {
+			const previousRules = options.rowValidators;
 			options = next;
 			this.recheck();
+			if (previousRules !== next.rowValidators) transact(void 0, revalidate);
 		},
 		recheck() {
 			transact(void 0, () => {
@@ -2482,6 +2752,86 @@ function calculateDisplayLayout({ totalSize, displaySize, virtualOffsetTop, visi
 	};
 }
 //#endregion
+//#region ../grid-web/dist/editing/builtInEditor.js
+var booleanOptions = [
+	{
+		value: null,
+		label: "No value"
+	},
+	{
+		value: true,
+		label: "Checked"
+	},
+	{
+		value: false,
+		label: "Unchecked"
+	}
+];
+function picker(document, options, initial) {
+	const element = document.createElement("select");
+	let choices = [];
+	let previous;
+	function populate(next, raw) {
+		if (previous !== next) {
+			previous = next;
+			choices = next.filter((entry) => typeof entry?.label === "string" && isEditScalar(entry.value));
+			const unavailable = document.createElement("option");
+			unavailable.disabled = true;
+			unavailable.value = "unavailable";
+			unavailable.textContent = "Current value unavailable";
+			element.replaceChildren(unavailable);
+			for (const [index, choice] of choices.entries()) {
+				const option = document.createElement("option");
+				option.value = String(index);
+				option.textContent = choice.label;
+				element.append(option);
+			}
+		}
+		const index = choices.findIndex((choice) => Object.is(choice.value, raw));
+		const nextValue = index < 0 ? "unavailable" : String(index);
+		if (element.value !== nextValue) element.value = nextValue;
+	}
+	populate(options, initial);
+	return {
+		element,
+		read: () => choices[Number(element.value)]?.value,
+		setBusy: (busy) => {
+			element.setAttribute("aria-disabled", String(busy));
+		},
+		update: (editor, raw) => populate(editor.kind === "select" ? editor.options : booleanOptions, raw)
+	};
+}
+function createBuiltInControl(document, editor, raw) {
+	if (editor.kind === "select") return picker(document, editor.options, raw);
+	if (editor.kind === "checkbox" && editor.nullable) return picker(document, booleanOptions, raw);
+	const element = document.createElement("input");
+	element.autocomplete = "off";
+	if (editor.kind === "checkbox") {
+		element.type = "checkbox";
+		element.checked = raw === true;
+		return {
+			element,
+			read: () => element.checked,
+			setBusy: (busy) => {
+				element.setAttribute("aria-disabled", String(busy));
+			},
+			update: () => {}
+		};
+	}
+	element.type = "text";
+	if (editor.kind === "number") element.inputMode = "decimal";
+	if (editor.kind === "date") element.placeholder = "YYYY-MM-DD";
+	element.value = raw === null || raw === void 0 ? "" : String(raw);
+	return {
+		element,
+		read: () => element.value,
+		setBusy: (busy) => {
+			element.readOnly = busy;
+		},
+		update: () => {}
+	};
+}
+//#endregion
 //#region ../grid-web/dist/editing/inlineHost.js
 var cellSelector = ".cell[role=\"gridcell\"]";
 var focusSelector = "button, input, select, textarea, a[href], summary, [tabindex], [contenteditable=\"true\"]";
@@ -2492,7 +2842,7 @@ function createInlineHost(surface, host, options) {
 	let editor;
 	let preview;
 	let actions;
-	let issueCell = null;
+	let issueCells;
 	let focusIntent;
 	let needsFocus = false;
 	let live = true;
@@ -2525,7 +2875,11 @@ function createInlineHost(surface, host, options) {
 	function editorKey(event) {
 		if (!editor || event.target !== editor.input) return;
 		event.stopPropagation();
-		if (event.isComposing || editor.composing || event.keyCode === 229) return;
+		if (event.defaultPrevented || event.isComposing || editor.composing || event.keyCode === 229) return;
+		if (editor.input.getAttribute("aria-disabled") === "true") {
+			if (event.key !== "Tab") event.preventDefault();
+			return;
+		}
 		if (event.key === "Escape") {
 			event.preventDefault();
 			const { address } = editor;
@@ -2540,25 +2894,35 @@ function createInlineHost(surface, host, options) {
 		removeEditor();
 		const container = element.ownerDocument.createElement("span");
 		container.className = "inline-editor";
-		const input = element.ownerDocument.createElement("input");
-		input.type = "text";
-		input.autocomplete = "off";
+		const control = createBuiltInControl(element.ownerDocument, host.column(state.address.columnKey) ?? state.column, state.raw);
+		const input = control.element;
 		input.setAttribute("aria-label", surface.label(state.address));
-		input.value = String(state.raw ?? "");
 		const mounted = {
 			cell,
 			container,
 			input,
+			control,
 			address: state.address,
 			composing: false,
 			listeners: new AbortController()
 		};
 		editor = mounted;
 		const signal = mounted.listeners.signal;
-		input.addEventListener("input", () => {
-			if (editor === mounted) controller.setInput(input.value);
+		input.addEventListener(input instanceof HTMLSelectElement ? "change" : "input", () => {
+			if (editor === mounted) controller.setInput(control.read());
 		}, { signal });
-		input.addEventListener("keydown", editorKey, { signal });
+		input.addEventListener("pointerdown", (event) => {
+			event.stopPropagation();
+			if (input.getAttribute("aria-disabled") === "true") event.preventDefault();
+		}, { signal });
+		input.addEventListener("mousedown", (event) => event.stopPropagation(), { signal });
+		input.addEventListener("click", (event) => {
+			event.stopPropagation();
+			if (input.getAttribute("aria-disabled") === "true") event.preventDefault();
+		}, { signal });
+		input.addEventListener("keydown", (event) => {
+			if (event instanceof KeyboardEvent) editorKey(event);
+		}, { signal });
 		input.addEventListener("compositionstart", () => {
 			mounted.composing = true;
 		}, { signal });
@@ -2650,7 +3014,8 @@ function createInlineHost(surface, host, options) {
 			if (!editor) mount(cell, state);
 			if (editor) {
 				const phase = controller.getState().phase;
-				editor.input.readOnly = phase !== "editing" && phase !== "conflicted";
+				editor.control.update(host.column(state.address.columnKey) ?? state.column, state.raw);
+				editor.control.setBusy(phase !== "editing" && phase !== "conflicted");
 				editor.input.setAttribute("aria-invalid", String(!!state.issues.length));
 				if (state.issues.length) editor.input.setAttribute("aria-describedby", "litgrid-editing-message");
 				else editor.input.removeAttribute("aria-describedby");
@@ -2675,12 +3040,24 @@ function createInlineHost(surface, host, options) {
 				};
 			}
 		}
-		const invalidCell = state?.issues.length ? cell : null;
-		if (issueCell !== invalidCell) {
-			issueCell?.removeAttribute("aria-invalid");
-			issueCell = invalidCell;
+		let invalid;
+		if (state?.issues.length) {
+			invalid = /* @__PURE__ */ new Set();
+			if (cell) invalid.add(cell);
+			for (const issue of state.issues) if (issue.target.kind === "cell") {
+				const target = surface.cell(issue.target.address);
+				if (target) invalid.add(target);
+			}
 		}
-		issueCell?.setAttribute("aria-invalid", "true");
+		for (const previous of issueCells ?? []) if (!invalid?.has(previous)) {
+			previous.removeAttribute("aria-invalid");
+			previous.removeAttribute("aria-describedby");
+		}
+		for (const target of invalid ?? []) {
+			target.setAttribute("aria-invalid", "true");
+			target.setAttribute("aria-describedby", "litgrid-editing-message");
+		}
+		issueCells = invalid;
 		if (!editor && gridOwned) focus(surface.viewport());
 		refreshActions();
 	}
@@ -2852,8 +3229,11 @@ function createInlineHost(surface, host, options) {
 			focusIntent = void 0;
 			removeEditor();
 			removePreview();
-			issueCell?.removeAttribute("aria-invalid");
-			issueCell = null;
+			for (const target of issueCells ?? []) {
+				target.removeAttribute("aria-invalid");
+				target.removeAttribute("aria-describedby");
+			}
+			issueCells = void 0;
 			actions?.remove();
 			actions = void 0;
 			controller.dispose();
@@ -3161,7 +3541,7 @@ var DataGrid = class DataGrid extends i$3 {
 		if (!edit || column.accessor && !edit.read) return void 0;
 		return {
 			...edit,
-			kind: edit.editor?.kind ?? "text",
+			...edit.editor ?? { kind: "text" },
 			visible: !this.hiddenColumnKeys.has(key)
 		};
 	}
@@ -3257,9 +3637,12 @@ var DataGrid = class DataGrid extends i$3 {
 		}, {
 			row,
 			column: (key) => this.columnForEdit(key),
+			hasColumn: (key) => this.sourceColumnDefs.some((column) => column.key === key),
 			read: (source, key) => {
-				const column = this.columnForEdit(key);
-				return column?.read ? column.read(source) : Reflect.get(source, key);
+				const column = this.sourceColumnDefs.find((column) => column.key === key);
+				if (column?.edit?.read) return column.edit.read(source);
+				if (column?.accessor) throw TypeError("Computed validation dependencies need an explicit read");
+				return Reflect.get(source, key);
 			},
 			displayed: (target) => !this.editingAdopting && this.locateEdit(target) !== void 0,
 			blocked: () => this.editingAdopting > 0,
@@ -3943,6 +4326,7 @@ var DataGrid = class DataGrid extends i$3 {
     }
 
     .cell.editing-cell { position: relative; }
+    .cell.editing-cell > :not(.inline-editor) { visibility: hidden; }
     .inline-editor {
       position: absolute;
       inset: 1px;
@@ -3965,6 +4349,7 @@ var DataGrid = class DataGrid extends i$3 {
       border-radius: 2px;
     }
     .inline-editor [aria-invalid="true"] { border-style: dashed; }
+    .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
     .inline-edit-preview { padding-inline: 12px; }
     .inline-editing-actions {
       display: flex;
