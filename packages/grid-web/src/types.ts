@@ -11,6 +11,7 @@ import type {
   SortDirection,
   SelectionIntent
 } from '@tipolox/litgrid-core'
+import type { GridEditingApi, GridEditingOptions, GridEditValueOptions } from '@tipolox/litgrid-core'
 import type { ColumnStateChangeDetail, GridColumnState } from './columnState/columnState.js'
 
 export type { ColumnStateChangeDetail, GridColumnState }
@@ -36,6 +37,7 @@ export type GridRefreshRange = { start: number; endExclusive: number }
 
 /** Logical or physical column content and header label alignment. */
 export type GridColumnAlign = 'start' | 'center' | 'end' | 'left' | 'right'
+export type GridColumnEditing<TRow = unknown> = GridEditValueOptions<TRow> & Readonly<{ editor?: { kind: 'text' } }>
 
 /**
  * Opt in to checked model keys and typed callback rows with `GridColumn<Person>`.
@@ -45,6 +47,7 @@ export type GridColumnAlign = 'start' | 'center' | 'end' | 'left' | 'right'
  * props; callers are responsible for supplying data matching TRow.
  */
 export type GridColumn<TRow = unknown> = {
+  edit?: GridColumnEditing<TRow>
   /** Position body content and the header label using logical or physical alignment. */
   align?: GridColumnAlign
   header?: string
@@ -88,6 +91,8 @@ export type ColumnVisibilityChangeDetail = {
 }
 
 export type DataGridElement = HTMLElement & {
+  editing?: GridEditingOptions
+  getEditing?: () => GridEditingApi | null
   /** Additive external-query capabilities; production DataGrid implements them. */
   externalState?: GridExternalState | null
   setExternalState?: (state: GridExternalState) => boolean

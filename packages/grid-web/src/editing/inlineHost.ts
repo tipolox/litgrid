@@ -1,0 +1,350 @@
+import { nothing, render } from 'lit'
+import {
+  createEditingController, sameEditAddress, type EditingColumn, type GridEditAddress,
+  type GridEditCommitResult, type GridEditingApi, type GridEditingEvent, type GridEditingOptions
+} from '@tipolox/litgrid-core'
+
+type Direction = -1 | 0 | 1
+type FocusIntent = { address: GridEditAddress; next?: GridEditAddress; direction: Direction; epoch: number; attempt?: string }
+type Surface = {
+  element: HTMLElement
+  root: () => ShadowRoot
+  address: (cell: Element) => GridEditAddress | undefined
+  activeAddress: () => GridEditAddress | undefined
+  cell: (address: GridEditAddress) => HTMLElement | null
+  displayed: (address: GridEditAddress) => boolean
+  pending: () => boolean
+  adjacent: (address: GridEditAddress, direction: -1 | 1) => GridEditAddress | undefined
+  focusCell: (address: GridEditAddress, reveal: boolean) => boolean
+  anchor: (address: GridEditAddress) => boolean
+  label: (address: GridEditAddress) => string
+  preview: (address: GridEditAddress, value: unknown) => unknown
+  viewport: () => HTMLElement | null
+  updated: () => Promise<boolean>
+}
+type CoreHost = Omit<Parameters<typeof createEditingController>[0], 'notify'>
+
+const cellSelector = '.cell[role="gridcell"]'
+const focusSelector = 'button, input, select, textarea, a[href], summary, [tabindex], [contenteditable="true"]'
+const isFocusable = (element: HTMLElement) => element.tabIndex >= 0 &&
+  !element.matches(':disabled') && !element.closest('[inert]') && element.getClientRects().length > 0 &&
+  getComputedStyle(element).visibility === 'visible'
+
+export function createInlineHost(surface: Surface, host: CoreHost, options: GridEditingOptions) {
+  const { element } = surface
+  const listeners = new AbortController()
+  let editor: { cell: HTMLElement; container: HTMLElement; input: HTMLInputElement; address: GridEditAddress; composing: boolean; listeners: AbortController } | undefined
+  let preview: { cell: HTMLElement; container: HTMLElement; value: unknown } | undefined
+  let actions: HTMLElement | undefined
+  let issueCell: HTMLElement | null = null
+  let focusIntent: FocusIntent | undefined
+  let needsFocus = false
+  let live = true
+  let internalFocus = false
+  let epoch = 0
+
+  function focus(target: HTMLElement | null) {
+    internalFocus = true
+    try { target?.focus({ preventScroll: true }) } finally { internalFocus = false }
+  }
+
+  function removeEditor() {
+    if (!editor) return
+    const previous = editor
+    editor = undefined
+    previous.cell.classList.remove('editing-cell')
+    previous.cell.removeAttribute('aria-invalid')
+    previous.listeners.abort()
+    previous.container.remove()
+  }
+
+  function removePreview() {
+    if (!preview) return
+    render(nothing, preview.container)
+    preview.cell.classList.remove('editing-cell')
+    preview.container.remove()
+    preview = undefined
+  }
+
+  function editorKey(event: KeyboardEvent) {
+    if (!editor || event.target !== editor.input) return
+    event.stopPropagation()
+    if (event.isComposing || editor.composing || event.keyCode === 229) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      const { address } = editor
+      if (controller.cancelEdit()) focus(surface.cell(address) ?? surface.viewport())
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault()
+      void commit(event.key === 'Enter' ? 0 : event.shiftKey ? -1 : 1)
+    }
+  }
+
+  function mount(cell: HTMLElement, state: NonNullable<ReturnType<typeof controller.present>>) {
+    removePreview()
+    removeEditor()
+    const container = element.ownerDocument.createElement('span')
+    container.className = 'inline-editor'
+    const input = element.ownerDocument.createElement('input')
+    input.type = 'text'
+    input.autocomplete = 'off'
+    input.setAttribute('aria-label', surface.label(state.address))
+    input.value = String(state.raw ?? '')
+    const mounted = { cell, container, input, address: state.address, composing: false, listeners: new AbortController() }
+    editor = mounted
+    const signal = mounted.listeners.signal
+    input.addEventListener('input', () => { if (editor === mounted) controller.setInput(input.value) }, { signal })
+    input.addEventListener('keydown', editorKey, { signal })
+    input.addEventListener('compositionstart', () => { mounted.composing = true }, { signal })
+    input.addEventListener('compositionend', () => { mounted.composing = false }, { signal })
+    container.append(input)
+    cell.classList.add('editing-cell')
+    cell.prepend(container)
+  }
+
+  function refreshActions() {
+    const state = controller.getState()
+    const open = state.active
+    const show = !!(state.issues.length || state.recovery.length || state.phase === 'conflicted' || open?.suspended)
+    if (!show) { actions?.remove(); actions = undefined; return }
+    if (!actions) {
+      actions = element.ownerDocument.createElement('div')
+      actions.className = 'inline-editing-actions'
+      actions.setAttribute('role', 'group')
+      actions.setAttribute('aria-label', 'Editing actions')
+      surface.root().append(actions)
+    }
+    // Reuse controls until the status changes to preserve keyboard focus.
+    const signature = JSON.stringify([state.phase, open, state.issues, state.recovery.map(({ transactionId, phase, cause, reconciling }) =>
+      [transactionId, phase, cause, reconciling])])
+    if (actions.dataset.signature === signature) return
+    actions.dataset.signature = signature
+    const ownsFocus = actions.contains(surface.root().activeElement)
+    actions.replaceChildren()
+    const description = element.ownerDocument.createElement('span')
+    description.id = 'litgrid-editing-message'
+    description.setAttribute('role', 'status')
+    description.textContent = state.issues.map(item => item.message).join(' ') ||
+      (state.phase === 'conflicted' ? 'The authoritative cell changed.'
+        : state.recovery.length ? 'This edit needs authoritative confirmation.' : 'Editing is suspended.')
+    actions.append(description)
+    const button = (label: string, handler: () => void) => {
+      const control = element.ownerDocument.createElement('button')
+      control.type = 'button'
+      control.textContent = label
+      control.onclick = handler
+      actions!.append(control)
+    }
+    if (open && state.phase === 'conflicted') {
+      button('Rebase edit', () => { if (controller.resolveConflict(open.address, 'rebase')) resume() })
+    } else if (open?.suspended && !state.recovery.some(item => item.phase !== 'abandoned')) button('Resume editing', () => { resume() })
+    if (open && ['editing', 'conflicted'].includes(state.phase)) button('Cancel edit', () => {
+      if (controller.cancelEdit()) focus(surface.cell(open.address) ?? surface.viewport())
+    })
+    for (const pending of state.recovery) {
+      button(`Reconcile row ${pending.affectedRows[0]}`, () => { void controller.recover({ transactionId: pending.transactionId, action: 'reconcile' }) })
+      if (pending.phase !== 'abandoned') button('Abandon edit', () => { void controller.recover({ transactionId: pending.transactionId, action: 'abandon' }) })
+    }
+    if (ownsFocus) focus(actions.querySelector('button'))
+  }
+
+  function sync(afterRender = false) {
+    if (!live || !element.isConnected) return
+    const state = controller.present()
+    const cell = state && surface.cell(state.address)
+    if (afterRender && state && !state.suspended && !cell && !needsFocus) {
+      controller.suspend()
+      return
+    }
+    const gridOwned = editor && surface.root().activeElement === editor.input
+    if (!state || state.suspended || !cell || editor && editor.cell !== cell) removeEditor()
+    if (state && cell && !state.suspended && (!surface.pending() || afterRender)) {
+      if (!editor) mount(cell, state)
+      if (editor) {
+        const phase = controller.getState().phase
+        editor.input.readOnly = phase !== 'editing' && phase !== 'conflicted'
+        editor.input.setAttribute('aria-invalid', String(!!state.issues.length))
+        if (state.issues.length) editor.input.setAttribute('aria-describedby', 'litgrid-editing-message')
+        else editor.input.removeAttribute('aria-describedby')
+        if (needsFocus || gridOwned) {
+          if (needsFocus) surface.anchor(state.address)
+          needsFocus = false
+          if (!internalFocus && surface.root().activeElement !== editor.input) focus(editor.input)
+        }
+      }
+    } else if (!surface.pending() || afterRender) {
+      if (preview && (!cell || preview.cell !== cell || state?.proposed === undefined)) removePreview()
+      if (state && cell && state.proposed !== undefined && (!preview || !Object.is(preview.value, state.proposed))) {
+        const container = preview?.container ?? element.ownerDocument.createElement('span')
+        container.className = 'inline-editor inline-edit-preview'
+        if (!preview) cell.prepend(container)
+        cell.classList.add('editing-cell')
+        render(surface.preview(state.address, state.proposed), container)
+        preview = { cell, container, value: state.proposed }
+      }
+    }
+    const invalidCell = state?.issues.length ? cell : null
+    if (issueCell !== invalidCell) {
+      issueCell?.removeAttribute('aria-invalid')
+      issueCell = invalidCell
+    }
+    issueCell?.setAttribute('aria-invalid', 'true')
+    if (!editor && gridOwned) focus(surface.viewport())
+    refreshActions()
+  }
+
+  function findTabTarget(direction: -1 | 1) {
+    const root = surface.root()
+    const viewport = surface.viewport()
+    const local = Array.from(root.querySelectorAll<HTMLElement>(focusSelector)).filter(target =>
+      isFocusable(target) && (target === viewport || !viewport?.contains(target)))
+    const index = viewport ? local.indexOf(viewport) : -1
+    if (index >= 0 && local[index + direction]) return local[index + direction]
+    const outer = element.getRootNode() as Document | ShadowRoot
+    const candidates = Array.from(outer.querySelectorAll<HTMLElement>(focusSelector)).filter(target =>
+      target !== element && !element.contains(target) && isFocusable(target) &&
+      !!(element.compareDocumentPosition(target) & (direction === 1 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING)))
+    return direction === 1 ? candidates[0] : candidates.at(-1)
+  }
+
+  async function restore(intent: FocusIntent, result: GridEditCommitResult) {
+    await surface.updated()
+    if (!live || epoch !== intent.epoch || focusIntent !== intent) return
+    const active = surface.root().activeElement
+    if (!active && !element.matches(':focus-within') && element.ownerDocument.activeElement !== element.ownerDocument.body) return
+    if (result.status === 'saving' || result.status === 'awaiting-publication' || result.status === 'recovery') {
+      if (result.status === 'recovery' && !editor) focus(actions?.querySelector('button') ?? surface.viewport())
+      return
+    }
+    focusIntent = undefined
+    if (result.status !== 'committed' && result.status !== 'no-changes') {
+      if (editor) focus(editor.input)
+      else focus(actions?.querySelector('button') ?? surface.viewport())
+      return
+    }
+    const displayed = surface.displayed(intent.address)
+    const address = displayed ? (intent.direction ? surface.adjacent(intent.address, intent.direction) : intent.address)
+      : intent.next
+    internalFocus = true
+    try {
+      if (address && surface.focusCell(address, true)) {
+        if (!surface.cell(address)) {
+          requestAnimationFrame(() => {
+            void surface.updated().then(() => {
+              if (live && epoch === intent.epoch) focus(surface.cell(address) ?? surface.viewport())
+            })
+          })
+        }
+        return
+      }
+      if (intent.direction && displayed) findTabTarget(intent.direction)?.focus()
+      else surface.viewport()?.focus({ preventScroll: true })
+    } finally { internalFocus = false }
+  }
+
+  function notify(event: GridEditingEvent) {
+    if (event.type === 'start') {
+      needsFocus = true
+      if (!surface.pending()) surface.anchor(event.address)
+    }
+    if (event.type === 'end') needsFocus = false
+    sync()
+    const intent = focusIntent
+    if (intent && event.type === 'commit' && 'attemptId' in event.result &&
+        (!intent.attempt || intent.attempt === event.result.attemptId)) void restore(intent, event.result)
+    element.dispatchEvent(new CustomEvent('grid-editing-change', { detail: event, bubbles: true, composed: true }))
+  }
+
+  const controller = createEditingController({ ...host, notify }, options)
+
+  function commit(direction: Direction = 0): Promise<GridEditCommitResult> {
+    const state = controller.present()
+    if (!state || focusIntent && ['saving', 'awaiting-publication', 'recovery'].includes(controller.getState().phase)) {
+      return controller.commitEdit()
+    }
+    const intent: FocusIntent = { address: state.address, direction, epoch }
+    if (direction) intent.next = surface.adjacent(state.address, direction)
+    focusIntent = intent
+    return controller.commitEdit().then(result => {
+      if ('recovery' in result) intent.attempt = result.recovery.attemptId
+      if ('attemptId' in result) intent.attempt = result.attemptId
+      void restore(intent, result)
+      return result
+    })
+  }
+
+  function start(address: GridEditAddress, reason: 'api' | 'keyboard' | 'double-click') {
+    if (!controller.start(address, reason)) return false
+    if (needsFocus) surface.focusCell(address, true)
+    return true
+  }
+
+  function resume() {
+    const state = controller.present()
+    if (!state?.suspended) return false
+    needsFocus = true
+    if (!controller.resumeEdit()) { needsFocus = false; return false }
+    if (needsFocus) surface.focusCell(state.address, true)
+    return true
+  }
+
+  function captureCell(event: Event) {
+    for (const target of event.composedPath()) {
+      if (target === element) break
+      if (target instanceof Element) {
+        if (target.matches(cellSelector)) return surface.address(target)
+        if (target.matches(focusSelector)) return undefined
+      }
+    }
+    return undefined
+  }
+
+  const signal = listeners.signal
+  element.addEventListener('dblclick', event => {
+    if (event.defaultPrevented) return
+    const address = captureCell(event)
+    if (address && start(address, 'double-click')) { event.preventDefault(); event.stopPropagation() }
+  }, { capture: true, signal })
+  element.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.key !== 'F2') return
+    const address = captureCell(event) ??
+      (event.composedPath()[0] === surface.viewport() ? surface.activeAddress() : undefined)
+    if (address && start(address, 'keyboard')) { event.preventDefault(); event.stopPropagation() }
+  }, { capture: true, signal })
+  const intentChanged = (event: Event) => {
+    if (internalFocus || event.composedPath()[0] === editor?.input || actions && event.composedPath().includes(actions)) return
+    epoch++
+    focusIntent = undefined
+    if (event.type === 'focusin' && editor) controller.suspend()
+  }
+  element.ownerDocument.addEventListener('focusin', intentChanged, { capture: true, signal })
+  element.ownerDocument.addEventListener('pointerdown', intentChanged, { capture: true, signal })
+  element.addEventListener('focusout', () => queueMicrotask(() => {
+    if (live && editor && surface.root().activeElement !== editor.input) controller.suspend()
+  }), { signal })
+
+  const api: GridEditingApi = Object.freeze({
+    getState: controller.getState, beginEdit: (address: GridEditAddress) => start(address, 'api'),
+    resumeEdit: resume, cancelEdit: controller.cancelEdit, commitEdit: () => commit(),
+    publish: controller.publish, recover: controller.recover, getPendingChanges: controller.getPendingChanges,
+    revertChange: controller.revertChange, resolveConflict: controller.resolveConflict
+  })
+  return {
+    api, controller, sync,
+    dispose() {
+      live = false
+      listeners.abort()
+      focusIntent = undefined
+      removeEditor()
+      removePreview()
+      issueCell?.removeAttribute('aria-invalid')
+      issueCell = null
+      actions?.remove()
+      actions = undefined
+      controller.dispose()
+    }
+  }
+}
+
+export type InlineHost = ReturnType<typeof createInlineHost>
+export type { EditingColumn }

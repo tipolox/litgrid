@@ -22,3 +22,5 @@ export type {
   GridTheme,
   SelectionIntent
 } from '@tipolox/litgrid-web'
+export { getGridEditing } from '@tipolox/litgrid-web'
+export type { GridColumnEditing, GridEditingApi, GridEditingEvent, GridEditingOptions, GridEditPublication } from '@tipolox/litgrid-web'

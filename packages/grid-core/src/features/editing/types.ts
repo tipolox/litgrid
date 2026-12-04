@@ -1,0 +1,124 @@
+import type { GridRowKey } from '../../model/GridState.js'
+
+export type GridEditAddress = Readonly<{ rowKey: GridRowKey; columnKey: string }>
+export type GridEditReason = 'api' | 'double-click' | 'keyboard'
+export type GridEditTarget = Readonly<{ kind: 'cell'; address: GridEditAddress } | { kind: 'row'; rowKey: GridRowKey }>
+export type GridEditIssue = Readonly<{ target: GridEditTarget; code: string; message: string; source: 'parse' | 'rule' | 'validator' | 'server' }>
+export type GridEditConflict = Readonly<{
+  address: GridEditAddress
+  reason: 'value-changed' | 'version-changed' | 'row-missing' | 'schema-changed' | 'ineligible' | 'server-conflict' | 'publication-mismatch'
+  currentValue?: unknown
+}>
+export type GridCellChange = Readonly<{
+  address: GridEditAddress
+  originalValue: unknown
+  proposedValue: unknown
+  originalRowVersion?: GridRowKey
+  validation: 'unchecked' | 'valid' | 'invalid'
+  issues: readonly GridEditIssue[]
+  conflict?: GridEditConflict
+}>
+export type GridEditRow<TRow> = unknown extends TRow ? unknown : Readonly<TRow>
+export type GridEditCallback<TRow, Args extends unknown[], Result> =
+  unknown extends TRow ? { invoke(...args: Args): Result }['invoke'] : (...args: Args) => Result
+export type GridEditRowContext<TRow = unknown> = Readonly<{
+  rowKey: GridRowKey
+  row: GridEditRow<TRow>
+  getValue(columnKey: string): unknown
+}>
+export type GridEditCellContext<TRow = unknown> = GridEditRowContext<TRow> & Readonly<{
+  address: GridEditAddress
+  originalValue: unknown
+  proposedValue: unknown
+}>
+export type GridEditValueOptions<TRow = unknown> = Readonly<{
+  editable: boolean | GridEditCallback<TRow, [GridEditCellContext<TRow>], boolean>
+  read?: GridEditCallback<TRow, [GridEditRow<TRow>], unknown>
+  revision?: GridRowKey
+}>
+export type GridEditPublicationToken = Readonly<{ transactionId: string; attemptId: string }>
+export type GridEditLocalPublication = Readonly<{ kind: 'local'; token: GridEditPublicationToken; data: unknown[] }>
+export type GridEditPublication = GridEditLocalPublication
+export type GridEditPersistRequest = Readonly<{
+  mode: 'inline'
+  scopeKey?: GridRowKey
+  transactionId: string
+  attemptId: string
+  publicationToken: GridEditPublicationToken
+  changes: readonly GridCellChange[]
+  signal: AbortSignal
+}>
+export type GridEditAccepted = Readonly<{
+  status: 'accepted'
+  canonical: readonly Readonly<{ address: GridEditAddress; value: unknown }>[]
+}>
+export type GridEditRejected = Readonly<{
+  status: 'rejected'
+  issues?: readonly GridEditIssue[]
+  conflicts?: readonly GridEditConflict[]
+}>
+export type GridEditIndeterminate = Readonly<{
+  status: 'indeterminate'
+  reason: 'transport' | 'partial-application' | 'timeout' | 'unconfirmed'
+  issues?: readonly GridEditIssue[]
+}>
+export type GridEditPersistenceOutcome = GridEditAccepted | GridEditRejected | GridEditIndeterminate
+export type GridEditRecoveryState = Readonly<{
+  transactionId: string
+  attemptId: string
+  phase: 'awaiting-publication' | 'recovery' | 'abandoned'
+  outcome: 'accepted' | 'indeterminate' | 'rejected'
+  receipt?: GridEditAccepted
+  cause?: 'publication-delayed' | 'publication-mismatch' | 'reload-failed'
+    | 'row-missing' | 'schema-changed' | 'invalid-receipt' | GridEditIndeterminate['reason']
+  affectedRows: readonly GridRowKey[]
+  reconciling: boolean
+}>
+export type GridEditReconcileRequest = GridEditPersistRequest & Readonly<{ recovery: GridEditRecoveryState }>
+export type GridEditRecoveryCommand = Readonly<{ transactionId: string; action: 'reconcile' | 'abandon' }>
+export type GridEditingOptions<TRow = unknown> = Readonly<{
+  mode: 'inline'
+  scopeKey?: GridRowKey
+  rowVersion?: GridEditCallback<TRow, [GridEditRow<TRow>], GridRowKey | undefined>
+  onCommit: (request: GridEditPersistRequest) => GridEditPersistenceOutcome | Promise<GridEditPersistenceOutcome>
+  onReconcile?: (request: GridEditReconcileRequest) => GridEditPersistenceOutcome | void | Promise<GridEditPersistenceOutcome | void>
+}>
+export type GridEditCommitResult = Readonly<
+  | { status: 'no-changes' | 'unavailable' }
+  | { status: 'invalid' | 'conflict'; issues: readonly GridEditIssue[]; conflicts: readonly GridEditConflict[] }
+  | { status: 'committed' | 'saving' | 'superseded' | 'reconciled'; attemptId: string }
+  | { status: 'awaiting-publication' | 'recovery' | 'abandoned'; recovery: GridEditRecoveryState }
+  | { status: 'rejected'; attemptId: string; issues: readonly GridEditIssue[] }
+>
+export type GridEditingState = Readonly<{
+  mode: 'inline'
+  batchOpen: false
+  active: Readonly<{ address: GridEditAddress; suspended: boolean }> | null
+  phase: 'idle' | 'editing' | 'saving' | 'awaiting-publication' | 'recovery' | 'conflicted'
+  dirtyCellCount: number
+  dirtyRowCount: number
+  issues: readonly GridEditIssue[]
+  recovery: readonly GridEditRecoveryState[]
+}>
+export interface GridEditingApi {
+  getState(): GridEditingState
+  beginEdit(address: GridEditAddress): boolean
+  resumeEdit(): boolean
+  cancelEdit(): boolean
+  commitEdit(): Promise<GridEditCommitResult>
+  publish(publication: GridEditPublication): boolean
+  recover(command: GridEditRecoveryCommand): Promise<GridEditCommitResult>
+  getPendingChanges(): readonly GridCellChange[]
+  revertChange(address: GridEditAddress): boolean
+  resolveConflict(address: GridEditAddress, action: 'discard' | 'rebase'): boolean
+}
+export type GridEditingEvent = Readonly<
+  | { type: 'start'; address: GridEditAddress; reason: GridEditReason }
+  | { type: 'change' | 'validation'; state: GridEditingState; address?: GridEditAddress }
+  | { type: 'conflict'; state: GridEditingState; conflicts: readonly GridEditConflict[] }
+  | { type: 'end'; address: GridEditAddress; reason: 'committed' | 'cancelled' | 'suspended' | 'invalidated' }
+  | { type: 'commit'; result: GridEditCommitResult }
+  | { type: 'recovery'; recovery: GridEditRecoveryState }
+  | { type: 'abandon'; recovery: GridEditRecoveryState; changes: readonly GridCellChange[] }
+>
+export interface GridEditingCapability { getEditing(): GridEditingApi | null }

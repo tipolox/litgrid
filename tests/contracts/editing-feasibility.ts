@@ -9,7 +9,8 @@ type Callback<TRow, Args extends unknown[], Result> = unknown extends TRow
   ? { invoke(...args: Args): Result }['invoke']
   : (...args: Args) => Result
 type EditContext<TRow> = Readonly<{ rowKey: GridRowKey; row: EditRow<TRow>; getValue(columnKey: string): unknown }>
-type ProposedColumn<TRow = unknown> = GridColumn<TRow> & {
+type WithoutEditing<T> = T extends unknown ? Omit<T, 'edit'> : never
+type ProposedColumn<TRow = unknown> = WithoutEditing<GridColumn<TRow>> & {
   edit?: {
     editable: boolean | Callback<TRow, [EditContext<TRow>], boolean>
     read?: Callback<TRow, [EditRow<TRow>], unknown>
@@ -32,6 +33,10 @@ const person: ProposedColumn<Person> = {
 }
 const erased: ProposedColumn = person
 const unmodified: GridColumn = erased
+const implemented: GridColumn<Person> = {
+  key: 'name', edit: { editable: ({ row }) => !row.archived, read: row => row.name }
+}
+const implementedErased: GridColumn = implemented
 const legacyColumn: ProposedColumn = { key: 'unrestricted' }
 // @ts-expect-error Typed columns still require a real key or an explicit accessor.
 const invalidKey: ProposedColumn<Person> = { key: 'other' }
@@ -58,4 +63,4 @@ const optionalVue: DataGridInstance & Capability = vueRef
 const legacyReact: DataGridRef = liveReact
 const legacyVue: DataGridInstance = liveVue
 
-void [unmodified, legacyColumn, invalidKey, untyped, wrongRow, optionalReact, optionalVue, legacyReact, legacyVue]
+void [unmodified, implementedErased, legacyColumn, invalidKey, untyped, wrongRow, optionalReact, optionalVue, legacyReact, legacyVue]
