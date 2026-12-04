@@ -47,6 +47,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
   let actions: HTMLElement | undefined
   let issueCells: Set<HTMLElement> | undefined
   let focusIntent: FocusIntent | undefined
+  let deferredCell: { address: GridEditAddress; epoch: number } | undefined
   let needsFocus = false
   let live = true
   let internalFocus = false
@@ -172,6 +173,15 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
 
   function sync(afterRender = false) {
     if (!live || !element.isConnected) return
+    if (afterRender && deferredCell && deferredCell.epoch === epoch) {
+      const target = surface.cell(deferredCell.address)
+      if (target) {
+        const { address } = deferredCell
+        deferredCell = undefined
+        surface.anchor(address)
+        focus(target)
+      }
+    }
     const state = controller.present()
     const cell = state && surface.cell(state.address)
     if (afterRender && state && !state.suspended && !cell && !needsFocus) {
@@ -264,11 +274,15 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     try {
       if (address && surface.focusCell(address, true)) {
         if (!surface.cell(address)) {
-          requestAnimationFrame(() => {
-            void surface.updated().then(() => {
-              if (live && epoch === intent.epoch) focus(surface.cell(address) ?? surface.viewport())
-            })
-          })
+          const deferred = { address, epoch: intent.epoch }
+          deferredCell = deferred
+          // Scrolling may deliver its own Lit update after the first frame.
+          // The rendered hook restores the keyed target once it actually mounts.
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!live || deferredCell !== deferred || epoch !== deferred.epoch) return
+            deferredCell = undefined
+            focus(surface.cell(address) ?? surface.viewport())
+          }))
         }
         return
       }
@@ -279,6 +293,9 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
 
   function notify(event: GridEditingEvent) {
     if (event.type === 'start') {
+      epoch++
+      focusIntent = undefined
+      deferredCell = undefined
       needsFocus = true
       if (!surface.pending()) surface.anchor(event.address)
     }
@@ -350,10 +367,16 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     if (internalFocus || event.composedPath()[0] === editor?.input || actions && event.composedPath().includes(actions)) return
     epoch++
     focusIntent = undefined
+    deferredCell = undefined
     if (event.type === 'focusin' && editor) controller.suspend()
   }
   element.ownerDocument.addEventListener('focusin', intentChanged, { capture: true, signal })
   element.ownerDocument.addEventListener('pointerdown', intentChanged, { capture: true, signal })
+  element.addEventListener('keydown', event => {
+    if (['Tab', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      intentChanged(event)
+    }
+  }, { capture: true, signal })
   element.addEventListener('focusout', () => queueMicrotask(() => {
     if (live && editor && surface.root().activeElement !== editor.input) controller.suspend()
   }), { signal })
@@ -370,6 +393,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       live = false
       listeners.abort()
       focusIntent = undefined
+      deferredCell = undefined
       removeEditor()
       removePreview()
       for (const target of issueCells ?? []) {

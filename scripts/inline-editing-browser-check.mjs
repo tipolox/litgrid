@@ -197,6 +197,36 @@ async function run(page) {
   check('forward Tab at the last editable cell hands focus to the next control')
 
   await makeGrid(page, 'success')
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.sortBy('name', 'asc')
+    await grid.updateComplete
+  })
+  await focus(page, 0, 1)
+  await page.keyboard.press('F2')
+  await input.fill('zzz moves to the end')
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(() => {
+    const { shadowRoot } = window.scenario.grid
+    return shadowRoot.activeElement?.dataset.rowIndex === '199' && shadowRoot.activeElement?.dataset.columnIndex === '2'
+  })
+  check('Tab resolves the keyed neighbor after sorted adoption, including offscreen focus')
+
+  await makeGrid(page, 'success')
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.columns = [{ key: 'name', edit: { editable: true } }]
+    grid.setFilter({ columnKey: 'name', operator: 'contains', value: 'row' })
+    await grid.updateComplete
+  })
+  await focus(page, 0, 0)
+  await page.keyboard.press('F2')
+  await input.fill('filtered away')
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(() => window.scenario.grid.shadowRoot.activeElement?.textContent.includes('row 1'))
+  check('filtered adoption restores the previously captured keyed neighbor when the edited row disappears')
+
+  await makeGrid(page, 'success')
   await focus(page, 0, 1)
   const lifecycle = await page.evaluate(() => {
     const { grid, calls, rows } = window.scenario

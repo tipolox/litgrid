@@ -2844,6 +2844,7 @@ function createInlineHost(surface, host, options) {
 	let actions;
 	let issueCells;
 	let focusIntent;
+	let deferredCell;
 	let needsFocus = false;
 	let live = true;
 	let internalFocus = false;
@@ -3002,6 +3003,15 @@ function createInlineHost(surface, host, options) {
 	}
 	function sync(afterRender = false) {
 		if (!live || !element.isConnected) return;
+		if (afterRender && deferredCell && deferredCell.epoch === epoch) {
+			const target = surface.cell(deferredCell.address);
+			if (target) {
+				const { address } = deferredCell;
+				deferredCell = void 0;
+				surface.anchor(address);
+				focus(target);
+			}
+		}
 		const state = controller.present();
 		const cell = state && surface.cell(state.address);
 		if (afterRender && state && !state.suspended && !cell && !needsFocus) {
@@ -3090,11 +3100,18 @@ function createInlineHost(surface, host, options) {
 		internalFocus = true;
 		try {
 			if (address && surface.focusCell(address, true)) {
-				if (!surface.cell(address)) requestAnimationFrame(() => {
-					surface.updated().then(() => {
-						if (live && epoch === intent.epoch) focus(surface.cell(address) ?? surface.viewport());
-					});
-				});
+				if (!surface.cell(address)) {
+					const deferred = {
+						address,
+						epoch: intent.epoch
+					};
+					deferredCell = deferred;
+					requestAnimationFrame(() => requestAnimationFrame(() => {
+						if (!live || deferredCell !== deferred || epoch !== deferred.epoch) return;
+						deferredCell = void 0;
+						focus(surface.cell(address) ?? surface.viewport());
+					}));
+				}
 				return;
 			}
 			if (intent.direction && displayed) findTabTarget(intent.direction)?.focus();
@@ -3105,6 +3122,9 @@ function createInlineHost(surface, host, options) {
 	}
 	function notify(event) {
 		if (event.type === "start") {
+			epoch++;
+			focusIntent = void 0;
+			deferredCell = void 0;
 			needsFocus = true;
 			if (!surface.pending()) surface.anchor(event.address);
 		}
@@ -3195,6 +3215,7 @@ function createInlineHost(surface, host, options) {
 		if (internalFocus || event.composedPath()[0] === editor?.input || actions && event.composedPath().includes(actions)) return;
 		epoch++;
 		focusIntent = void 0;
+		deferredCell = void 0;
 		if (event.type === "focusin" && editor) controller.suspend();
 	};
 	element.ownerDocument.addEventListener("focusin", intentChanged, {
@@ -3202,6 +3223,22 @@ function createInlineHost(surface, host, options) {
 		signal
 	});
 	element.ownerDocument.addEventListener("pointerdown", intentChanged, {
+		capture: true,
+		signal
+	});
+	element.addEventListener("keydown", (event) => {
+		if ([
+			"Tab",
+			"Home",
+			"End",
+			"PageUp",
+			"PageDown",
+			"ArrowUp",
+			"ArrowDown",
+			"ArrowLeft",
+			"ArrowRight"
+		].includes(event.key)) intentChanged(event);
+	}, {
 		capture: true,
 		signal
 	});
@@ -3227,6 +3264,7 @@ function createInlineHost(surface, host, options) {
 			live = false;
 			listeners.abort();
 			focusIntent = void 0;
+			deferredCell = void 0;
 			removeEditor();
 			removePreview();
 			for (const target of issueCells ?? []) {
