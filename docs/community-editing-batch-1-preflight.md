@@ -113,3 +113,71 @@ E1 passed the revised development gate. Approved numerical qualification and pro
 E2 adds text, number, checkbox, date and typed select editors to the same inline lifecycle. Numeric parsing consumes the entire input and accepts finite numbers. Date parsing validates the calendar directly. The controls keep invalid raw input available for correction. Required, range and length checks run before the synchronous cell and row validators. Validating a cross-field dependency uses the projected effective values and freezes detached snapshots. Invalid values, malformed results and validator exceptions prevent persistence.
 
 Chromium passed all four E2 scenarios alongside the E1 regression cases. It verified labeled errors across suspension, numeric and calendar validation, cross-field rejection with zero writes, native checkbox keyboard handling, typed selections and read-only gating. In the geometry check, the editor was 34 px tall in a 36 px light-theme row and 54 px tall in a 56 px dark-theme row. [Combined Chromium evidence](performance/evidence/community-editing/e2-browser.json)
+
+### Consolidated functional qualification
+
+The runnable implementation checkpoints are E1 (`a2a93f99b7aced60138a05bcb0aadd58839bad28`) and E2 (`6924803591a03953195f3adc62532abfd78d97fc`). The measured implementation includes the sorted-focus and historical A3 fixture corrections at `beb8e3287b88bcec834d89e75df0776976a2ca62`. This checkpoint proved focus restoration when sorting moves the keyed neighbor outside the mounted window and when filtering removes the edited row. The historical A3 substitution now provides an inert editing lookup while exercising the original selection algorithm. [Final Chromium evidence](performance/evidence/community-editing/final-inline-browser.json)
+
+| Check | Result |
+| --- | --- |
+| Frozen pnpm dependencies and package builds | Passed |
+| JavaScript and .NET suites | 479 JavaScript tests and 137 Blazor tests passed |
+| Source, packed and published declaration compatibility | Passed, including legacy refs, typed eligibility and detached validator contexts |
+| Strict Angular and Vue templates | Passed |
+| Shared Web and framework browser regression | Passed for 14 editing scenarios, React/Vue/Angular pairing, 12 existing framework lifecycle checks, Vue declarative workloads, column alignment, selection and external query |
+| Blazor browser and packaged artifacts | Passed, with regenerated embedded JS and source map, managed recovery and remount coverage |
+| B1 and A3 | Exact-head browser qualification passed. A3 also passed 750 local transitions and 50 external commits in the deterministic differential. |
+
+The sorted-focus test initially failed when its target moved out of the mounted window. Focus now waits for keyed mounting and stays guarded by the current focus epoch. The earlier A3 run failed on Linux and Windows while compiling the pre-A3 selection module. The fixture correction preserves that module's measured selection path. The local selection browser command initially had no Vite server on port 5174 and passed when run against the documented harness. [Earlier A3 failure](https://github.com/tipolox/litgrid/actions/runs/47403701936) · [Corrected A3 run](https://github.com/tipolox/litgrid/actions/runs/47404539348)
+
+All five workflows passed on `beb8e3287b88bcec834d89e75df0776976a2ca62`. [Verify](https://github.com/tipolox/litgrid/actions/runs/47404539305) · [Candidate artifacts](https://github.com/tipolox/litgrid/actions/runs/47404539522) · [A3](https://github.com/tipolox/litgrid/actions/runs/47404539348) · [B1](https://github.com/tipolox/litgrid/actions/runs/47404539028) · [External query](https://github.com/tipolox/litgrid/actions/runs/47404539332)
+
+### Bounded calibration refinement
+
+The refinement ran four fresh Chromium processes with a single visible measurement surface at a time, independent same-origin realms, balanced pair order and label crossover between processes. Eight warmups and one forced collection preceded each workload. The runner preserved frame offsets, frame intervals, heap and browser task counters. Confidence intervals resample browser processes first and contiguous five-pair blocks within each selected process. The machine remained on the Windows Balanced scheme. Node reported 2,096 MHz across the eight logical CPUs at each sample start, which does not establish per-operation frequency. No other local builds or tests ran during sampling.
+
+The refined A/A control served byte-identical 123,598-byte bundles. Across 480 matched ordinary pairs, 107 of 144 comparisons passed and 37 remained inconclusive, with zero renderer-count differences. The benchmark-only 4 ms delay was detected for both key modes at p50 and p95. The keyed p95 estimate was 3.6 ms with a 95% interval of 1.5–4.4 ms against its 0.5 ms allowance. This measures the stated positive control. The original and refined A/A qualification results remain open.
+
+[Protocol runner](../scripts/performance/editing-diagnostic.mjs) · [Statistics](../scripts/performance/summarize-editing-diagnostic.mjs) · [Refined A/A raw observations](performance/evidence/community-editing/refined-control.json.gz) · [Refined A/A summary](performance/evidence/community-editing/refined-control-summary.json)
+
+### Exact-build A/B and lifecycle results
+
+The A/B comparison used v1.3.0 `2ab7ee2b952f3e3c664b288ecad5912fc0739ad6` and candidate `beb8e3287b88bcec834d89e75df0776976a2ca62`. Both packages used the same frozen lockfile and production bundle settings. Baseline SHA-256 was `070915e55968b48f107ff7d6f71d5fcb62ec4865605893e59fdc2805cb11be02` at 123,598 bytes. Candidate SHA-256 was `2e971d7b0e7807eb96eb19838bc64904c851e5ba3874172e501488d0f298b8fb` at 158,654 bytes.
+
+The runner collected 1,560 ordinary A/B pairs and 840 additional opted-in observations through 10k, 30k and 100k rows, 12 and 120 columns, both key modes, and a representative variable-height case. Ordinary enabled and disabled operations covered mount, data and config synchronization, selection, B1 refresh and both-axis scrolling. Editor operations timed start, cancel, explicit resume, validation and stage. Validation and application callback intervals were sampled separately. Untagged full data adoption was a separate model operation. The stage fixture used controlled rejection to measure the presentation path without authoritative recalculation. Tagged acceptance and sorted and filtered adoption were covered by the functional Chromium suite.
+
+| Comparisons | PASS | FAIL | INCONCLUSIVE |
+| --- | ---: | ---: | ---: |
+| Non-editable A/B JS | 147 | 0 | 9 |
+| Non-editable A/B rendered | 74 | 0 | 82 |
+| Non-editable A/B usable proxy | 156 | 0 | 0 |
+| Candidate editable idle vs disabled | 87 | 0 | 39 |
+| Absolute p95 start, cancel, resume, stage and synchronous validation | 91 | 0 | 0 |
+
+Renderer counts matched across all ordinary A/B pairs. Start, cancel, resume, validation and stage each invoked zero renderers in the measured presentation path. Validation and stage each invoked at most one synchronous validator. The unkeyed 10k/12 p95 rendered mount difference was +5.3 ms, with a 95% interval of −0.8 to +12.2 ms against a 1.0 ms allowance. It remains INCONCLUSIVE. Reported PASS values describe the sampled comparisons. Qualification remains open where calibration or individual comparisons are inconclusive.
+
+A separate lifecycle check used the same hashed candidate bundle in three fresh Chromium sessions, 30 pairs each, with a 12-frame both-axis burst beginning from an editable idle grid or a mounted editor that then suspended. An interval above 25 ms was the missed-frame proxy at nominal 60 Hz. At 10k/12, both scroll budgets passed. At 100k/120, p95 frame deltas were −16.5, +16.5 and +16.5 ms, with missed-frame deltas of −2.8, +6.1 and +8.1 percentage points. Both wide-grid scroll gates remain INCONCLUSIVE because the sessions show material effects in opposite directions. Post-warmup retained JavaScript heap increased by at most 51,876 bytes across the tested 1,000-cycle samples after two forced collections. The separate Chromium disposal probe found zero retained editor hosts.
+
+[A/B raw observations](performance/evidence/community-editing/candidate-performance.json.gz) · [A/B classifications](performance/evidence/community-editing/candidate-performance-summary.json) · [Frame and heap observations](performance/evidence/community-editing/lifecycle.json.gz)
+
+Build both worktrees with their frozen lockfile before running the commands. Use a single active performance process and record the power scheme in `LITGRID_POWER_SCHEME`.
+
+```powershell
+node scripts/performance/editing-diagnostic.mjs ../community-editing-baseline .private/community-editing/refined-control.json
+node scripts/performance/summarize-editing-diagnostic.mjs .private/community-editing/refined-control.json .private/community-editing/refined-control-summary.json
+node scripts/performance/editing-diagnostic.mjs ../community-editing-baseline .private/community-editing/candidate-performance.json .
+node scripts/performance/summarize-editing-diagnostic.mjs .private/community-editing/candidate-performance.json .private/community-editing/candidate-performance-summary.json
+node scripts/performance/editing-lifecycle-qualification.mjs .private/community-editing/lifecycle.json
+```
+
+The refined protocol covers warmed Chromium timings on this Windows host. Cold startup and numerical workloads under active sort/filter/search remain unqualified. Usable latency uses a two-frame proxy. The accessibility qualification covers the Chromium keyboard and DOM relationships. Firefox, WebKit, and assistive technology remain unqualified. The embedded Blazor runtime passed qualification with its existing managed inputs. A managed editing API and production Blazor token/data handoff remain outside Batch 1.
+
+### Review disposition
+
+**GO for independent architectural review. NO-GO for merge or Batch 2.** E1 and E2 passed the revised development gates. The approved numerical merge gate remains open, including the wide-grid scrolling results. The final draft preserves all original calibration measurements.
+
+- Review ownership, scope retirement, callback reentry, latest-tag publication and explicit row-guard recovery.
+- Review native control keys, keyed focus after authoritative adoption, suspension and disposal.
+- Review zero disabled-path and unrelated presentation renderer work, heap evidence, and the timed cases that remain inconclusive.
+- Verify legacy declarations, real adapter pairing and the embedded Blazor bundle at the same source revision.
+- Record independent architect and founder disposition for numerical qualification before considering merge.
