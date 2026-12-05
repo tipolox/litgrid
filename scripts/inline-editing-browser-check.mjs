@@ -608,6 +608,45 @@ async function presentationIsolation(page) {
   check('Presentation isolation by row and column', { phases: results })
 }
 
+async function optionalEditingStyles(page) {
+  const result = await page.evaluate(async () => {
+    const grid = document.createElement('yc-grid')
+    grid.style.width = '400px'
+    grid.config = { selection: { rowKey: 'id' } }
+    grid.columns = [{ key: 'name', edit: { editable: true } }]
+    grid.data = [{ id: 0, name: 'Ada' }]
+    document.querySelector('main').replaceChildren(grid)
+    await grid.updateComplete
+    await grid.updateComplete
+    const root = grid.shadowRoot
+    const sheets = () => root.adoptedStyleSheets.length + root.querySelectorAll('style').length
+    const base = sheets()
+    const disabled = !grid.getEditing() && !grid.inlineHost && !grid.editingState
+    const disabledRules = [...root.adoptedStyleSheets].some(sheet => [...sheet.cssRules]
+      .some(rule => rule.cssText.includes('.inline-editor'))) || !!root.querySelector('style[data-litgrid-editor]')
+    grid.editing = { mode: 'inline', onCommit: () => ({ status: 'rejected' }) }
+    const idleSheets = sheets()
+    const api = grid.getEditing()
+    const started = api.beginEdit({ rowKey: 0, columnKey: 'name' })
+    const activeSheets = sheets()
+    const configured = getComputedStyle(root.querySelector('.inline-editor')).position
+    grid.editing = undefined
+    const retiredSheets = sheets()
+    const retired = !grid.getEditing() && !grid.inlineHost && !grid.editingState &&
+      !api.beginEdit({ rowKey: 0, columnKey: 'name' })
+    return { disabled, disabledRules, base, idleSheets, activeSheets, retiredSheets, configured, started, retired }
+  })
+  assert.equal(result.disabled, true)
+  assert.equal(result.disabledRules, false)
+  assert.equal(result.started, true)
+  assert.equal(result.retired, true)
+  assert.equal(result.configured, 'absolute')
+  assert.equal(result.idleSheets, result.base)
+  assert.equal(result.activeSheets, result.base + 1)
+  assert.equal(result.retiredSheets, result.base)
+  check('Editing bookkeeping and stylesheet allocation follow opt-in and first use', result)
+}
+
 await server.listen()
 let browser
 try {
@@ -627,6 +666,7 @@ try {
     if (process.argv.includes('--built-in')) {
       await verifyBuiltInEditors(page)
       await presentationIsolation(page)
+      await optionalEditingStyles(page)
     }
   }
   assert.deepEqual(errors, [])

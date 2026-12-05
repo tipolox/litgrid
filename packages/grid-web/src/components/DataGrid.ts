@@ -73,6 +73,16 @@ type ActiveCell = {
   columnIndex: number
 }
 
+type EditingState = {
+  options?: GridEditingOptions
+  view?: { rows: unknown[]; schema: number; visible: boolean }
+  needsData: boolean
+  boundary: number
+  schema: number
+  adoption: number
+  adopting: number
+}
+
 
 const FILTER_OPERATORS: Array<{ value: FilterOperator; label: string }> = [
   { value: 'contains', label: 'Contains' },
@@ -99,36 +109,45 @@ export class DataGrid extends LitElement {
   private targetedRowEpochs = new Map<number, number>()
   private renderedRowEnd = 0
   private lastAdoptedLocalData: unknown[] = []
-  private editingOptions?: GridEditingOptions
+  private editingState?: EditingState
   private inlineHost?: InlineHost
-  private editingView?: { rows: unknown[]; schema: number; visible: boolean }
-  private editingNeedsData = false
-  private editingBoundary = 0
-  private editingSchema = 0
-  private editingAdoption = 0
-  private editingAdopting = 0
-
-  get editing(): GridEditingOptions | undefined { return this.editingOptions }
+  get editing(): GridEditingOptions | undefined { return this.editingState?.options }
 
   set editing(next: GridEditingOptions | undefined) {
-    const previous = this.editingOptions
-    const enabled = next?.mode === 'inline' && typeof next.onCommit === 'function' ? next : undefined
-    this.editingOptions = enabled
-    if (!enabled || previous && !Object.is(previous.scopeKey, enabled.scopeKey)) {
-      if (enabled) this.editingNeedsData = true
-      this.retireEditing()
-    } else this.inlineHost?.controller.configure(enabled)
-    if (enabled) this.getInlineHost()
+    const state = this.editingState
+    if (next?.mode !== 'inline' || typeof next.onCommit !== 'function') {
+      if (!state?.options) return
+      state.options = undefined
+      if (!state.adopting) this.editingState = undefined
+      this.retireEditing(state)
+      return
+    }
+    if (!state) this.editingState = { options: next, needsData: false, boundary: 0, schema: 0, adoption: 0, adopting: 0 }
+    else {
+      const changedScope = !!state.options && !Object.is(state.options.scopeKey, next.scopeKey)
+      state.options = next
+      if (changedScope) {
+        state.needsData = true
+        this.retireEditing(state)
+      } else this.inlineHost?.controller.configure(next)
+    }
+    this.getInlineHost()
   }
 
   getEditing(): GridEditingApi | null { return this.getInlineHost()?.api ?? null }
 
-  private retireEditing() {
+  private retireEditing(state = this.editingState) {
     const previous = this.inlineHost
     this.inlineHost = undefined
-    this.editingView = undefined
-    this.editingBoundary++
+    if (state) {
+      state.view = undefined
+      state.boundary++
+    }
     previous?.dispose()
+  }
+
+  private finishEditingAdoption(state: EditingState) {
+    if (--state.adopting === 0 && !state.options && this.editingState === state) this.editingState = undefined
   }
 
   private columnForEdit(key: string): EditingColumn | undefined {
@@ -198,7 +217,8 @@ export class DataGrid extends LitElement {
     GridEditAddress | null | undefined | Promise<GridEditAddress | null | undefined> {
     const start = this.locateEdit(address)
     const host = this.inlineHost
-    if (!start || !host) return undefined
+    const editing = this.editingState
+    if (!start || !host || !editing) return undefined
     const columns = this.getVisibleColumns()
     const eligible = columns.flatMap(({ key }, index) => {
       const column = this.columnForEdit(key)
@@ -208,12 +228,11 @@ export class DataGrid extends LitElement {
     if (direction === -1) eligible.reverse()
     const rows = this.engine.getRows()
     const rowKeyProperty = this.engine.getConfig().selection.rowKey!
-    const schema = this.editingSchema
-    const adoption = this.editingAdoption
+    const { schema, adoption } = editing
     const columnOrder = this.columnDefs
     const schedule = (globalThis as typeof globalThis & { scheduler?: { yield?: () => Promise<void> } }).scheduler
     const valid = () => current() && this.inlineHost === host && this.engine.getRows() === rows &&
-      this.editingSchema === schema && this.editingAdoption === adoption && this.columnDefs === columnOrder
+      editing.schema === schema && editing.adoption === adoption && this.columnDefs === columnOrder
     let rowIndex = start.rowIndex
     let columnIndex = 0
     const search = (): GridEditAddress | null | undefined | Promise<GridEditAddress | null | undefined> => {
@@ -247,8 +266,9 @@ export class DataGrid extends LitElement {
   }
 
   private getInlineHost(): InlineHost | undefined {
-    const options = this.editingOptions
-    if (!options || !this.isConnected || this.editingNeedsData || this.editingAdopting) return undefined
+    const editing = this.editingState
+    if (!editing?.options || !this.isConnected || editing.needsData || editing.adopting) return undefined
+    const options = editing.options
     const config = this.engine.getConfig()
     if (config.queryMode !== 'local' || config.selection.rowKey === undefined || !this.sourceColumnDefs.length) return undefined
     if (this.inlineHost) return this.inlineHost
@@ -270,7 +290,7 @@ export class DataGrid extends LitElement {
         const position = this.locateEdit(target)
         const column = position && this.getVisibleColumns()[position.columnIndex]
         return position && { rowIndex: position.rowIndex, row: row(target.rowKey), render: column?.render,
-          adoption: this.editingAdoption, rowEpoch: this.targetedRowEpochs.get(position.rowIndex) }
+          adoption: editing.adoption, rowEpoch: this.targetedRowEpochs.get(position.rowIndex) }
       },
       formatPreview: value => this.formatCellValue(value),
       viewport: () => this.renderRoot?.querySelector('.viewport') ?? null,
@@ -284,9 +304,9 @@ export class DataGrid extends LitElement {
         if (column?.accessor) throw TypeError('Computed validation dependencies need an explicit read')
         return Reflect.get(source as object, key)
       },
-      displayed: target => !this.editingAdopting && this.locateEdit(target) !== undefined,
-      blocked: () => this.editingAdopting > 0,
-      schema: () => this.editingSchema,
+      displayed: target => !editing.adopting && this.locateEdit(target) !== undefined,
+      blocked: () => editing.adopting > 0,
+      schema: () => editing.schema,
       adopt: publication => this.adoptLocalData(publication.data, publication)
     }, options)
   }
@@ -853,42 +873,6 @@ export class DataGrid extends LitElement {
       border-right: 1px solid var(--litgrid-color-cell-border);
     }
 
-    .cell.editing-cell { position: relative; }
-    .cell.editing-cell > :not(.inline-editor) { visibility: hidden; }
-    .inline-editor {
-      position: absolute;
-      inset: 1px;
-      z-index: 1;
-      display: flex;
-      align-items: center;
-      background: var(--litgrid-color-surface);
-      color: var(--litgrid-color-text);
-    }
-    .inline-editor input, .inline-editor select {
-      box-sizing: border-box;
-      width: 100%;
-      height: 100%;
-      min-width: 0;
-      padding-inline: 0.4em;
-      font: inherit;
-      color: inherit;
-      background: inherit;
-      border: 2px solid var(--litgrid-color-accent);
-      border-radius: 2px;
-    }
-    .inline-editor [aria-invalid="true"] { border-style: dashed; }
-    .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
-    .inline-edit-preview { padding-inline: 12px; }
-    .inline-editing-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .4em;
-      align-items: center;
-      padding: .4em;
-      color: var(--litgrid-color-text);
-      background: var(--litgrid-color-surface);
-    }
-
     .cell-align-left { justify-content: left; text-align: left; }
     .cell-align-right { justify-content: right; text-align: right; }
     .cell-align-center { justify-content: center; text-align: center; }
@@ -1042,29 +1026,25 @@ export class DataGrid extends LitElement {
     }
       `]
 
-  firstUpdated() {
-    this.updateScrollbarWidth()
-  }
-
   willUpdate() {
     // Reconcile after schema and persisted visibility settle, before triggers disappear.
     this.reconcileHeaderMenuCapabilities()
   }
 
       updated() {
-    if (this.editingOptions) {
+    const editing = this.editingState
+    if (editing) {
       const host = this.getInlineHost()
       const editor = host?.controller.present()
       if (host && editor) {
         const rows = this.engine.getRows()
-        const schema = this.editingSchema
+        const { schema, view } = editing
         const visible = !this.hiddenColumnKeys.has(editor.address.columnKey)
-        const view = this.editingView
         if (!view || view.rows !== rows || view.schema !== schema || view.visible !== visible) {
-          this.editingView = { rows, schema, visible }
+          editing.view = { rows, schema, visible }
           host.controller.recheck()
         }
-      } else this.editingView = undefined
+      } else editing.view = undefined
       host?.sync(true)
     }
     const paginationTarget = this.paginationFocusTarget
@@ -1408,7 +1388,7 @@ export class DataGrid extends LitElement {
     setColumnVisible(columnKey: string, visible: boolean) {
     if (!this.getResolvedColumns().some((column) => column.key === columnKey)) return
     if (this.isColumnVisible(columnKey) === visible) return
-    if (this.editingOptions) this.editingSchema++
+    if (this.editingState) this.editingState.schema++
 
     const activeColumnKey = this.activeCell
       ? this.getVisibleColumns()[this.activeCell.columnIndex]?.key
@@ -3053,19 +3033,20 @@ export class DataGrid extends LitElement {
   }
 
   private adoptLocalData(value: unknown[], publication?: GridEditPublication): boolean {
-    if (this.engine.getConfig().queryMode === 'external' || publication && this.editingAdopting) return false
+    const editing = this.editingState
+    if (this.engine.getConfig().queryMode === 'external' || publication && editing?.adopting) return false
     this.clearQuickSearchDebounce()
 
     const inferred = this.captureInferredColumnState()
 
     this.sourceRowCount = Array.isArray(value) ? value.length : 0
-    if (this.editingOptions) {
-      const boundary = this.editingBoundary
-      const adoption = ++this.editingAdoption
-      this.editingAdopting++
-      try { this.engine.setData(value ?? []) } finally { this.editingAdopting-- }
-      if (adoption !== this.editingAdoption || boundary !== this.editingBoundary) return false
-      this.editingNeedsData = false
+    if (editing) {
+      const { boundary } = editing
+      const adoption = ++editing.adoption
+      editing.adopting++
+      try { this.engine.setData(value ?? []) } finally { this.finishEditingAdoption(editing) }
+      if (this.editingState !== editing || adoption !== editing.adoption || boundary !== editing.boundary) return false
+      editing.needsData = false
     } else this.engine.setData(value ?? [])
     // Update the source reference only after successful Core adoption.
     this.lastAdoptedLocalData = value ?? []
@@ -3074,7 +3055,7 @@ export class DataGrid extends LitElement {
     this.clearBestFitWidths()
     this.announceScreenReader(this.engine.getRowCount() === 0 ? 'Grid is empty.' : `${this.engine.getRowCount()} ${this.engine.getRowCount() === 1 ? 'row' : 'rows'} loaded.`)
     this.requestUpdate()
-    if (this.editingOptions) this.getInlineHost()?.controller.adopted(publication)
+    if (editing && this.editingState === editing) this.getInlineHost()?.controller.adopted(publication)
     return true
   }
 
@@ -3261,7 +3242,7 @@ export class DataGrid extends LitElement {
     const columns = prepared?.columns ?? value.map(column => ({ ...column }))
     const nextByKey = new Map(columns.map(column => [column.key, column]))
     if (nextByKey.size !== columns.length) throw new Error('Duplicate column schema keys.')
-    if (this.editingOptions) this.editingSchema++
+    if (this.editingState) this.editingState.schema++
     const previousSchema = this.sourceColumnDefs.length ? this.sourceColumnDefs : this.getResolvedColumns()
     const previousByKey = new Map(previousSchema.map(column => [column.key, column]))
     const activeCell = this.activeCell
@@ -3323,7 +3304,7 @@ export class DataGrid extends LitElement {
   set columns(value: GridColumn[]) {
     const input = Array.isArray(value) ? value : []
     const prepared = input.some(column => 'align' in column) ? prepareAlignedColumns(input) : undefined
-    if (this.editingOptions) this.editingSchema++
+    if (this.editingState) this.editingState.schema++
     const activeCell = this.activeCell
     this.columnAlignments = prepared?.alignments ?? (this.columnAlignments.size ? new Map<string, string>() : this.columnAlignments)
     this.hasColumnAlignment = this.columnAlignments.size > 0
@@ -3356,16 +3337,17 @@ export class DataGrid extends LitElement {
     const previousQueryMode = previousConfig.queryMode
     const wasVisible = this.isQuickSearchDisplayed()
     const inputFocused = !!this.renderRoot?.querySelector<HTMLInputElement>('.quick-search input:focus')
-    if (this.editingOptions && (previousQueryMode !== (value?.queryMode === 'external' ? 'external' : 'local') ||
+    const editing = this.editingState
+    if (editing && (previousQueryMode !== (value?.queryMode === 'external' ? 'external' : 'local') ||
         previousConfig.selection.rowKey !== value?.selection?.rowKey ||
         !Object.is(previousConfig.selection.scopeKey, value?.selection?.scopeKey))) {
-      this.editingNeedsData = true
-      this.editingAdopting++
+      editing.needsData = true
+      editing.adopting++
       try {
-        this.retireEditing()
-        this.editingNeedsData = true
+        this.retireEditing(editing)
+        editing.needsData = true
         this.engine.setConfig(value ?? {})
-      } finally { this.editingAdopting-- }
+      } finally { this.finishEditingAdoption(editing) }
     } else this.engine.setConfig(value ?? {})
     if (previousQueryMode !== 'external' && this.engine.getConfig().queryMode === 'external') {
       // Never retain old local tenant data when a controlled remote grid

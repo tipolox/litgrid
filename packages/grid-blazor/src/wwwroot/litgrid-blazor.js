@@ -2875,6 +2875,44 @@ function createBuiltInControl(document, editor, raw) {
 }
 //#endregion
 //#region ../grid-web/dist/editing/inlineHost.js
+var editingStyles;
+var getEditingStyles = () => editingStyles ??= i$6`
+    .cell.editing-cell { position: relative; }
+    .cell.editing-cell > :not(.inline-editor) { visibility: hidden; }
+    .inline-editor {
+      position: absolute;
+      inset: 1px;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      background: var(--litgrid-color-surface);
+      color: var(--litgrid-color-text);
+    }
+    .inline-editor input, .inline-editor select {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      padding-inline: 0.4em;
+      font: inherit;
+      color: inherit;
+      background: inherit;
+      border: 2px solid var(--litgrid-color-accent);
+      border-radius: 2px;
+    }
+    .inline-editor [aria-invalid="true"] { border-style: dashed; }
+    .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
+    .inline-edit-preview { padding-inline: 12px; }
+    .inline-editing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4em;
+      align-items: center;
+      padding: .4em;
+      color: var(--litgrid-color-text);
+      background: var(--litgrid-color-surface);
+    }
+`;
 var cellSelector = ".cell[role=\"gridcell\"]";
 var focusSelector = "button, input, select, textarea, a[href], summary, [tabindex], [contenteditable=\"true\"]";
 var isFocusable = (element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert]") && element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible";
@@ -2884,6 +2922,7 @@ function createInlineHost(surface, host, options) {
 	let editor;
 	let preview;
 	let actions;
+	let removeStyles;
 	let issueCells;
 	let focusIntent;
 	let seeking = false;
@@ -2892,6 +2931,26 @@ function createInlineHost(surface, host, options) {
 	let live = true;
 	let internalFocus = false;
 	let epoch = 0;
+	function ensureStyles() {
+		if (removeStyles) return;
+		const root = surface.root();
+		const styles = getEditingStyles();
+		const sheet = styles.styleSheet;
+		if (sheet) {
+			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+			removeStyles = () => {
+				root.adoptedStyleSheets = root.adoptedStyleSheets.filter((item) => item !== sheet);
+			};
+			return;
+		}
+		const style = element.ownerDocument.createElement("style");
+		style.setAttribute("data-litgrid-editor", "");
+		style.textContent = styles.cssText;
+		const nonce = globalThis.litNonce;
+		if (nonce !== void 0) style.nonce = nonce;
+		root.append(style);
+		removeStyles = () => style.remove();
+	}
 	function focus(target) {
 		internalFocus = true;
 		try {
@@ -2935,6 +2994,7 @@ function createInlineHost(surface, host, options) {
 		}
 	}
 	function mount(cell, state) {
+		ensureStyles();
 		removePreview();
 		removeEditor();
 		const container = element.ownerDocument.createElement("span");
@@ -2989,6 +3049,7 @@ function createInlineHost(surface, host, options) {
 			return;
 		}
 		if (!actions) {
+			ensureStyles();
 			actions = element.ownerDocument.createElement("div");
 			actions.className = "inline-editing-actions";
 			actions.setAttribute("role", "group");
@@ -3353,6 +3414,8 @@ function createInlineHost(surface, host, options) {
 			issueCells = void 0;
 			actions?.remove();
 			actions = void 0;
+			removeStyles?.();
+			removeStyles = void 0;
 			controller.dispose();
 		}
 	};
@@ -3628,27 +3691,49 @@ var DataGrid = class DataGrid extends i$3 {
 		this.nextInstanceId = 0;
 	}
 	get editing() {
-		return this.editingOptions;
+		return this.editingState?.options;
 	}
 	set editing(next) {
-		const previous = this.editingOptions;
-		const enabled = next?.mode === "inline" && typeof next.onCommit === "function" ? next : void 0;
-		this.editingOptions = enabled;
-		if (!enabled || previous && !Object.is(previous.scopeKey, enabled.scopeKey)) {
-			if (enabled) this.editingNeedsData = true;
-			this.retireEditing();
-		} else this.inlineHost?.controller.configure(enabled);
-		if (enabled) this.getInlineHost();
+		const state = this.editingState;
+		if (next?.mode !== "inline" || typeof next.onCommit !== "function") {
+			if (!state?.options) return;
+			state.options = void 0;
+			if (!state.adopting) this.editingState = void 0;
+			this.retireEditing(state);
+			return;
+		}
+		if (!state) this.editingState = {
+			options: next,
+			needsData: false,
+			boundary: 0,
+			schema: 0,
+			adoption: 0,
+			adopting: 0
+		};
+		else {
+			const changedScope = !!state.options && !Object.is(state.options.scopeKey, next.scopeKey);
+			state.options = next;
+			if (changedScope) {
+				state.needsData = true;
+				this.retireEditing(state);
+			} else this.inlineHost?.controller.configure(next);
+		}
+		this.getInlineHost();
 	}
 	getEditing() {
 		return this.getInlineHost()?.api ?? null;
 	}
-	retireEditing() {
+	retireEditing(state = this.editingState) {
 		const previous = this.inlineHost;
 		this.inlineHost = void 0;
-		this.editingView = void 0;
-		this.editingBoundary++;
+		if (state) {
+			state.view = void 0;
+			state.boundary++;
+		}
 		previous?.dispose();
+	}
+	finishEditingAdoption(state) {
+		if (--state.adopting === 0 && !state.options && this.editingState === state) this.editingState = void 0;
 	}
 	columnForEdit(key) {
 		if (key === this.engine.getConfig().selection.rowKey) return void 0;
@@ -3717,7 +3802,8 @@ var DataGrid = class DataGrid extends i$3 {
 	nextEditAddress(address, direction, current = () => true) {
 		const start = this.locateEdit(address);
 		const host = this.inlineHost;
-		if (!start || !host) return void 0;
+		const editing = this.editingState;
+		if (!start || !host || !editing) return void 0;
 		const eligible = this.getVisibleColumns().flatMap(({ key }, index) => {
 			const column = this.columnForEdit(key);
 			return column?.editable ? [{
@@ -3730,11 +3816,10 @@ var DataGrid = class DataGrid extends i$3 {
 		if (direction === -1) eligible.reverse();
 		const rows = this.engine.getRows();
 		const rowKeyProperty = this.engine.getConfig().selection.rowKey;
-		const schema = this.editingSchema;
-		const adoption = this.editingAdoption;
+		const { schema, adoption } = editing;
 		const columnOrder = this.columnDefs;
 		const schedule = globalThis.scheduler;
-		const valid = () => current() && this.inlineHost === host && this.engine.getRows() === rows && this.editingSchema === schema && this.editingAdoption === adoption && this.columnDefs === columnOrder;
+		const valid = () => current() && this.inlineHost === host && this.engine.getRows() === rows && editing.schema === schema && editing.adoption === adoption && this.columnDefs === columnOrder;
 		let rowIndex = start.rowIndex;
 		let columnIndex = 0;
 		const search = () => {
@@ -3767,8 +3852,9 @@ var DataGrid = class DataGrid extends i$3 {
 		return search();
 	}
 	getInlineHost() {
-		const options = this.editingOptions;
-		if (!options || !this.isConnected || this.editingNeedsData || this.editingAdopting) return void 0;
+		const editing = this.editingState;
+		if (!editing?.options || !this.isConnected || editing.needsData || editing.adopting) return void 0;
+		const options = editing.options;
 		const config = this.engine.getConfig();
 		if (config.queryMode !== "local" || config.selection.rowKey === void 0 || !this.sourceColumnDefs.length) return void 0;
 		if (this.inlineHost) return this.inlineHost;
@@ -3793,7 +3879,7 @@ var DataGrid = class DataGrid extends i$3 {
 					rowIndex: position.rowIndex,
 					row: row(target.rowKey),
 					render: column?.render,
-					adoption: this.editingAdoption,
+					adoption: editing.adoption,
 					rowEpoch: this.targetedRowEpochs.get(position.rowIndex)
 				};
 			},
@@ -3810,9 +3896,9 @@ var DataGrid = class DataGrid extends i$3 {
 				if (column?.accessor) throw TypeError("Computed validation dependencies need an explicit read");
 				return Reflect.get(source, key);
 			},
-			displayed: (target) => !this.editingAdopting && this.locateEdit(target) !== void 0,
-			blocked: () => this.editingAdopting > 0,
-			schema: () => this.editingSchema,
+			displayed: (target) => !editing.adopting && this.locateEdit(target) !== void 0,
+			blocked: () => editing.adopting > 0,
+			schema: () => editing.schema,
 			adopt: (publication) => this.adoptLocalData(publication.data, publication)
 		}, options);
 	}
@@ -3853,11 +3939,6 @@ var DataGrid = class DataGrid extends i$3 {
 		this.targetedRowEpochs = /* @__PURE__ */ new Map();
 		this.renderedRowEnd = 0;
 		this.lastAdoptedLocalData = [];
-		this.editingNeedsData = false;
-		this.editingBoundary = 0;
-		this.editingSchema = 0;
-		this.editingAdoption = 0;
-		this.editingAdopting = 0;
 		this.fixedRowVirtualizer = createVirtualizer({
 			rowHeight: 36,
 			viewportHeight: 320,
@@ -4491,42 +4572,6 @@ var DataGrid = class DataGrid extends i$3 {
       border-right: 1px solid var(--litgrid-color-cell-border);
     }
 
-    .cell.editing-cell { position: relative; }
-    .cell.editing-cell > :not(.inline-editor) { visibility: hidden; }
-    .inline-editor {
-      position: absolute;
-      inset: 1px;
-      z-index: 1;
-      display: flex;
-      align-items: center;
-      background: var(--litgrid-color-surface);
-      color: var(--litgrid-color-text);
-    }
-    .inline-editor input, .inline-editor select {
-      box-sizing: border-box;
-      width: 100%;
-      height: 100%;
-      min-width: 0;
-      padding-inline: 0.4em;
-      font: inherit;
-      color: inherit;
-      background: inherit;
-      border: 2px solid var(--litgrid-color-accent);
-      border-radius: 2px;
-    }
-    .inline-editor [aria-invalid="true"] { border-style: dashed; }
-    .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
-    .inline-edit-preview { padding-inline: 12px; }
-    .inline-editing-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .4em;
-      align-items: center;
-      padding: .4em;
-      color: var(--litgrid-color-text);
-      background: var(--litgrid-color-surface);
-    }
-
     .cell-align-left { justify-content: left; text-align: left; }
     .cell-align-right { justify-content: right; text-align: right; }
     .cell-align-center { justify-content: center; text-align: center; }
@@ -4681,30 +4726,27 @@ var DataGrid = class DataGrid extends i$3 {
       `
 		];
 	}
-	firstUpdated() {
-		this.updateScrollbarWidth();
-	}
 	willUpdate() {
 		this.reconcileHeaderMenuCapabilities();
 	}
 	updated() {
-		if (this.editingOptions) {
+		const editing = this.editingState;
+		if (editing) {
 			const host = this.getInlineHost();
 			const editor = host?.controller.present();
 			if (host && editor) {
 				const rows = this.engine.getRows();
-				const schema = this.editingSchema;
+				const { schema, view } = editing;
 				const visible = !this.hiddenColumnKeys.has(editor.address.columnKey);
-				const view = this.editingView;
 				if (!view || view.rows !== rows || view.schema !== schema || view.visible !== visible) {
-					this.editingView = {
+					editing.view = {
 						rows,
 						schema,
 						visible
 					};
 					host.controller.recheck();
 				}
-			} else this.editingView = void 0;
+			} else editing.view = void 0;
 			host?.sync(true);
 		}
 		const paginationTarget = this.paginationFocusTarget;
@@ -4950,7 +4992,7 @@ var DataGrid = class DataGrid extends i$3 {
 	setColumnVisible(columnKey, visible) {
 		if (!this.getResolvedColumns().some((column) => column.key === columnKey)) return;
 		if (this.isColumnVisible(columnKey) === visible) return;
-		if (this.editingOptions) this.editingSchema++;
+		if (this.editingState) this.editingState.schema++;
 		const activeColumnKey = this.activeCell ? this.getVisibleColumns()[this.activeCell.columnIndex]?.key : void 0;
 		if (visible) this.hiddenColumnKeys.delete(columnKey);
 		else this.hiddenColumnKeys.add(columnKey);
@@ -6089,21 +6131,22 @@ var DataGrid = class DataGrid extends i$3 {
 		this.adoptLocalData(value);
 	}
 	adoptLocalData(value, publication) {
-		if (this.engine.getConfig().queryMode === "external" || publication && this.editingAdopting) return false;
+		const editing = this.editingState;
+		if (this.engine.getConfig().queryMode === "external" || publication && editing?.adopting) return false;
 		this.clearQuickSearchDebounce();
 		const inferred = this.captureInferredColumnState();
 		this.sourceRowCount = Array.isArray(value) ? value.length : 0;
-		if (this.editingOptions) {
-			const boundary = this.editingBoundary;
-			const adoption = ++this.editingAdoption;
-			this.editingAdopting++;
+		if (editing) {
+			const { boundary } = editing;
+			const adoption = ++editing.adoption;
+			editing.adopting++;
 			try {
 				this.engine.setData(value ?? []);
 			} finally {
-				this.editingAdopting--;
+				this.finishEditingAdoption(editing);
 			}
-			if (adoption !== this.editingAdoption || boundary !== this.editingBoundary) return false;
-			this.editingNeedsData = false;
+			if (this.editingState !== editing || adoption !== editing.adoption || boundary !== editing.boundary) return false;
+			editing.needsData = false;
 		} else this.engine.setData(value ?? []);
 		this.lastAdoptedLocalData = value ?? [];
 		this.reconcileInferredColumnState(inferred);
@@ -6111,7 +6154,7 @@ var DataGrid = class DataGrid extends i$3 {
 		this.clearBestFitWidths();
 		this.announceScreenReader(this.engine.getRowCount() === 0 ? "Grid is empty." : `${this.engine.getRowCount()} ${this.engine.getRowCount() === 1 ? "row" : "rows"} loaded.`);
 		this.requestUpdate();
-		if (this.editingOptions) this.getInlineHost()?.controller.adopted(publication);
+		if (editing && this.editingState === editing) this.getInlineHost()?.controller.adopted(publication);
 		return true;
 	}
 	/** Explicit same-source local synchronization, including sort/filter and identity. */
@@ -6256,7 +6299,7 @@ var DataGrid = class DataGrid extends i$3 {
 		const columns = prepared?.columns ?? value.map((column) => ({ ...column }));
 		const nextByKey = new Map(columns.map((column) => [column.key, column]));
 		if (nextByKey.size !== columns.length) throw new Error("Duplicate column schema keys.");
-		if (this.editingOptions) this.editingSchema++;
+		if (this.editingState) this.editingState.schema++;
 		const previousSchema = this.sourceColumnDefs.length ? this.sourceColumnDefs : this.getResolvedColumns();
 		const previousByKey = new Map(previousSchema.map((column) => [column.key, column]));
 		const activeCell = this.activeCell;
@@ -6302,7 +6345,7 @@ var DataGrid = class DataGrid extends i$3 {
 	set columns(value) {
 		const input = Array.isArray(value) ? value : [];
 		const prepared = input.some((column) => "align" in column) ? prepareAlignedColumns(input) : void 0;
-		if (this.editingOptions) this.editingSchema++;
+		if (this.editingState) this.editingState.schema++;
 		const activeCell = this.activeCell;
 		this.columnAlignments = prepared?.alignments ?? (this.columnAlignments.size ? /* @__PURE__ */ new Map() : this.columnAlignments);
 		this.hasColumnAlignment = this.columnAlignments.size > 0;
@@ -6328,15 +6371,16 @@ var DataGrid = class DataGrid extends i$3 {
 		const previousQueryMode = previousConfig.queryMode;
 		const wasVisible = this.isQuickSearchDisplayed();
 		const inputFocused = !!this.renderRoot?.querySelector(".quick-search input:focus");
-		if (this.editingOptions && (previousQueryMode !== (value?.queryMode === "external" ? "external" : "local") || previousConfig.selection.rowKey !== value?.selection?.rowKey || !Object.is(previousConfig.selection.scopeKey, value?.selection?.scopeKey))) {
-			this.editingNeedsData = true;
-			this.editingAdopting++;
+		const editing = this.editingState;
+		if (editing && (previousQueryMode !== (value?.queryMode === "external" ? "external" : "local") || previousConfig.selection.rowKey !== value?.selection?.rowKey || !Object.is(previousConfig.selection.scopeKey, value?.selection?.scopeKey))) {
+			editing.needsData = true;
+			editing.adopting++;
 			try {
-				this.retireEditing();
-				this.editingNeedsData = true;
+				this.retireEditing(editing);
+				editing.needsData = true;
 				this.engine.setConfig(value ?? {});
 			} finally {
-				this.editingAdopting--;
+				this.finishEditingAdoption(editing);
 			}
 		} else this.engine.setConfig(value ?? {});
 		if (previousQueryMode !== "external" && this.engine.getConfig().queryMode === "external") this.lastAdoptedLocalData = [];

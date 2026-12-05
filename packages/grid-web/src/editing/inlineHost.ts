@@ -1,4 +1,4 @@
-import { nothing, render } from 'lit'
+import { css, nothing, render, type CSSResult } from 'lit'
 import {
   createEditingController, sameEditAddress, type EditingColumn, type GridEditAddress,
   type GridEditCommitResult, type GridEditingApi, type GridEditingEvent, type GridEditingOptions
@@ -31,6 +31,45 @@ type Surface = {
 }
 type CoreHost = Omit<Parameters<typeof createEditingController>[0], 'notify'>
 
+let editingStyles: CSSResult | undefined
+const getEditingStyles = () => editingStyles ??= css`
+    .cell.editing-cell { position: relative; }
+    .cell.editing-cell > :not(.inline-editor) { visibility: hidden; }
+    .inline-editor {
+      position: absolute;
+      inset: 1px;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      background: var(--litgrid-color-surface);
+      color: var(--litgrid-color-text);
+    }
+    .inline-editor input, .inline-editor select {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      padding-inline: 0.4em;
+      font: inherit;
+      color: inherit;
+      background: inherit;
+      border: 2px solid var(--litgrid-color-accent);
+      border-radius: 2px;
+    }
+    .inline-editor [aria-invalid="true"] { border-style: dashed; }
+    .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
+    .inline-edit-preview { padding-inline: 12px; }
+    .inline-editing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4em;
+      align-items: center;
+      padding: .4em;
+      color: var(--litgrid-color-text);
+      background: var(--litgrid-color-surface);
+    }
+`
+
 const cellSelector = '.cell[role="gridcell"]'
 const focusSelector = 'button, input, select, textarea, a[href], summary, [tabindex], [contenteditable="true"]'
 const isFocusable = (element: HTMLElement) => element.tabIndex >= 0 &&
@@ -52,6 +91,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
   } | undefined
   let preview: { cell: HTMLElement; container: HTMLElement; value: unknown; source: PreviewSource } | undefined
   let actions: HTMLElement | undefined
+  let removeStyles: (() => void) | undefined
   let issueCells: Set<HTMLElement> | undefined
   let focusIntent: FocusIntent | undefined
   let seeking = false
@@ -60,6 +100,25 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
   let live = true
   let internalFocus = false
   let epoch = 0
+
+  function ensureStyles() {
+    if (removeStyles) return
+    const root = surface.root()
+    const styles = getEditingStyles()
+    const sheet = styles.styleSheet
+    if (sheet) {
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
+      removeStyles = () => { root.adoptedStyleSheets = root.adoptedStyleSheets.filter(item => item !== sheet) }
+      return
+    }
+    const style = element.ownerDocument.createElement('style')
+    style.setAttribute('data-litgrid-editor', '')
+    style.textContent = styles.cssText
+    const nonce = (globalThis as typeof globalThis & { litNonce?: string }).litNonce
+    if (nonce !== undefined) style.nonce = nonce
+    root.append(style)
+    removeStyles = () => style.remove()
+  }
 
   function focus(target: HTMLElement | null) {
     internalFocus = true
@@ -108,6 +167,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
   }
 
   function mount(cell: HTMLElement, state: NonNullable<ReturnType<typeof controller.present>>) {
+    ensureStyles()
     removePreview()
     removeEditor()
     const container = element.ownerDocument.createElement('span')
@@ -147,6 +207,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     const show = !!(state.issues.length || state.recovery.length || state.phase === 'conflicted' || open?.suspended)
     if (!show) { actions?.remove(); actions = undefined; return }
     if (!actions) {
+      ensureStyles()
       actions = element.ownerDocument.createElement('div')
       actions.className = 'inline-editing-actions'
       actions.setAttribute('role', 'group')
@@ -454,6 +515,8 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       issueCells = undefined
       actions?.remove()
       actions = undefined
+      removeStyles?.()
+      removeStyles = undefined
       controller.dispose()
     }
   }
