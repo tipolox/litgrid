@@ -50,7 +50,7 @@ type Host = {
   notify(event: GridEditingEvent): void
 }
 export type EditingController = GridEditingApi & {
-  canStart(address: GridEditAddress): boolean
+  canStart(address: GridEditAddress, column?: EditingColumn): boolean
   start(address: GridEditAddress, reason: GridEditReason): boolean
   setInput(input: unknown): void
   suspend(): boolean
@@ -188,8 +188,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     return Object.freeze([issue(address, 'rejected', 'The application rejected this edit.', 'server')])
   }
 
-  function resolve(address: GridEditAddress, proposed?: unknown) {
-    const column = host.column(address.columnKey)
+  function resolve(address: GridEditAddress, proposed?: unknown, column = host.column(address.columnKey)) {
     const row = host.row(address.rowKey)
     if (!column || !row) return undefined
     const original = readValue(column, row, address.columnKey)
@@ -632,10 +631,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
 
   return {
     getState, start, beginEdit: address => start(address, 'api'),
-    canStart: address => transact(false, () => {
+    canStart: (address, column) => transact(false, () => {
       if (guarded.has(address.rowKey)) return false
       try {
-        const target = resolve(address)
+        const target = resolve(address, undefined, column)
         return !!target?.column.visible && target.eligible
       } catch { return false }
     }),

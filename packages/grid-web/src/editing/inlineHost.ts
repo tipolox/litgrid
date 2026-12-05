@@ -6,7 +6,12 @@ import {
 import { createBuiltInControl } from './builtInEditor.js'
 
 type Direction = -1 | 0 | 1
-type FocusIntent = { address: GridEditAddress; next?: GridEditAddress; direction: Direction; epoch: number; attempt?: string }
+type FocusIntent = { address: GridEditAddress; next?: GridEditAddress; direction: Direction; epoch: number; attempt?: string; restoring?: boolean }
+type PreviewSource = {
+  rowIndex: number; row: unknown; adoption: number; rowEpoch?: number
+  render?: (value: unknown, row: unknown, rowIndex: number) => unknown
+}
+type NavigationResult = GridEditAddress | null | undefined
 type Surface = {
   element: HTMLElement
   root: () => ShadowRoot
@@ -15,11 +20,12 @@ type Surface = {
   cell: (address: GridEditAddress) => HTMLElement | null
   displayed: (address: GridEditAddress) => boolean
   pending: () => boolean
-  adjacent: (address: GridEditAddress, direction: -1 | 1) => GridEditAddress | undefined
+  adjacent: (address: GridEditAddress, direction: -1 | 1, current: () => boolean) => NavigationResult | Promise<NavigationResult>
   focusCell: (address: GridEditAddress, reveal: boolean) => boolean
   anchor: (address: GridEditAddress) => boolean
   label: (address: GridEditAddress) => string
-  preview: (address: GridEditAddress, value: unknown) => unknown
+  previewSource: (address: GridEditAddress) => PreviewSource | undefined
+  formatPreview: (value: unknown) => string
   viewport: () => HTMLElement | null
   updated: () => Promise<boolean>
 }
@@ -44,10 +50,11 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     busy: boolean
     listeners: AbortController
   } | undefined
-  let preview: { cell: HTMLElement; container: HTMLElement; value: unknown } | undefined
+  let preview: { cell: HTMLElement; container: HTMLElement; value: unknown; source: PreviewSource } | undefined
   let actions: HTMLElement | undefined
   let issueCells: Set<HTMLElement> | undefined
   let focusIntent: FocusIntent | undefined
+  let seeking = false
   let deferredCell: { address: GridEditAddress; epoch: number } | undefined
   let needsFocus = false
   let live = true
@@ -64,17 +71,17 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     const previous = editor
     editor = undefined
     previous.cell.classList.remove('editing-cell')
-    previous.cell.removeAttribute('aria-invalid')
     previous.listeners.abort()
     previous.container.remove()
   }
 
   function removePreview() {
     if (!preview) return
-    render(nothing, preview.container)
-    preview.cell.classList.remove('editing-cell')
-    preview.container.remove()
+    const previous = preview
     preview = undefined
+    render(nothing, previous.container)
+    previous.cell.classList.remove('editing-cell')
+    previous.container.remove()
   }
 
   function editorKey(event: KeyboardEvent) {
@@ -198,7 +205,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       return
     }
     const gridOwned = editor && surface.root().activeElement === editor.input
-    if (!state || state.suspended || !cell || editor && editor.cell !== cell) removeEditor()
+    if (!state || state.suspended || !cell || editor && (editor.cell !== cell || editor.container.parentNode !== cell)) removeEditor()
     if (state && cell && !state.suspended && (!surface.pending() || afterRender)) {
       if (!editor) mount(cell, state)
       if (editor) {
@@ -216,14 +223,21 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
         }
       }
     } else if (!surface.pending() || afterRender) {
-      if (preview && (!cell || preview.cell !== cell || state?.proposed === undefined)) removePreview()
-      if (state && cell && state.proposed !== undefined && (!preview || !Object.is(preview.value, state.proposed))) {
-        const container = preview?.container ?? element.ownerDocument.createElement('span')
-        container.className = 'inline-editor inline-edit-preview'
-        if (!preview) cell.prepend(container)
-        cell.classList.add('editing-cell')
-        render(surface.preview(state.address, state.proposed), container)
-        preview = { cell, container, value: state.proposed }
+      if (preview && (!cell || preview.cell !== cell || preview.container.parentNode !== cell || state?.proposed === undefined)) removePreview()
+      if (state && cell && state.proposed !== undefined) {
+        const value = state.proposed
+        const source = surface.previewSource(state.address)
+        if (source && (!preview || !Object.is(preview.value, value) || preview.source.row !== source.row ||
+            preview.source.rowIndex !== source.rowIndex || preview.source.render !== source.render ||
+            preview.source.adoption !== source.adoption || preview.source.rowEpoch !== source.rowEpoch)) {
+          const container = preview?.container ?? element.ownerDocument.createElement('span')
+          container.className = 'inline-editor inline-edit-preview'
+          if (!preview) cell.prepend(container)
+          cell.classList.add('editing-cell')
+          const next = preview = { cell, container, value, source }
+          const content = source.render ? source.render(value, source.row, source.rowIndex) : surface.formatPreview(value)
+          if (live && preview === next && container.parentNode === cell) render(content, container)
+        }
       }
     }
     let invalid: Set<HTMLElement> | undefined
@@ -239,13 +253,13 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       previous.removeAttribute('aria-invalid')
       previous.removeAttribute('aria-describedby')
     }
-    for (const target of invalid ?? []) {
+    for (const target of invalid ?? []) if (!issueCells?.has(target)) {
       target.setAttribute('aria-invalid', 'true')
       target.setAttribute('aria-describedby', 'litgrid-editing-message')
     }
     issueCells = invalid
     if (!editor && gridOwned) focus(surface.viewport())
-    refreshActions()
+    if (!afterRender) refreshActions()
   }
 
   function findTabTarget(direction: -1 | 1) {
@@ -264,22 +278,26 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
 
   async function restore(intent: FocusIntent, result: GridEditCommitResult) {
     await surface.updated()
-    if (!live || epoch !== intent.epoch || focusIntent !== intent) return
+    const current = () => live && epoch === intent.epoch && focusIntent === intent
+    if (!current() || intent.restoring) return
     const active = surface.root().activeElement
     if (!active && !element.matches(':focus-within') && element.ownerDocument.activeElement !== element.ownerDocument.body) return
     if (result.status === 'saving' || result.status === 'awaiting-publication' || result.status === 'recovery') {
       if (result.status === 'recovery' && !editor) focus(actions?.querySelector('button') ?? surface.viewport())
       return
     }
-    focusIntent = undefined
     if (result.status !== 'committed' && result.status !== 'no-changes') {
+      focusIntent = undefined
       if (editor) focus(editor.input)
       else focus(actions?.querySelector('button') ?? surface.viewport())
       return
     }
+    intent.restoring = true
     const displayed = surface.displayed(intent.address)
-    const address = displayed ? (intent.direction ? surface.adjacent(intent.address, intent.direction) : intent.address)
+    const address = displayed ? (intent.direction ? await surface.adjacent(intent.address, intent.direction, current) : intent.address)
       : intent.next
+    if (!current()) return
+    focusIntent = undefined
     internalFocus = true
     try {
       if (address && surface.focusCell(address, true)) {
@@ -296,7 +314,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
         }
         return
       }
-      if (intent.direction && displayed) findTabTarget(intent.direction)?.focus()
+      if (intent.direction && displayed && address !== null) findTabTarget(intent.direction)?.focus()
       else surface.viewport()?.focus({ preventScroll: true })
     } finally { internalFocus = false }
   }
@@ -312,8 +330,11 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     if (event.type === 'end') needsFocus = false
     sync()
     const intent = focusIntent
-    if (intent && event.type === 'commit' && 'attemptId' in event.result &&
-        (!intent.attempt || intent.attempt === event.result.attemptId)) void restore(intent, event.result)
+    if (intent && event.type === 'commit' && 'attemptId' in event.result) {
+      const belongsToIntent = intent.attempt === event.result.attemptId ||
+        !intent.attempt && event.result.status === 'committed' && !controller.present()
+      if (belongsToIntent) void restore(intent, event.result)
+    }
     element.dispatchEvent(new CustomEvent('grid-editing-change', { detail: event, bubbles: true, composed: true }))
   }
 
@@ -321,17 +342,37 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
 
   function commit(direction: Direction = 0): Promise<GridEditCommitResult> {
     const state = controller.present()
+    if (seeking) return Promise.resolve({ status: 'unavailable' })
     if (!state || focusIntent && ['saving', 'awaiting-publication', 'recovery'].includes(controller.getState().phase)) {
       return controller.commitEdit()
     }
     const intent: FocusIntent = { address: state.address, direction, epoch }
-    if (direction) intent.next = surface.adjacent(state.address, direction)
     focusIntent = intent
-    return controller.commitEdit().then(result => {
-      if ('recovery' in result) intent.attempt = result.recovery.attemptId
-      if ('attemptId' in result) intent.attempt = result.attemptId
-      void restore(intent, result)
-      return result
+    const raw = state.raw
+    const current = () => live && controller.present() === state && Object.is(state.raw, raw) && focusIntent === intent && epoch === intent.epoch
+    const dispatch = (next?: NavigationResult): Promise<GridEditCommitResult> => {
+      if (next === null || !current()) {
+        if (focusIntent === intent) focusIntent = undefined
+        return Promise.resolve({ status: 'unavailable' })
+      }
+      intent.next = next
+      return controller.commitEdit().then(result => {
+        if ('recovery' in result) intent.attempt = result.recovery.attemptId
+        if ('attemptId' in result) intent.attempt = result.attemptId
+        void restore(intent, result)
+        return result
+      })
+    }
+    if (!direction) return dispatch()
+    const next = surface.adjacent(state.address, direction, current)
+    if (!(next instanceof Promise)) return dispatch(next)
+    seeking = true
+    return next.then(address => {
+      seeking = false
+      return dispatch(address)
+    }, () => {
+      seeking = false
+      return dispatch(null)
     })
   }
 

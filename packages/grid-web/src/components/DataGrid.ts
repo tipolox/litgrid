@@ -101,6 +101,7 @@ export class DataGrid extends LitElement {
   private lastAdoptedLocalData: unknown[] = []
   private editingOptions?: GridEditingOptions
   private inlineHost?: InlineHost
+  private editingView?: { rows: unknown[]; schema: number; visible: boolean }
   private editingNeedsData = false
   private editingBoundary = 0
   private editingSchema = 0
@@ -125,6 +126,7 @@ export class DataGrid extends LitElement {
   private retireEditing() {
     const previous = this.inlineHost
     this.inlineHost = undefined
+    this.editingView = undefined
     this.editingBoundary++
     previous?.dispose()
   }
@@ -140,7 +142,7 @@ export class DataGrid extends LitElement {
   }
 
   private editAddress(rowIndex: number, columnKey: string | undefined): GridEditAddress | undefined {
-    const row = this.engine.getVisibleRows(rowIndex, rowIndex + 1)[0]
+    const row = this.engine.getRows()[rowIndex]
     const property = this.engine.getConfig().selection.rowKey
     if (property === undefined || columnKey === undefined || !row || typeof row !== 'object') return undefined
     const rowKey: unknown = Reflect.get(row, property)
@@ -162,8 +164,11 @@ export class DataGrid extends LitElement {
   }
 
   private editCell(address: GridEditAddress): HTMLElement | null {
-    const position = this.locateEdit(address)
-    return position ? this.editCellAt(position.rowIndex, position.columnIndex) : null
+    const rowIndex = this.engine.getDisplayedRowIndexForKey(address.rowKey)
+    if (rowIndex === undefined || rowIndex < this.renderedRowStart || rowIndex >= this.renderedRowEnd) return null
+    const columnIndex = this.getVisibleColumns().findIndex(column => column.key === address.columnKey)
+    if (columnIndex < this.renderedColumnStart || columnIndex >= this.columnVirtualizer.getState().endIndex) return null
+    return this.editCellAt(rowIndex, columnIndex)
   }
 
   private focusEditingCell(address: GridEditAddress, reveal: boolean, focus = true): boolean {
@@ -189,21 +194,56 @@ export class DataGrid extends LitElement {
     return true
   }
 
-  private nextEditAddress(address: GridEditAddress, direction: -1 | 1) {
+  private nextEditAddress(address: GridEditAddress, direction: -1 | 1, current = () => true):
+    GridEditAddress | null | undefined | Promise<GridEditAddress | null | undefined> {
     const start = this.locateEdit(address)
-    if (!start) return undefined
+    const host = this.inlineHost
+    if (!start || !host) return undefined
     const columns = this.getVisibleColumns()
-    const eligible = columns.map(column => this.columnForEdit(column.key))
-    if (!eligible.some(column => column?.editable)) return undefined
-    const count = this.engine.getRowCount() * columns.length
-    for (let index = start.rowIndex * columns.length + start.columnIndex + direction;
-      index >= 0 && index < count; index += direction) {
-      const columnIndex = index % columns.length
-      if (!eligible[columnIndex]?.editable) continue
-      const next = this.editAddress(Math.floor(index / columns.length), columns[columnIndex].key)
-      if (next && this.inlineHost?.controller.canStart(next)) return next
+    const eligible = columns.flatMap(({ key }, index) => {
+      const column = this.columnForEdit(key)
+      return column?.editable ? [{ key, index, column }] : []
+    })
+    if (!eligible.length) return undefined
+    if (direction === -1) eligible.reverse()
+    const rows = this.engine.getRows()
+    const rowKeyProperty = this.engine.getConfig().selection.rowKey!
+    const schema = this.editingSchema
+    const adoption = this.editingAdoption
+    const columnOrder = this.columnDefs
+    const schedule = (globalThis as typeof globalThis & { scheduler?: { yield?: () => Promise<void> } }).scheduler
+    const valid = () => current() && this.inlineHost === host && this.engine.getRows() === rows &&
+      this.editingSchema === schema && this.editingAdoption === adoption && this.columnDefs === columnOrder
+    let rowIndex = start.rowIndex
+    let columnIndex = 0
+    const search = (): GridEditAddress | null | undefined | Promise<GridEditAddress | null | undefined> => {
+      if (!valid()) return null
+      const deadline = performance.now() + 4
+      let probes = 0
+      while (rowIndex >= 0 && rowIndex < rows.length) {
+        if (++probes % 32 === 0) {
+          if (!valid()) return null
+          if (performance.now() >= deadline) {
+            const nextTask = schedule?.yield?.() ?? new Promise<void>(resolve => setTimeout(resolve, 0))
+            return nextTask.then(search)
+          }
+        }
+        const entry = eligible[columnIndex]
+        const candidateRow = rowIndex
+        if (++columnIndex === eligible.length) { columnIndex = 0; rowIndex += direction }
+        if (candidateRow === start.rowIndex && (entry.index - start.columnIndex) * direction <= 0) continue
+        if (this.hiddenColumnKeys.has(entry.key)) continue
+        const row = rows[candidateRow]
+        const rowKey = row && typeof row === 'object' ? Reflect.get(row, rowKeyProperty) : undefined
+        if (typeof rowKey !== 'string' && typeof rowKey !== 'number') continue
+        const next = { rowKey, columnKey: entry.key }
+        if (host.controller.canStart(next, entry.column) && this.engine.getDisplayedRowIndexForKey(rowKey) === candidateRow) {
+          return valid() ? next : null
+        }
+      }
+      return undefined
     }
-    return undefined
+    return search()
   }
 
   private getInlineHost(): InlineHost | undefined {
@@ -222,15 +262,17 @@ export class DataGrid extends LitElement {
       cell: target => this.editCell(target),
       displayed: target => this.locateEdit(target) !== undefined,
       pending: () => this.isUpdatePending,
-      adjacent: (target, direction) => this.nextEditAddress(target, direction),
+      adjacent: (target, direction, current) => this.nextEditAddress(target, direction, current),
       focusCell: (target, reveal) => this.focusEditingCell(target, reveal),
       anchor: target => this.focusEditingCell(target, false, false),
       label: target => `${this.getColumnLabel(target.columnKey)}, row ${String(target.rowKey)}`,
-      preview: (target, value) => {
+      previewSource: target => {
         const position = this.locateEdit(target)
         const column = position && this.getVisibleColumns()[position.columnIndex]
-        return column?.render && position ? column.render(value, row(target.rowKey), position.rowIndex) : this.formatCellValue(value)
+        return position && { rowIndex: position.rowIndex, row: row(target.rowKey), render: column?.render,
+          adoption: this.editingAdoption, rowEpoch: this.targetedRowEpochs.get(position.rowIndex) }
       },
+      formatPreview: value => this.formatCellValue(value),
       viewport: () => this.renderRoot?.querySelector('.viewport') ?? null,
       updated: () => this.updateComplete
     }, {
@@ -1012,7 +1054,17 @@ export class DataGrid extends LitElement {
       updated() {
     if (this.editingOptions) {
       const host = this.getInlineHost()
-      host?.controller.recheck()
+      const editor = host?.controller.present()
+      if (host && editor) {
+        const rows = this.engine.getRows()
+        const schema = this.editingSchema
+        const visible = !this.hiddenColumnKeys.has(editor.address.columnKey)
+        const view = this.editingView
+        if (!view || view.rows !== rows || view.schema !== schema || view.visible !== visible) {
+          this.editingView = { rows, schema, visible }
+          host.controller.recheck()
+        }
+      } else this.editingView = undefined
       host?.sync(true)
     }
     const paginationTarget = this.paginationFocusTarget
@@ -1356,6 +1408,7 @@ export class DataGrid extends LitElement {
     setColumnVisible(columnKey: string, visible: boolean) {
     if (!this.getResolvedColumns().some((column) => column.key === columnKey)) return
     if (this.isColumnVisible(columnKey) === visible) return
+    if (this.editingOptions) this.editingSchema++
 
     const activeColumnKey = this.activeCell
       ? this.getVisibleColumns()[this.activeCell.columnIndex]?.key

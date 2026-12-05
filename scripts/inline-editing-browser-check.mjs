@@ -464,10 +464,148 @@ async function sparseNavigation(page) {
         await frame()
         if (trial >= 2) samples.push({ sync, search, usableProxy: performance.now() - start, calls })
       }
+      window.sparseGrid = { grid, rowKey, expected }
       return { rows: 100000, columns: 120, fixture, direction, expected, samples }
     }, { fixture, direction })
+    if (fixture === 'ends' || fixture === 'page') {
+      await page.evaluate(() => {
+        const { grid, rowKey } = window.sparseGrid
+        if (!grid.getEditing().beginEdit({ rowKey, columnKey: 'name' })) throw Error('Could not stage sparse keyboard case')
+      })
+      await page.locator('yc-grid .inline-editor input').waitFor()
+      await page.evaluate(() => {
+        window.sparseGrid.grid.addEventListener('keydown', () => { window.sparseGrid.keyStarted = performance.now() }, { capture: true, once: true })
+      })
+      await page.keyboard.press(direction === 1 ? 'Tab' : 'Shift+Tab')
+      await page.waitForFunction(() => {
+        const { grid, expected } = window.sparseGrid
+        const cell = grid.shadowRoot.activeElement
+        return cell?.matches('[role="gridcell"]') && grid.editAddress(Number(cell.dataset.rowIndex), 'name')?.rowKey === expected
+      })
+      result.trustedFocusMs = await page.evaluate(async () => {
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        return performance.now() - window.sparseGrid.keyStarted
+      })
+    }
     check('Sparse navigation', result)
   }
+}
+
+async function presentationIsolation(page) {
+  const results = await page.evaluate(async () => {
+    const grid = document.createElement('yc-grid')
+    grid.style.width = '420px'
+    grid.viewportHeight = 160
+    grid.screenReaderAnnouncements = false
+    grid.config = { selection: { rowKey: 'id' } }
+    let traces = []
+    let rows = Array.from({ length: 100 }, (_, id) => ({ id, name: 'original ' + id, decoration: 'v1' }))
+    let disposition = 'rejected'
+    let request
+    const renderer = key => (value, row, index) => {
+      let work = key.length
+      for (let iteration = 0; iteration < 500; iteration++) work = Math.imul(work + iteration, 31)
+      traces.push({ row: row.id, key, value: String(value), index })
+      return `${String(value)} ${row.decoration} ${work}`
+    }
+    grid.columns = [{ key: 'name', width: 120, render: renderer('name'), edit: { editable: true, rules: { required: true } } },
+      ...Array.from({ length: 50 }, (_, index) => ({ key: 'c' + index, width: 120, render: renderer('c' + index) }))]
+    grid.data = rows
+    grid.editing = { mode: 'inline', onCommit(next) {
+      request = next
+      return disposition === 'rejected' ? { status: 'rejected' }
+        : { status: 'accepted', canonical: [{ address: next.changes[0].address, value: 'proposal' }] }
+    } }
+    document.querySelector('main').replaceChildren(grid)
+    await grid.updateComplete
+    const phase = []
+    const root = grid.shadowRoot
+    const viewport = root.querySelector('.viewport')
+    const address = { rowKey: 0, columnKey: 'name' }
+    const api = grid.getEditing()
+    const input = () => root.querySelector('.inline-editor input')
+    const preview = () => root.querySelector('.inline-edit-preview')
+    const frame = () => new Promise(done => requestAnimationFrame(done))
+    const set = value => {
+      const control = input()
+      control.value = value
+      control.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    }
+    const assert = (condition, message) => { if (!condition) throw Error(message) }
+    const sample = async (label, task, expectedPreview = 0, ordinary = false) => {
+      traces = []
+      await task()
+      await grid.updateComplete
+      const proposed = traces.filter(entry => entry.value === 'proposal')
+      assert(proposed.length === expectedPreview && proposed.every(entry => entry.row === 0 && entry.key === 'name'), 'Preview renderer mismatch ' + label)
+      if (!ordinary) assert(traces.length === expectedPreview,
+        'Unrelated presentation renderer work ' + label + ': ' + traces.length)
+      phase.push({ label, ordinary, count: traces.length, calls: traces })
+    }
+    const scroll = async (top, left) => {
+      viewport.scrollTop = top
+      viewport.scrollLeft = left
+      viewport.dispatchEvent(new Event('scroll'))
+      await frame()
+      await frame()
+      await grid.updateComplete
+    }
+    await frame()
+    await frame()
+    await grid.updateComplete
+    await sample('start', () => api.beginEdit(address))
+    await sample('cancel', () => api.cancelEdit())
+    await sample('validation rejection', async () => {
+      assert(api.beginEdit(address), 'start')
+      set('')
+      assert((await api.commitEdit()).status === 'invalid', 'invalid')
+    })
+    await sample('staged rejection', async () => {
+      set('proposal')
+      assert((await api.commitEdit()).status === 'rejected', 'rejected')
+    })
+    const retiredVertical = input().parentNode
+    await sample('vertical suspension', () => scroll(960, 0), 0, true)
+    assert(!retiredVertical.isConnected && api.getState().active.suspended, 'vertical host retained')
+    await sample('return with single proposed-value preview', () => scroll(0, 0), 1, true)
+    assert(preview()?.closest('[data-row-index]').dataset.rowIndex === '0', 'Preview attached to recycled row')
+    await sample('same-reference authoritative presentation', async () => {
+      rows[0].decoration = 'v2'
+      grid.refreshData()
+      await grid.updateComplete
+      assert(preview()?.textContent.includes('v2'), 'Same-reference preview retained stale authority')
+    }, 1, true)
+    await sample('immutable authoritative replacement', async () => {
+      rows = rows.map(row => row.id === 0 ? { ...row, decoration: 'v3' } : row)
+      grid.data = rows
+      await grid.updateComplete
+      assert(preview()?.textContent.includes('v3'), 'Replacement preview retained stale row')
+    }, 1, true)
+    await sample('explicit resume', () => { assert(api.resumeEdit(), 'resume'); assert(!preview(), 'preview overlaps editor') })
+    const retiredHorizontal = input().parentNode
+    await sample('horizontal suspension', () => scroll(0, 1250), 0, true)
+    assert(!retiredHorizontal.isConnected && api.getState().active.suspended, 'horizontal host retained')
+    await sample('second return with targeted preview', () => scroll(0, 0), 1, true)
+    await sample('resume after horizontal scroll', () => api.resumeEdit())
+    disposition = 'accepted'
+    await sample('awaiting publication', async () => {
+      assert((await api.commitEdit()).status === 'awaiting-publication', 'missing acceptance')
+    })
+    await sample('mismatched tagged authority enters recovery', async () => {
+      api.publish({ kind: 'local', data: rows, token: request.publicationToken })
+      assert(api.getState().phase === 'recovery', 'expected mismatch')
+    }, 0, true)
+    await sample('abandonment and editor disposal', async () => {
+      assert((await api.recover({ transactionId: request.transactionId, action: 'abandon' })).status === 'abandoned', 'abandon')
+    })
+    await sample('scope retirement', () => {
+      grid.editing = { ...grid.editing, scopeKey: 'b' }
+      assert(!api.beginEdit(address), 'old scope retained')
+      assert(!root.querySelector('.inline-editor'), 'old editor retained')
+    })
+    return phase
+  })
+  check('Presentation isolation by row and column', { phases: results })
 }
 
 await server.listen()
@@ -486,7 +624,10 @@ try {
   else if (process.argv.includes('--native-only')) await verifyBuiltInEditors(page)
   else {
     await run(page)
-    if (process.argv.includes('--built-in')) await verifyBuiltInEditors(page)
+    if (process.argv.includes('--built-in')) {
+      await verifyBuiltInEditors(page)
+      await presentationIsolation(page)
+    }
   }
   assert.deepEqual(errors, [])
 } catch (error) {

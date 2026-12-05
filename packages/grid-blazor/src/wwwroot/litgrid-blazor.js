@@ -1974,8 +1974,7 @@ function createEditingController(host, options, clock = defaultClock) {
 		}
 		return Object.freeze([issue(address, "rejected", "The application rejected this edit.", "server")]);
 	}
-	function resolve(address, proposed) {
-		const column = host.column(address.columnKey);
+	function resolve(address, proposed, column = host.column(address.columnKey)) {
 		const row = host.row(address.rowKey);
 		if (!column || !row) return void 0;
 		const original = readValue(column, row, address.columnKey);
@@ -2552,10 +2551,10 @@ function createEditingController(host, options, clock = defaultClock) {
 		getState,
 		start,
 		beginEdit: (address) => start(address, "api"),
-		canStart: (address) => transact(false, () => {
+		canStart: (address, column) => transact(false, () => {
 			if (guarded.has(address.rowKey)) return false;
 			try {
-				const target = resolve(address);
+				const target = resolve(address, void 0, column);
 				return !!target?.column.visible && target.eligible;
 			} catch {
 				return false;
@@ -2887,6 +2886,7 @@ function createInlineHost(surface, host, options) {
 	let actions;
 	let issueCells;
 	let focusIntent;
+	let seeking = false;
 	let deferredCell;
 	let needsFocus = false;
 	let live = true;
@@ -2905,16 +2905,16 @@ function createInlineHost(surface, host, options) {
 		const previous = editor;
 		editor = void 0;
 		previous.cell.classList.remove("editing-cell");
-		previous.cell.removeAttribute("aria-invalid");
 		previous.listeners.abort();
 		previous.container.remove();
 	}
 	function removePreview() {
 		if (!preview) return;
-		D(A, preview.container);
-		preview.cell.classList.remove("editing-cell");
-		preview.container.remove();
+		const previous = preview;
 		preview = void 0;
+		D(A, previous.container);
+		previous.cell.classList.remove("editing-cell");
+		previous.container.remove();
 	}
 	function editorKey(event) {
 		if (!editor || event.target !== editor.input) return;
@@ -3065,7 +3065,7 @@ function createInlineHost(surface, host, options) {
 			return;
 		}
 		const gridOwned = editor && surface.root().activeElement === editor.input;
-		if (!state || state.suspended || !cell || editor && editor.cell !== cell) removeEditor();
+		if (!state || state.suspended || !cell || editor && (editor.cell !== cell || editor.container.parentNode !== cell)) removeEditor();
 		if (state && cell && !state.suspended && (!surface.pending() || afterRender)) {
 			if (!editor) mount(cell, state);
 			if (editor) {
@@ -3083,18 +3083,24 @@ function createInlineHost(surface, host, options) {
 				}
 			}
 		} else if (!surface.pending() || afterRender) {
-			if (preview && (!cell || preview.cell !== cell || state?.proposed === void 0)) removePreview();
-			if (state && cell && state.proposed !== void 0 && (!preview || !Object.is(preview.value, state.proposed))) {
-				const container = preview?.container ?? element.ownerDocument.createElement("span");
-				container.className = "inline-editor inline-edit-preview";
-				if (!preview) cell.prepend(container);
-				cell.classList.add("editing-cell");
-				D(surface.preview(state.address, state.proposed), container);
-				preview = {
-					cell,
-					container,
-					value: state.proposed
-				};
+			if (preview && (!cell || preview.cell !== cell || preview.container.parentNode !== cell || state?.proposed === void 0)) removePreview();
+			if (state && cell && state.proposed !== void 0) {
+				const value = state.proposed;
+				const source = surface.previewSource(state.address);
+				if (source && (!preview || !Object.is(preview.value, value) || preview.source.row !== source.row || preview.source.rowIndex !== source.rowIndex || preview.source.render !== source.render || preview.source.adoption !== source.adoption || preview.source.rowEpoch !== source.rowEpoch)) {
+					const container = preview?.container ?? element.ownerDocument.createElement("span");
+					container.className = "inline-editor inline-edit-preview";
+					if (!preview) cell.prepend(container);
+					cell.classList.add("editing-cell");
+					const next = preview = {
+						cell,
+						container,
+						value,
+						source
+					};
+					const content = source.render ? source.render(value, source.row, source.rowIndex) : surface.formatPreview(value);
+					if (live && preview === next && container.parentNode === cell) D(content, container);
+				}
 			}
 		}
 		let invalid;
@@ -3110,13 +3116,13 @@ function createInlineHost(surface, host, options) {
 			previous.removeAttribute("aria-invalid");
 			previous.removeAttribute("aria-describedby");
 		}
-		for (const target of invalid ?? []) {
+		for (const target of invalid ?? []) if (!issueCells?.has(target)) {
 			target.setAttribute("aria-invalid", "true");
 			target.setAttribute("aria-describedby", "litgrid-editing-message");
 		}
 		issueCells = invalid;
 		if (!editor && gridOwned) focus(surface.viewport());
-		refreshActions();
+		if (!afterRender) refreshActions();
 	}
 	function findTabTarget(direction) {
 		const root = surface.root();
@@ -3130,20 +3136,24 @@ function createInlineHost(surface, host, options) {
 	}
 	async function restore(intent, result) {
 		await surface.updated();
-		if (!live || epoch !== intent.epoch || focusIntent !== intent) return;
+		const current = () => live && epoch === intent.epoch && focusIntent === intent;
+		if (!current() || intent.restoring) return;
 		if (!surface.root().activeElement && !element.matches(":focus-within") && element.ownerDocument.activeElement !== element.ownerDocument.body) return;
 		if (result.status === "saving" || result.status === "awaiting-publication" || result.status === "recovery") {
 			if (result.status === "recovery" && !editor) focus(actions?.querySelector("button") ?? surface.viewport());
 			return;
 		}
-		focusIntent = void 0;
 		if (result.status !== "committed" && result.status !== "no-changes") {
+			focusIntent = void 0;
 			if (editor) focus(editor.input);
 			else focus(actions?.querySelector("button") ?? surface.viewport());
 			return;
 		}
+		intent.restoring = true;
 		const displayed = surface.displayed(intent.address);
-		const address = displayed ? intent.direction ? surface.adjacent(intent.address, intent.direction) : intent.address : intent.next;
+		const address = displayed ? intent.direction ? await surface.adjacent(intent.address, intent.direction, current) : intent.address : intent.next;
+		if (!current()) return;
+		focusIntent = void 0;
 		internalFocus = true;
 		try {
 			if (address && surface.focusCell(address, true)) {
@@ -3161,7 +3171,7 @@ function createInlineHost(surface, host, options) {
 				}
 				return;
 			}
-			if (intent.direction && displayed) findTabTarget(intent.direction)?.focus();
+			if (intent.direction && displayed && address !== null) findTabTarget(intent.direction)?.focus();
 			else surface.viewport()?.focus({ preventScroll: true });
 		} finally {
 			internalFocus = false;
@@ -3178,7 +3188,9 @@ function createInlineHost(surface, host, options) {
 		if (event.type === "end") needsFocus = false;
 		sync();
 		const intent = focusIntent;
-		if (intent && event.type === "commit" && "attemptId" in event.result && (!intent.attempt || intent.attempt === event.result.attemptId)) restore(intent, event.result);
+		if (intent && event.type === "commit" && "attemptId" in event.result) {
+			if (intent.attempt === event.result.attemptId || !intent.attempt && event.result.status === "committed" && !controller.present()) restore(intent, event.result);
+		}
 		element.dispatchEvent(new CustomEvent("grid-editing-change", {
 			detail: event,
 			bubbles: true,
@@ -3191,6 +3203,7 @@ function createInlineHost(surface, host, options) {
 	}, options);
 	function commit(direction = 0) {
 		const state = controller.present();
+		if (seeking) return Promise.resolve({ status: "unavailable" });
 		if (!state || focusIntent && [
 			"saving",
 			"awaiting-publication",
@@ -3201,13 +3214,32 @@ function createInlineHost(surface, host, options) {
 			direction,
 			epoch
 		};
-		if (direction) intent.next = surface.adjacent(state.address, direction);
 		focusIntent = intent;
-		return controller.commitEdit().then((result) => {
-			if ("recovery" in result) intent.attempt = result.recovery.attemptId;
-			if ("attemptId" in result) intent.attempt = result.attemptId;
-			restore(intent, result);
-			return result;
+		const raw = state.raw;
+		const current = () => live && controller.present() === state && Object.is(state.raw, raw) && focusIntent === intent && epoch === intent.epoch;
+		const dispatch = (next) => {
+			if (next === null || !current()) {
+				if (focusIntent === intent) focusIntent = void 0;
+				return Promise.resolve({ status: "unavailable" });
+			}
+			intent.next = next;
+			return controller.commitEdit().then((result) => {
+				if ("recovery" in result) intent.attempt = result.recovery.attemptId;
+				if ("attemptId" in result) intent.attempt = result.attemptId;
+				restore(intent, result);
+				return result;
+			});
+		};
+		if (!direction) return dispatch();
+		const next = surface.adjacent(state.address, direction, current);
+		if (!(next instanceof Promise)) return dispatch(next);
+		seeking = true;
+		return next.then((address) => {
+			seeking = false;
+			return dispatch(address);
+		}, () => {
+			seeking = false;
+			return dispatch(null);
 		});
 	}
 	function start(address, reason) {
@@ -3614,6 +3646,7 @@ var DataGrid = class DataGrid extends i$3 {
 	retireEditing() {
 		const previous = this.inlineHost;
 		this.inlineHost = void 0;
+		this.editingView = void 0;
 		this.editingBoundary++;
 		previous?.dispose();
 	}
@@ -3631,7 +3664,7 @@ var DataGrid = class DataGrid extends i$3 {
 		};
 	}
 	editAddress(rowIndex, columnKey) {
-		const row = this.engine.getVisibleRows(rowIndex, rowIndex + 1)[0];
+		const row = this.engine.getRows()[rowIndex];
 		const property = this.engine.getConfig().selection.rowKey;
 		if (property === void 0 || columnKey === void 0 || !row || typeof row !== "object") return void 0;
 		const rowKey = Reflect.get(row, property);
@@ -3653,8 +3686,11 @@ var DataGrid = class DataGrid extends i$3 {
 		return this.renderRoot?.querySelector(`[role="gridcell"][data-row-index="${rowIndex}"][data-column-index="${columnIndex}"]`) ?? null;
 	}
 	editCell(address) {
-		const position = this.locateEdit(address);
-		return position ? this.editCellAt(position.rowIndex, position.columnIndex) : null;
+		const rowIndex = this.engine.getDisplayedRowIndexForKey(address.rowKey);
+		if (rowIndex === void 0 || rowIndex < this.renderedRowStart || rowIndex >= this.renderedRowEnd) return null;
+		const columnIndex = this.getVisibleColumns().findIndex((column) => column.key === address.columnKey);
+		if (columnIndex < this.renderedColumnStart || columnIndex >= this.columnVirtualizer.getState().endIndex) return null;
+		return this.editCellAt(rowIndex, columnIndex);
 	}
 	focusEditingCell(address, reveal, focus = true) {
 		const position = this.locateEdit(address);
@@ -3678,19 +3714,57 @@ var DataGrid = class DataGrid extends i$3 {
 		}
 		return true;
 	}
-	nextEditAddress(address, direction) {
+	nextEditAddress(address, direction, current = () => true) {
 		const start = this.locateEdit(address);
-		if (!start) return void 0;
-		const columns = this.getVisibleColumns();
-		const eligible = columns.map((column) => this.columnForEdit(column.key));
-		if (!eligible.some((column) => column?.editable)) return void 0;
-		const count = this.engine.getRowCount() * columns.length;
-		for (let index = start.rowIndex * columns.length + start.columnIndex + direction; index >= 0 && index < count; index += direction) {
-			const columnIndex = index % columns.length;
-			if (!eligible[columnIndex]?.editable) continue;
-			const next = this.editAddress(Math.floor(index / columns.length), columns[columnIndex].key);
-			if (next && this.inlineHost?.controller.canStart(next)) return next;
-		}
+		const host = this.inlineHost;
+		if (!start || !host) return void 0;
+		const eligible = this.getVisibleColumns().flatMap(({ key }, index) => {
+			const column = this.columnForEdit(key);
+			return column?.editable ? [{
+				key,
+				index,
+				column
+			}] : [];
+		});
+		if (!eligible.length) return void 0;
+		if (direction === -1) eligible.reverse();
+		const rows = this.engine.getRows();
+		const rowKeyProperty = this.engine.getConfig().selection.rowKey;
+		const schema = this.editingSchema;
+		const adoption = this.editingAdoption;
+		const columnOrder = this.columnDefs;
+		const schedule = globalThis.scheduler;
+		const valid = () => current() && this.inlineHost === host && this.engine.getRows() === rows && this.editingSchema === schema && this.editingAdoption === adoption && this.columnDefs === columnOrder;
+		let rowIndex = start.rowIndex;
+		let columnIndex = 0;
+		const search = () => {
+			if (!valid()) return null;
+			const deadline = performance.now() + 4;
+			let probes = 0;
+			while (rowIndex >= 0 && rowIndex < rows.length) {
+				if (++probes % 32 === 0) {
+					if (!valid()) return null;
+					if (performance.now() >= deadline) return (schedule?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0))).then(search);
+				}
+				const entry = eligible[columnIndex];
+				const candidateRow = rowIndex;
+				if (++columnIndex === eligible.length) {
+					columnIndex = 0;
+					rowIndex += direction;
+				}
+				if (candidateRow === start.rowIndex && (entry.index - start.columnIndex) * direction <= 0) continue;
+				if (this.hiddenColumnKeys.has(entry.key)) continue;
+				const row = rows[candidateRow];
+				const rowKey = row && typeof row === "object" ? Reflect.get(row, rowKeyProperty) : void 0;
+				if (typeof rowKey !== "string" && typeof rowKey !== "number") continue;
+				const next = {
+					rowKey,
+					columnKey: entry.key
+				};
+				if (host.controller.canStart(next, entry.column) && this.engine.getDisplayedRowIndexForKey(rowKey) === candidateRow) return valid() ? next : null;
+			}
+		};
+		return search();
 	}
 	getInlineHost() {
 		const options = this.editingOptions;
@@ -3708,15 +3782,22 @@ var DataGrid = class DataGrid extends i$3 {
 			cell: (target) => this.editCell(target),
 			displayed: (target) => this.locateEdit(target) !== void 0,
 			pending: () => this.isUpdatePending,
-			adjacent: (target, direction) => this.nextEditAddress(target, direction),
+			adjacent: (target, direction, current) => this.nextEditAddress(target, direction, current),
 			focusCell: (target, reveal) => this.focusEditingCell(target, reveal),
 			anchor: (target) => this.focusEditingCell(target, false, false),
 			label: (target) => `${this.getColumnLabel(target.columnKey)}, row ${String(target.rowKey)}`,
-			preview: (target, value) => {
+			previewSource: (target) => {
 				const position = this.locateEdit(target);
 				const column = position && this.getVisibleColumns()[position.columnIndex];
-				return column?.render && position ? column.render(value, row(target.rowKey), position.rowIndex) : this.formatCellValue(value);
+				return position && {
+					rowIndex: position.rowIndex,
+					row: row(target.rowKey),
+					render: column?.render,
+					adoption: this.editingAdoption,
+					rowEpoch: this.targetedRowEpochs.get(position.rowIndex)
+				};
 			},
+			formatPreview: (value) => this.formatCellValue(value),
 			viewport: () => this.renderRoot?.querySelector(".viewport") ?? null,
 			updated: () => this.updateComplete
 		}, {
@@ -4609,7 +4690,21 @@ var DataGrid = class DataGrid extends i$3 {
 	updated() {
 		if (this.editingOptions) {
 			const host = this.getInlineHost();
-			host?.controller.recheck();
+			const editor = host?.controller.present();
+			if (host && editor) {
+				const rows = this.engine.getRows();
+				const schema = this.editingSchema;
+				const visible = !this.hiddenColumnKeys.has(editor.address.columnKey);
+				const view = this.editingView;
+				if (!view || view.rows !== rows || view.schema !== schema || view.visible !== visible) {
+					this.editingView = {
+						rows,
+						schema,
+						visible
+					};
+					host.controller.recheck();
+				}
+			} else this.editingView = void 0;
 			host?.sync(true);
 		}
 		const paginationTarget = this.paginationFocusTarget;
@@ -4855,6 +4950,7 @@ var DataGrid = class DataGrid extends i$3 {
 	setColumnVisible(columnKey, visible) {
 		if (!this.getResolvedColumns().some((column) => column.key === columnKey)) return;
 		if (this.isColumnVisible(columnKey) === visible) return;
+		if (this.editingOptions) this.editingSchema++;
 		const activeColumnKey = this.activeCell ? this.getVisibleColumns()[this.activeCell.columnIndex]?.key : void 0;
 		if (visible) this.hiddenColumnKeys.delete(columnKey);
 		else this.hiddenColumnKeys.add(columnKey);

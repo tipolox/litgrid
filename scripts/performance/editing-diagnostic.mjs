@@ -5,14 +5,16 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { cpus, platform, release } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import { build } from 'vite'
 
-const [baselineArg, outputArg, candidateArg] = process.argv.slice(2)
+const [baselineArg, outputArg, candidateArg, mode] = process.argv.slice(2)
 assert(baselineArg && outputArg, 'Usage: node editing-diagnostic.mjs <baseline> <output> [candidate]')
 const baseline = resolve(baselineArg)
 const candidate = candidateArg ? resolve(candidateArg) : baseline
 const control = !candidateArg
+const revisionOne = mode === '--r1'
 const output = resolve(outputArg)
 const sha = root => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
 const hash = value => createHash('sha256').update(value).digest('hex')
@@ -25,23 +27,30 @@ const candidateIdentity = identity(candidate)
 assert.equal(baselineIdentity.sha, '2ab7ee2b952f3e3c664b288ecad5912fc0739ad6')
 assert(!baselineIdentity.dirty && (control || !candidateIdentity.dirty), 'Build inputs require clean tracked source')
 const buildSettings = { target: 'es2022', minify: true, modulePreload: false }
-async function bundle(root) {
+const bundleModules = {}
+async function bundle(root, variant) {
   const result = await build({ root, configFile: false, mode: 'production', build: {
     ...buildSettings, write: false, rollupOptions: { input: join(root, 'packages/grid-web/dist/index.js') }
   } })
   const chunks = result.output ?? result[0].output
   assert.equal(chunks.length, 1)
+  if (revisionOne) bundleModules[variant] = Object.entries(chunks[0].modules).map(([id, module]) => ({
+    module: id.replaceAll('\\', '/').replace(root.replaceAll('\\', '/') + '/', ''),
+    renderedLength: module.renderedLength, originalLength: module.originalLength, exports: module.renderedExports
+  })).sort((left, right) => right.renderedLength - left.renderedLength)
   return Buffer.from(chunks[0].code)
 }
-const a = await bundle(baseline)
-const b = control ? Buffer.from(a) : await bundle(candidate)
+const a = await bundle(baseline, 'baseline')
+const b = control ? Buffer.from(a) : await bundle(candidate, 'candidate')
 const ref = { baseline: a, candidate: b }
+const artifactInfo = bytes => ({ bytes: bytes.length, sha256: hash(bytes),
+  ...(revisionOne ? { gzipBytes: gzipSync(bytes).length, brotliBytes: brotliCompressSync(bytes).length } : {}) })
 const raw = {
   environment: { node: process.version, platform: platform(), release: release(), cpu: cpus()[0]?.model,
     logicalCpus: cpus().length, cpuSpeedMHz: [], chromium: [], power: process.env.LITGRID_POWER_SCHEME ?? 'not recorded' },
   source: { baseline: baselineIdentity, candidate: candidateIdentity },
-  artifacts: { baseline: { bytes: a.length, sha256: hash(a) }, candidate: { bytes: b.length, sha256: hash(b) } },
-  buildSettings, control, protocol: { sessions: 4, pairs: 30, warmups: 8, gc: 'one forced collection after workload warmups', seed: 7341,
+  artifacts: { baseline: artifactInfo(a), candidate: artifactInfo(b) },
+  buildSettings, control, bundleModules, protocol: { sessions: revisionOne ? 3 : 4, pairs: 30, warmups: 8, gc: 'one forced collection after workload warmups', seed: 7341,
     viewport: { width: 1280, height: 900 }, frame: 'real requestAnimationFrame, two-frame usable proxy', injectedJsMs: control ? 4 : 0 },
   timing: [], counters: [], errors: []
 }
@@ -50,7 +59,7 @@ const server = createServer((req, res) => {
   if (url.pathname === '/entry.js') {
     const name = url.searchParams.get('artifact')
     if (name === 'baseline' || name === 'candidate') {
-      res.writeHead(200, { 'content-type': 'application/javascript' })
+      res.writeHead(200, { 'content-type': 'application/javascript', ...(revisionOne ? { 'cache-control': 'no-store' } : {}) })
       res.end(ref[name])
       return
     }
@@ -64,13 +73,16 @@ function random(seed) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 0x100000000)
 }
 const nextRandom = random(raw.protocol.seed)
-const cases = (control ? [[10000, 12], [100000, 120]]
+let cases = (control ? [[10000, 12], [100000, 120]]
   : [10000, 30000, 100000].flatMap(rows => [12, 120].map(columns => [rows, columns])))
   .flatMap(([rows, columns]) => [false, true].map(keyed => ({ rows, columns, keyed, fixed: true })))
 if (!control) cases.push({ rows: 30000, columns: 120, keyed: true, fixed: false })
+if (revisionOne) cases = cases.filter(({ rows, columns, keyed, fixed }) =>
+  !keyed && (rows === 10000 || rows === 30000 && columns === 12) ||
+  keyed && (rows === 10000 && columns === 12 || rows === 100000 && columns === 120 || !fixed))
 
 async function measure(realm, config) {
-  return realm.evaluate(async ({ rows, columns, keyed, inject, positive, fixed, editing }) => {
+  return realm.evaluate(async ({ rows, columns, keyed, inject, positive, fixed, editing, transformed }) => {
     const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
     const grid = document.createElement('yc-grid')
     grid.style.width = '1000px'
@@ -173,11 +185,55 @@ async function measure(realm, config) {
           : grid.refreshRange({ start: 0, endExclusive: 1 }, { mode: 'render-only' }),
         () => cell()?.textContent.includes('replacement'))
         await operation('scroll', scroll, scrolled, 0, true)
+        if (transformed) {
+          viewport.scrollTop = viewport.scrollLeft = 0
+          viewport.dispatchEvent(new Event('scroll'))
+          await nextFrame()
+          await nextFrame()
+          await grid.updateComplete
+          await operation('sort', () => grid.sortBy('name', 'desc'), () => cell()?.textContent.includes('row'))
+          await operation('filter', () => grid.setFilter({ columnKey: 'name', operator: 'contains', value: 'row 1' }),
+            () => cell()?.textContent.includes('row 1'))
+          await operation('search', () => grid.setQuickSearch('row 10'), () => cell()?.textContent.includes('row 10'))
+          await operation('transformedData', () => { grid.data = initial }, () => cell()?.textContent.includes('row 10'))
+        }
       }
       return timings
     } finally { grid.remove() }
   }, config)
 }
+
+async function cold(page, config, artifact) {
+  await page.goto(urlForCold())
+  return page.evaluate(async ({ config, artifact }) => {
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    const data = Array.from({ length: config.rows }, (_, id) => ({ id, name: 'row ' + id }))
+    const start = performance.now()
+    await import('/entry.js?artifact=' + artifact)
+    const moduleReady = performance.now() - start
+    const grid = document.createElement('yc-grid')
+    grid.style.width = '1000px'
+    grid.viewportHeight = 400
+    grid.screenReaderAnnouncements = false
+    grid.config = { selection: { mode: 'multi-row', ...(config.keyed ? { rowKey: 'id' } : {}) } }
+    let calls = 0
+    grid.columns = Array.from({ length: config.columns }, (_, index) => ({
+      key: 'cold-' + index, width: 120, accessor: row => row.name, render: value => { calls++; return value }
+    }))
+    const adopt = performance.now()
+    grid.data = data
+    document.querySelector('main').append(grid)
+    const js = performance.now() - adopt
+    await grid.updateComplete
+    const rendered = performance.now() - start
+    if (!grid.shadowRoot.querySelector('[role="gridcell"]')) throw Error('Cold grid missing first cell')
+    const renderedCalls = calls
+    await frame()
+    await frame()
+    return { coldMount: { js, rendered, usable: performance.now() - start, moduleReady, calls: renderedCalls } }
+  }, { config, artifact })
+}
+const urlForCold = () => serverUrl + '/cold'
 
 try {
   for (let session = 0; session < raw.protocol.sessions; session++) {
@@ -213,7 +269,7 @@ try {
       }
       const workloads = cases.map(workload => ({ workload, order: nextRandom() })).sort((a, b) => a.order - b.order)
       for (const { workload } of workloads) {
-        const settings = workload
+        const settings = { ...workload, transformed: revisionOne }
         for (const label of ['a', 'b']) {
           const realm = await select(label)
           for (let warmup = 0; warmup < raw.protocol.warmups; warmup++) {
@@ -244,6 +300,18 @@ try {
         }
         raw.counters.push({ session, ...settings, metricsBefore, metricsAfter: await cdp.send('Performance.getMetrics') })
         console.log('Session', session + 1, settings)
+      }
+      if (revisionOne) {
+        const startup = await browser.newPage({ viewport: raw.protocol.viewport })
+        try {
+          for (const settings of cases.filter(item => item.rows === 10000 && item.columns === 12 || item.rows === 100000)) {
+            for (let pair = 0; pair < raw.protocol.pairs; pair++) {
+              const order = (pair + session) % 2 ? ['b', 'a'] : ['a', 'b']
+              for (const label of order) raw.timing.push({ session, pair, label, artifact: assignment[label], ...settings,
+                kind: 'cold', operations: await cold(startup, settings, assignment[label]) })
+            }
+          }
+        } finally { await startup.close() }
       }
       mkdirSync(dirname(output), { recursive: true })
       writeFileSync(output, JSON.stringify(raw) + '\n')
