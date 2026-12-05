@@ -441,6 +441,8 @@ Editors support text, finite numbers, calendar dates in `YYYY-MM-DD`, checkboxes
 
 F2 or double-click starts editing. Enter commits, Escape cancels before dispatch, and Tab moves after confirmation. Scroll and focus changes can suspend the editor with its raw buffer intact. The handle exposes resume, cancel, reconciliation and explicit abandonment. An accepted write awaiting publication can be reconciled with the original token. A guarded row stays blocked until the outstanding outcome and authoritative data are reconciled.
 
+Native select controls, including nullable checkboxes, own Enter and Escape for the picker. Use Ctrl+Enter or Command+Enter to explicitly save, and Ctrl+Delete or Command+Delete to cancel the grid edit. Tab and Shift+Tab can save and move focus when the control passes the key to the grid.
+
 The Blazor package includes the rebuilt shared Web runtime. Managed editing APIs and managed publication handoff remain future adapter work. [Batch 1 engineering report](community-editing-batch-1-preflight.md)
 
 ## Core engine

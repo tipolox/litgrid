@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { chromium } from 'playwright'
+import { chromium, firefox, webkit } from 'playwright'
 import { createServer } from 'vite'
 
 const output = resolve(process.argv[2] ?? '.private/community-editing/inline-browser.json')
@@ -308,15 +308,15 @@ async function verifyBuiltInEditors(page) {
     assert.equal(opened, true)
     await edit.waitFor()
   }
-  const assertRejected = async message => {
-    await page.keyboard.press('Enter')
+  const assertRejected = async (message, key = 'Enter') => {
+    await page.keyboard.press(key)
     await edit.waitFor()
     assert.equal(await edit.getAttribute('aria-invalid'), 'true')
     const labelId = await edit.getAttribute('aria-describedby')
     assert.equal(await grid.locator(`#${labelId}`).textContent(), message)
   }
-  const commit = async () => {
-    await page.keyboard.press('Enter')
+  const commit = async (key = 'Enter') => {
+    await page.keyboard.press(key)
     await edit.waitFor({ state: 'detached' })
   }
   await begin('name')
@@ -359,16 +359,33 @@ async function verifyBuiltInEditors(page) {
   await commit()
   await begin('optional')
   await edit.selectOption({ label: 'No value' })
-  await commit()
+  await commit('Tab')
   await begin('choice')
   assert.equal(await edit.inputValue(), 'unavailable')
-  await assertRejected('Choose an available option.')
+  await assertRejected('Choose an available option.', 'Control+Enter')
+  assert.equal(await edit.evaluate(node => node.getRootNode().activeElement === node), true)
   await edit.selectOption({ label: 'Number zero' })
-  await commit()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  assert.equal(await edit.count(), 1, 'Native popup keys leave grid editing active')
+  assert.equal(await page.evaluate(() => window.editorValues.length), 5, 'Native popup keys do not persist')
+  await edit.selectOption({ label: 'Number zero' })
+  await commit('Control+Enter')
   assert.deepEqual(await page.evaluate(() => window.editorValues), [
     ['stock', 0], ['stock', null], ['date', '2024-02-29'], ['enabled', false], ['optional', null], ['choice', 0]
   ])
   check('E2 native checkbox and typed select preserve false, zero and null')
+  await begin('choice')
+  await edit.selectOption({ label: 'Text zero' })
+  await page.keyboard.press('Control+Delete')
+  assert.equal(await edit.count(), 0)
+  assert.equal(await page.evaluate(() => window.editorValues.length), 6)
+  await begin('optional')
+  await edit.selectOption({ label: 'Unchecked' })
+  await commit('Shift+Tab')
+  check('Native pickers own plain Enter and Escape, with explicit commit, cancellation and directional Tab')
 
   const unavailable = await page.evaluate(() => ['limit', 'conditional'].map(columnKey =>
     window.editorGrid.getEditing().beginEdit({ rowKey: 1, columnKey })))
@@ -392,19 +409,85 @@ async function verifyBuiltInEditors(page) {
   }
   assert(geometries[1].editorHeight > geometries[0].editorHeight)
   check('E2 conditional eligibility and geometry with light, dark, fixed and variable rows', { geometries })
+
+  await page.evaluate(() => {
+    const grid = window.editorGrid
+    window.busySaves = 0
+    grid.editing = { ...grid.editing, onCommit: () => {
+      window.busySaves++
+      return new Promise(() => {})
+    } }
+  })
+  await begin('choice')
+  await edit.selectOption({ label: 'Text zero' })
+  await page.keyboard.press('Control+Enter')
+  assert.equal(await edit.getAttribute('aria-disabled'), 'true')
+  const busyValue = await edit.inputValue()
+  for (const key of ['Space', 'ArrowDown', 'Enter', 'Escape', 'Control+Enter', 'Control+Delete']) await page.keyboard.press(key)
+  assert.equal(await edit.inputValue(), busyValue)
+  assert.equal(await page.evaluate(() => window.busySaves), 1)
+  check('Busy picker consumes mutation and save keys while its write is in flight')
+}
+
+async function sparseNavigation(page) {
+  for (const [fixture, direction] of [['first', 1], ['last', -1], ['ends', 1], ['ends', -1], ['page', 1], ['page', -1]]) {
+    const result = await page.evaluate(async ({ fixture, direction }) => {
+      const grid = document.createElement('yc-grid')
+      grid.style.width = '1000px'
+      grid.screenReaderAnnouncements = false
+      grid.config = { selection: { rowKey: 'id' }, pagination: { enabled: fixture === 'page', pageSize: 50 } }
+      let calls = 0
+      grid.columns = [{ key: 'name', width: 120, edit: { editable: ({ row }) => {
+        calls++
+        return fixture === 'first' ? row.id === 0 : fixture === 'last' ? row.id === 99999
+          : fixture === 'page' ? row.id === 0 || row.id === 98 : row.id === 0 || row.id === 99999
+      } } }, ...Array.from({ length: 119 }, (_, index) => ({ key: 'c' + index, width: 120 }))]
+      grid.data = Array.from({ length: 100000 }, (_, id) => ({ id, name: id % 2 === 0 ? 'even' : 'odd' }))
+      grid.editing = { mode: 'inline', onCommit: () => { throw Error('Navigation probe must not save') } }
+      if (fixture === 'page') grid.setFilter({ columnKey: 'name', operator: 'equals', value: 'even' })
+      document.querySelector('main').replaceChildren(grid)
+      await grid.updateComplete
+      const rowKey = direction === 1 ? 0 : fixture === 'page' ? 98 : 99999
+      const expected = fixture === 'first' || fixture === 'last' ? null : direction === -1 ? 0 : fixture === 'page' ? 98 : 99999
+      const samples = []
+      const frame = () => new Promise(done => requestAnimationFrame(done))
+      for (let trial = 0; trial < 7; trial++) {
+        calls = 0
+        await frame()
+        const start = performance.now()
+        const pending = grid.nextEditAddress({ rowKey, columnKey: 'name' }, direction)
+        const sync = performance.now() - start
+        const address = await pending
+        const search = performance.now() - start
+        if ((address?.rowKey ?? null) !== expected) throw Error('Skipped or retargeted eligible row')
+        await frame()
+        await frame()
+        if (trial >= 2) samples.push({ sync, search, usableProxy: performance.now() - start, calls })
+      }
+      return { rows: 100000, columns: 120, fixture, direction, expected, samples }
+    }, { fixture, direction })
+    check('Sparse navigation', result)
+  }
 }
 
 await server.listen()
 let browser
 try {
-  browser = await chromium.launch({ headless: true })
+  const engine = process.argv.find(arg => arg.startsWith('--engine='))?.split('=')[1] ?? 'chromium'
+  const launcher = { chromium, firefox, webkit }[engine]
+  assert(launcher, 'Unknown browser engine')
+  browser = await launcher.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   page.setDefaultTimeout(8000)
   page.on('pageerror', error => errors.push(error.stack))
   await page.goto('http://127.0.0.1:5230/inline-editing', { timeout: 60_000 })
   await page.waitForFunction(() => !!customElements.get('yc-grid'), { timeout: 30_000 })
-  await run(page)
-  if (process.argv.includes('--built-in')) await verifyBuiltInEditors(page)
+  if (process.argv.includes('--navigation-benchmark')) await sparseNavigation(page)
+  else if (process.argv.includes('--native-only')) await verifyBuiltInEditors(page)
+  else {
+    await run(page)
+    if (process.argv.includes('--built-in')) await verifyBuiltInEditors(page)
+  }
   assert.deepEqual(errors, [])
 } catch (error) {
   errors.push(error.stack)

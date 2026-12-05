@@ -41,6 +41,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     control: ReturnType<typeof createBuiltInControl>
     address: GridEditAddress
     composing: boolean
+    busy: boolean
     listeners: AbortController
   } | undefined
   let preview: { cell: HTMLElement; container: HTMLElement; value: unknown } | undefined
@@ -80,11 +81,16 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     if (!editor || event.target !== editor.input) return
     event.stopPropagation()
     if (event.defaultPrevented || event.isComposing || editor.composing || event.keyCode === 229) return
-    if (editor.input.getAttribute('aria-disabled') === 'true') {
+    if (editor.busy) {
       if (event.key !== 'Tab') event.preventDefault()
       return
     }
-    if (event.key === 'Escape') {
+    // Native popups are outside the DOM and browsers do not expose whether
+    // one is open. Leave its selection and dismissal keys with the control.
+    if (editor.input instanceof HTMLSelectElement && (event.key === 'Enter' || event.key === 'Escape') &&
+        !event.ctrlKey && !event.metaKey) return
+    if (event.key === 'Escape' || editor.input instanceof HTMLSelectElement && event.key === 'Delete' &&
+        (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
       const { address } = editor
       if (controller.cancelEdit()) focus(surface.cell(address) ?? surface.viewport())
@@ -102,7 +108,10 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     const control = createBuiltInControl(element.ownerDocument, host.column(state.address.columnKey) ?? state.column, state.raw)
     const input = control.element
     input.setAttribute('aria-label', surface.label(state.address))
-    const mounted = { cell, container, input, control, address: state.address, composing: false, listeners: new AbortController() }
+    if (input instanceof HTMLSelectElement) {
+      input.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter Control+Delete Meta+Delete')
+    }
+    const mounted = { cell, container, input, control, address: state.address, composing: false, busy: false, listeners: new AbortController() }
     editor = mounted
     const signal = mounted.listeners.signal
     input.addEventListener(input instanceof HTMLSelectElement ? 'change' : 'input', () => {
@@ -195,7 +204,8 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       if (editor) {
         const phase = controller.getState().phase
         editor.control.update(host.column(state.address.columnKey) ?? state.column, state.raw)
-        editor.control.setBusy(phase !== 'editing' && phase !== 'conflicted')
+        editor.busy = phase !== 'editing' && phase !== 'conflicted'
+        editor.control.setBusy(editor.busy)
         editor.input.setAttribute('aria-invalid', String(!!state.issues.length))
         if (state.issues.length) editor.input.setAttribute('aria-describedby', 'litgrid-editing-message')
         else editor.input.removeAttribute('aria-describedby')

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createEditingController, type EditingController } from './controller.js'
-import type { GridEditAddress, GridEditingEvent, GridEditingOptions, GridEditPersistRequest, GridEditPublication } from './types.js'
+import { createEditingController, type EditingColumn, type EditingController } from './controller.js'
+import type { GridEditAddress, GridEditingEvent, GridEditingOptions, GridEditPersistenceOutcome, GridEditPersistRequest, GridEditPublication, GridEditReconcileRequest } from './types.js'
 
 const address: GridEditAddress = { rowKey: 1, columnKey: 'name' }
 const data = (name: string) => Object.freeze([{ id: 1, name }].map(Object.freeze)) as unknown as unknown[]
@@ -13,6 +13,8 @@ function fixture(overrides: Partial<GridEditingOptions> = {}) {
   let notify: ((event: GridEditingEvent) => void) | undefined
   let visible = true
   let displayed = true
+  let schema = 0
+  let column: EditingColumn = { kind: 'text', editable: true, visible: true }
   const changes: GridEditingEvent[] = []
   const accepted = (value = 'next') => ({ status: 'accepted', canonical: [{ address, value }] } as const)
   const onCommit = vi.fn<GridEditingOptions['onCommit']>(request => {
@@ -25,7 +27,8 @@ function fixture(overrides: Partial<GridEditingOptions> = {}) {
   }
   controller = createEditingController({
     row: key => rows.find(row => (row as { id: unknown }).id === key),
-    column: key => key === 'name' ? { kind: 'text', editable: true, visible } : undefined,
+    column: key => key === 'name' ? { ...column, visible } : undefined,
+    schema: () => schema,
     read: (row, key) => Reflect.get(row as object, key),
     displayed: () => displayed,
     adopt: publication => { replace(publication.data, publication); return true },
@@ -39,6 +42,8 @@ function fixture(overrides: Partial<GridEditingOptions> = {}) {
   }
   return {
     controller, onCommit, changes, edit, replace, publish, marker, accepted,
+    config: { mode: 'inline', ...overrides, onCommit } satisfies GridEditingOptions,
+    setColumn: (next: EditingColumn) => { column = next; schema++; controller.recheck() },
     setNotify: (next: typeof notify) => { notify = next },
     setVisible: (next: boolean) => { visible = next; controller.recheck() },
     setDisplayed: (next: boolean) => { displayed = next; controller.recheck() },
@@ -47,6 +52,207 @@ function fixture(overrides: Partial<GridEditingOptions> = {}) {
 }
 
 afterEach(() => vi.useRealTimers())
+
+describe('admission reentry', () => {
+  for (const change of ['options', 'rules', 'version'] as const) {
+    it(`supersedes a validator replacing ${change} and keeps the draft`, async () => {
+      const f = fixture()
+      const replacement = vi.fn(() => f.accepted())
+      let replace = true
+      const validate = () => {
+        if (!replace) return
+        replace = false
+        f.controller.configure({
+          ...config,
+          ...(change === 'options' ? { onCommit: replacement } : change === 'rules' ?
+            { rowValidators: { sync: [() => [{ code: 'new-rule', message: 'Blocked by replacement.' }]] } } :
+            { rowVersion: () => 'replacement' })
+        })
+      }
+      const config = { ...f.config, rowValidators: { sync: [validate] } }
+      f.controller.configure(config)
+      f.edit()
+      expect((await f.controller.commitEdit()).status).toBe('unavailable')
+      expect(f.controller.present()?.raw).toBe('next')
+      expect(f.onCommit).not.toHaveBeenCalled()
+      expect(replacement).not.toHaveBeenCalled()
+      const retry = await f.controller.commitEdit()
+      expect(retry.status).toBe(change === 'options' ? 'awaiting-publication' : change === 'rules' ? 'invalid' : 'conflict')
+      f.controller.dispose()
+    })
+  }
+
+  it('allows equivalent option and rule-bundle recreation by reference to the same callbacks', async () => {
+    const f = fixture()
+    const validate = () => { f.controller.configure({ ...f.config, rowValidators: { columns: ['name'], sync: [validate] } }) }
+    f.controller.configure({ ...f.config, rowValidators: { columns: ['name'], sync: [validate] } })
+    f.edit()
+    expect((await f.controller.commitEdit()).status).toBe('awaiting-publication')
+    expect(f.onCommit).toHaveBeenCalledOnce()
+    f.controller.dispose()
+  })
+
+  it.each(['eligibility', 'notification', 'schema', 'data', 'scope'] as const)(
+    'blocks stale admission after synchronous %s reentry', async origin => {
+      const f = fixture()
+      const nextCommit = vi.fn(() => f.accepted())
+      let ready = false
+      if (origin === 'eligibility') f.setColumn({ kind: 'text', visible: true, editable: () => {
+        if (ready) f.controller.configure({ ...f.config, onCommit: nextCommit })
+        return true
+      } })
+      f.edit()
+      ready = true
+      f.setNotify(event => {
+        if (event.type !== 'change' || event.state.phase !== 'saving') return
+        if (origin === 'notification') f.controller.configure({ ...f.config, onCommit: nextCommit })
+        if (origin === 'schema') f.setColumn({ kind: 'text', visible: true, editable: false })
+        if (origin === 'data') f.replace(data('independent'))
+        if (origin === 'scope') f.controller.configure({ ...f.config, scopeKey: 'new' })
+      })
+      expect((await f.controller.commitEdit()).status).toBe(origin === 'eligibility' ? 'unavailable' : 'superseded')
+      expect(f.onCommit).not.toHaveBeenCalled()
+      expect(nextCommit).not.toHaveBeenCalled()
+      f.controller.dispose()
+    })
+
+  it('freezes both callbacks once dispatch starts', async () => {
+    let f!: ReturnType<typeof fixture>
+    const reconcile = vi.fn(() => { f.publish(data('next')) })
+    const next = vi.fn(() => ({ status: 'rejected' } as const))
+    f = fixture({ onCommit: () => {
+      f.controller.configure({ ...f.config, onCommit: next, onReconcile: next })
+      return f.accepted()
+    }, onReconcile: reconcile })
+    f.edit()
+    expect((await f.controller.commitEdit()).status).toBe('awaiting-publication')
+    expect((await f.controller.recover({ transactionId: f.request().transactionId, action: 'reconcile' })).status).toBe('committed')
+    expect(next).not.toHaveBeenCalled()
+    expect(reconcile).toHaveBeenCalledOnce()
+  })
+})
+
+describe('recovery reentry', () => {
+  it('retires a dispatch when persistence changes scope before publishing', async () => {
+    let f!: ReturnType<typeof fixture>
+    f = fixture({ onCommit: () => {
+      f.controller.configure({ ...f.config, scopeKey: 'b' })
+      expect(f.publish(data('wrong tenant'))).toBe(false)
+      return f.accepted()
+    } })
+    f.edit()
+    expect((await f.controller.commitEdit()).status).toBe('superseded')
+    expect(f.request().signal.aborted).toBe(true)
+    expect(f.getRows()).toEqual(data('original'))
+    expect(f.changes.some(event => event.type === 'commit')).toBe(false)
+  })
+
+  it.each(['timeout', 'abandon', 'scope'] as const)('retires reconciliation after %s and ignores late outcomes', async action => {
+    vi.useFakeTimers()
+    let complete!: (outcome: GridEditPersistenceOutcome) => void
+    let request!: GridEditReconcileRequest
+    const f = fixture({
+      onCommit: () => ({ status: 'indeterminate', reason: 'transport' }),
+      onReconcile: next => { request = next; return new Promise(done => { complete = done }) }
+    })
+    f.edit()
+    expect((await f.controller.commitEdit()).status).toBe('recovery')
+    const reconcile = { transactionId: f.request().transactionId, action: 'reconcile' } as const
+    const pending = f.controller.recover(reconcile)
+    if (action === 'timeout') vi.advanceTimersByTime(30_000)
+    else if (action === 'abandon') await f.controller.recover({ ...reconcile, action: 'abandon' })
+    else f.controller.configure({ ...f.config, scopeKey: 'other' })
+    await pending
+    expect(request.signal.aborted).toBe(true)
+    complete(f.accepted())
+    await Promise.resolve()
+    expect(f.controller.getState().recovery[0]?.outcome).toBe(action === 'scope' ? undefined : 'indeterminate')
+    if (action === 'timeout') {
+      const last = f.changes.at(-1)
+      expect(last).toMatchObject({ type: 'recovery', recovery: { reconciling: false, cause: 'reload-failed' } })
+    }
+    expect(f.onCommit).toHaveBeenCalledOnce()
+    f.controller.dispose()
+  })
+
+  it('keeps a contradictory rejection in recovery and rejects malformed canonical values', async () => {
+    let f!: ReturnType<typeof fixture>
+    f = fixture({ onCommit: () => {
+      expect(f.publish(data('next'))).toBe(true)
+      return { status: 'rejected' }
+    }, onReconcile: () => ({ status: 'accepted', canonical: [{ address, value: {} }] }) })
+    f.edit()
+    const result = await f.controller.commitEdit()
+    expect(result).toMatchObject({ status: 'recovery', recovery: { outcome: 'indeterminate', cause: 'unconfirmed' } })
+    expect((await f.controller.recover({ transactionId: f.request().transactionId, action: 'reconcile' })))
+      .toMatchObject({ status: 'recovery', recovery: { outcome: 'indeterminate', cause: 'invalid-receipt' } })
+    expect(f.onCommit).toHaveBeenCalledOnce()
+  })
+
+  it('retains the accepted receipt through schema changes and requires a fresh compatible tag', async () => {
+    const f = fixture()
+    f.edit()
+    expect((await f.controller.commitEdit()).status).toBe('awaiting-publication')
+    f.setColumn({ kind: 'text', visible: true, editable: true, revision: 2 })
+    expect(f.publish(data('next'))).toBe(true)
+    expect(f.controller.getState().recovery[0]).toMatchObject({ cause: 'schema-changed', outcome: 'accepted' })
+    f.setColumn({ kind: 'text', visible: true, editable: true })
+    expect(f.controller.getState().phase).toBe('recovery')
+    expect(f.publish(data('next'))).toBe(true)
+    expect(f.controller.getState().phase).toBe('idle')
+    expect(f.onCommit).toHaveBeenCalledOnce()
+  })
+
+  it('blocks an old reconciliation callback after scope retirement and ignores its receipt', async () => {
+    let f!: ReturnType<typeof fixture>
+    f = fixture({ onReconcile: request => {
+      expect(request.signal.aborted).toBe(false)
+      f.controller.configure({ ...f.config, scopeKey: 'b' })
+      expect(request.signal.aborted).toBe(true)
+      expect(f.publish(data('wrong tenant'))).toBe(false)
+      return f.accepted()
+    } })
+    f.edit()
+    await f.controller.commitEdit()
+    const result = await f.controller.recover({ transactionId: f.request().transactionId, action: 'reconcile' })
+    expect(result.status).toBe('superseded')
+    expect(f.getRows()).toEqual(data('original'))
+    expect(f.changes.at(-1)?.type).toBe('recovery')
+    expect(f.onCommit).toHaveBeenCalledOnce()
+  })
+
+  it('recovers an older guarded row without changing another active draft or losing another guard', async () => {
+    let f!: ReturnType<typeof fixture>
+    const rows = [1, 2, 3].map(id => Object.freeze({ id, name: 'original' }))
+    f = fixture({
+      onCommit: request => ({ status: 'accepted', canonical: request.changes.map(change =>
+        ({ address: change.address, value: 'next' })) }),
+      onReconcile: request => {
+        void expect(f.controller.recover({ transactionId: request.transactionId, action: 'abandon' }))
+          .resolves.toEqual({ status: 'unavailable' })
+        expect(f.controller.cancelEdit()).toBe(false)
+        expect(f.controller.publish({ kind: 'local', token: request.publicationToken, data: rows })).toBe(true)
+      }
+    })
+    f.replace(rows)
+    const ids: string[] = []
+    for (const rowKey of [1, 2]) {
+      f.edit('next', { rowKey, columnKey: 'name' })
+      expect((await f.controller.commitEdit()).status).toBe('awaiting-publication')
+      const transactionId = f.request().transactionId
+      ids.push(transactionId)
+      await f.controller.recover({ transactionId, action: 'abandon' })
+    }
+    f.edit('third draft', { rowKey: 3, columnKey: 'name' })
+    const result = await f.controller.recover({ transactionId: ids[0], action: 'reconcile' })
+    expect(result.status).toBe('reconciled')
+    expect(f.controller.getState().recovery.map(item => item.transactionId)).toEqual([ids[1]])
+    expect(f.controller.present()).toMatchObject({ address: { rowKey: 3 }, raw: 'third draft' })
+    expect(f.changes.slice(-2).map(event => event.type)).toEqual(['recovery', 'commit'])
+    expect(f.onCommit).toHaveBeenCalledTimes(2)
+    f.controller.dispose()
+  })
+})
 
 describe('keyed local inline editing', () => {
   it.each(['receipt', 'publication'] as const)('confirms only when the %s arrives first and both agree', async first => {

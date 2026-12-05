@@ -89,7 +89,23 @@ function compatible(a: EditingColumn, b: EditingColumn | undefined): boolean {
     ('nullable' in a ? a.nullable === true : false) === ('nullable' in b ? b.nullable === true : false)
 }
 
+function sameList<T>(a: readonly T[] = empty, b: readonly T[] = empty): boolean {
+  return a === b || a.length === b.length && a.every((value, index) => Object.is(value, b[index]))
+}
+
+function sameRowRules(a: GridEditingOptions['rowValidators'], b: GridEditingOptions['rowValidators']): boolean {
+  return a?.project === b?.project && sameList(a?.columns, b?.columns) && sameList(a?.sync, b?.sync)
+}
+
+function captureOptions(options: GridEditingOptions): GridEditingOptions {
+  const { mode, scopeKey, rowVersion, rowValidators, onCommit, onReconcile } = options
+  return { mode, scopeKey, rowVersion, onCommit, onReconcile, rowValidators: rowValidators && {
+    project: rowValidators.project, columns: rowValidators.columns?.slice(), sync: rowValidators.sync?.slice()
+  } }
+}
+
 export function createEditingController(host: Host, options: GridEditingOptions, clock = defaultClock): EditingController {
+  options = captureOptions(options)
   const generation = ++nextGeneration
   const guarded = new Map<GridRowKey, Transaction>()
   const descriptors = new WeakSet<GridEditPublication>()
@@ -192,14 +208,16 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       const stable = Object.freeze({ rowKey: address.rowKey, columnKey: address.columnKey })
       let next
       const observed = revision
+      const schema = host.schema?.()
+      const config = options
       try {
         const value = resolve(stable)
         if (!value?.eligible || !value.column.visible) return false
         next = { address: stable, column: value.column, original: value.original,
-          rowVersion: options.rowVersion?.(value.row), raw: value.original,
+          rowVersion: config.rowVersion?.(value.row), raw: value.original,
           suspended: false, issues: empty }
       } catch { return false }
-      if (!live || observed !== revision) return false
+      if (!live || observed !== revision || schema !== host.schema?.() || config !== options) return false
       active = next
       emit({ type: 'start', address: stable, reason })
       return live && active === next
@@ -234,7 +252,9 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     if (!active) return
     const editor = active
     const observed = revision
+    const schema = host.schema?.()
     const config = options
+    const unchanged = () => live && editor === active && observed === revision && schema === host.schema?.() && config === options
     let reason: GridEditConflict['reason'] | undefined
     let value: Value | undefined
     try {
@@ -248,13 +268,12 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         value = result?.original
         if (!result?.eligible) reason = 'ineligible'
         else if (!Object.is(value, editor.original)) reason = 'value-changed'
-        else if (!Object.is(options.rowVersion?.(row), editor.rowVersion)) reason = 'version-changed'
+        else if (!Object.is(config.rowVersion?.(row), editor.rowVersion)) reason = 'version-changed'
       }
-      if (!live || editor !== active || observed !== revision || config !== options) return
+      if (!unchanged()) return
       if (!column?.visible || !host.displayed(editor.address) || reason) suspendEditor(editor)
-      if (!live || editor !== active || observed !== revision) return
     } catch { reason = 'ineligible' }
-    if (!live || editor !== active || observed !== revision) return
+    if (!unchanged()) return
     if (reason && editor.conflict?.reason !== reason) {
       editor.conflict = Object.freeze({ address: editor.address, reason, currentValue: value })
       emit({ type: 'conflict', state: getState(), conflicts: Object.freeze([editor.conflict]) })
@@ -298,6 +317,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     if (!current(tx) || tx.phase === 'saving') return
     const address = tx.request.changes[0].address
     if (tx.phase !== 'abandoned' && !compatible(tx.column, host.column(address.columnKey))) {
+      tx.freshAfter = revision
       enterRecovery(tx, 'schema-changed')
       return
     }
@@ -305,9 +325,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     const freshTag = !!evidence?.tagged && evidence.revision > tx.freshAfter
     if (tx.phase === 'abandoned' || tx.outcome === 'rejected') {
       if (tx.outcome !== 'indeterminate' && freshTag && evidence.sourceKnown) {
-        if (tx.phase !== 'abandoned' && active) recheckAfterRejection(tx)
+        const reopen = tx === transaction && tx.outcome === 'rejected'
+        if (reopen && active) active.issues = empty
         finish(tx, { status: 'reconciled', attemptId: tx.request.attemptId }, false)
-        if (tx.outcome === 'rejected') recheck()
+        if (reopen) recheck()
       }
       return
     }
@@ -319,11 +340,6 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     } else enterRecovery(tx, 'publication-mismatch')
   }
 
-  function recheckAfterRejection(tx: Transaction) {
-    if (!active || tx.phase === 'abandoned') return
-    active.issues = empty
-  }
-
   function outcome(tx: Transaction, result: unknown, recovered = false) {
     if (!current(tx)) return
     try {
@@ -333,13 +349,17 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         const canonical = candidate.canonical
         const value = canonical?.[0]
         const address = tx.request.changes[0].address
-        if (!Array.isArray(canonical) || canonical.length !== 1 || !value?.address ||
-            !sameEditAddress(value.address, address) || !canEditScalar(tx.column, value.value)) {
+        const reportedAddress = value?.address
+        const reportedValue = value && Object.getOwnPropertyDescriptor(value, 'value')
+        if (!Array.isArray(canonical) || canonical.length !== 1 || !reportedAddress ||
+            !sameEditAddress(reportedAddress, address) || !reportedValue || !('value' in reportedValue) ||
+            !canEditScalar(tx.column, reportedValue.value)) {
           enterRecovery(tx, 'invalid-receipt')
           return
         }
+        if (!current(tx)) return
         tx.outcome = 'accepted'
-        tx.receipt = Object.freeze({ status: 'accepted', canonical: Object.freeze([Object.freeze({ address, value: value.value })]) })
+        tx.receipt = Object.freeze({ status: 'accepted', canonical: Object.freeze([Object.freeze({ address, value: reportedValue.value })]) })
         if (tx.phase !== 'abandoned') tx.phase = 'awaiting-publication'
         if (!recovered) {
           tx.timer = clock.set(() => transact(undefined, () => enterRecovery(tx, 'publication-delayed')), publicationDeadline)
@@ -391,15 +411,17 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       const observed = revision
       const schema = host.schema?.()
       const config = options
+      const unchanged = () => live && editor === active && observed === revision && schema === host.schema?.() && config === options
       recheck()
-      if (!live || editor !== active || observed !== revision || config !== options) return Promise.resolve(unavailable)
+      if (!unchanged()) return Promise.resolve(unavailable)
       if (editor.conflict) return Promise.resolve({ status: 'conflict', issues: editor.issues, conflicts: [editor.conflict] })
       const column = host.column(editor.address.columnKey)!
       const parsed = parseEditorValue(column, editor.raw)
+      if (!unchanged()) return Promise.resolve(unavailable)
       if (!parsed.ok) return Promise.resolve(invalid(editor, [issue(editor.address, parsed.code, parsed.message, 'parse')]))
       const proposed = parsed.value
       const issues = checks(editor, column, proposed)
-      if (!live || editor !== active || revision !== observed || host.schema?.() !== schema) return Promise.resolve(unavailable)
+      if (!unchanged()) return Promise.resolve(unavailable)
       if (issues.length) return Promise.resolve(invalid(editor, issues, proposed))
       if (Object.is(proposed, editor.original)) {
         end('cancelled')
@@ -415,17 +437,20 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         changes: Object.freeze([change(editor, proposed)]), signal: abort.signal })
       let settle!: Transaction['settle']
       const promise = new Promise<GridEditCommitResult>(resolve => { settle = resolve })
-      const tx: Transaction = { request, options: config, column: editor.column, abort, settle,
+      const tx: Transaction = { request, options: config, column, abort, settle,
         freshAfter: -1, phase: 'saving', outcome: 'indeterminate' }
       transaction = tx
       signalChange()
-      if (!current(tx) || observed !== revision || schema !== host.schema?.() ||
-          !host.displayed(editor.address) || !host.column(editor.address.columnKey)?.visible) {
+      const reachable = host.displayed(editor.address) && host.column(editor.address.columnKey)?.visible
+      if (!current(tx) || !reachable || !unchanged()) {
         if (current(tx)) transaction = undefined
         abort.abort()
         settle({ status: 'superseded', attemptId })
+        if (live && active === editor) signalChange()
         return promise
       }
+      // Admission linearizes here, after all synchronous notification and
+      // preflight hooks. From here on the attempt owns the captured callbacks.
       tx.timer = clock.set(() => transact(undefined, () => {
         if (!current(tx) || tx.phase !== 'saving') return
         enterRecovery(tx, 'timeout')
@@ -449,15 +474,16 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   function checks(editor: Editor, column: EditingColumn, proposed: Value) {
     const observed = revision
     const schema = host.schema?.()
+    const config = options
     const row = host.row(editor.address.rowKey)
     validating = true
     try {
       return validateEdit({
         editor: column, address: editor.address, original: editor.original, proposed,
-        row, rules: column.rules, cell: column.validators, rowRules: options.rowValidators,
+        row, rules: column.rules, cell: column.validators, rowRules: config.rowValidators,
         hasColumn: key => host.hasColumn?.(key) ?? host.column(key) !== undefined,
         read: key => host.read(row, key),
-        current: () => live && editor === active && observed === revision && schema === host.schema?.()
+        current: () => live && editor === active && observed === revision && schema === host.schema?.() && config === options
       })
     } finally { validating = false }
   }
@@ -476,10 +502,12 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     const column = host.column(editor.address.columnKey)
     if (!column) return
     const observed = revision
+    const schema = host.schema?.()
+    const config = options
     const parsed = parseEditorValue(column, editor.raw)
     const result = parsed.ok ? checks(editor, column, parsed.value) :
       [editingIssue({ kind: 'cell', address: editor.address }, parsed.code, parsed.message, 'parse')]
-    if (!live || editor !== active || observed !== revision) return
+    if (!live || editor !== active || observed !== revision || schema !== host.schema?.() || config !== options) return
     editor.issues = Object.freeze([...result])
     signalChange('validation')
   }
@@ -574,9 +602,13 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       const promise = new Promise<GridEditCommitResult>(resolve => { settle = resolve })
       const deadline = () => transact(undefined, () => {
         if (!current(tx) || tx.reconciliation?.abort !== abort) return
+        clock.clear(tx.reconciliation.timer)
+        tx.reconciliation = undefined
+        const alreadyFailed = tx.phase === 'recovery' && tx.cause === 'reload-failed'
         enterRecovery(tx, 'reload-failed')
-        releaseReconciliation(tx, status(tx))
+        if (alreadyFailed) notifyRecovery(tx)
         abort.abort()
+        settle(status(tx))
       })
       tx.reconciliation = { abort, settle, timer: clock.set(deadline, dispatchDeadline) }
       notifyRecovery(tx)
@@ -610,9 +642,16 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     setInput, present: () => live ? active : null,
     configure(next) {
       const previousRules = options.rowValidators
-      options = next
+      if (!Object.is(options.scopeKey, next.scopeKey)) {
+        this.dispose()
+        return
+      }
+      const rulesChanged = !sameRowRules(previousRules, next.rowValidators)
+      if (!rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit &&
+          options.onReconcile === next.onReconcile) return
+      options = captureOptions(next)
       this.recheck()
-      if (previousRules !== next.rowValidators) transact(undefined, revalidate)
+      if (rulesChanged) transact(undefined, revalidate)
     },
     recheck() {
       transact(undefined, () => {

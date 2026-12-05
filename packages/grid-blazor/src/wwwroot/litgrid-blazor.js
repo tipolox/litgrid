@@ -1839,7 +1839,29 @@ function readValue(column, row, key) {
 function compatible(a, b) {
 	return !!b && a.kind === b.kind && a.revision === b.revision && ("nullable" in a ? a.nullable === true : false) === ("nullable" in b ? b.nullable === true : false);
 }
+function sameList(a = empty, b = empty) {
+	return a === b || a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+}
+function sameRowRules(a, b) {
+	return a?.project === b?.project && sameList(a?.columns, b?.columns) && sameList(a?.sync, b?.sync);
+}
+function captureOptions(options) {
+	const { mode, scopeKey, rowVersion, rowValidators, onCommit, onReconcile } = options;
+	return {
+		mode,
+		scopeKey,
+		rowVersion,
+		onCommit,
+		onReconcile,
+		rowValidators: rowValidators && {
+			project: rowValidators.project,
+			columns: rowValidators.columns?.slice(),
+			sync: rowValidators.sync?.slice()
+		}
+	};
+}
 function createEditingController(host, options, clock = defaultClock) {
+	options = captureOptions(options);
 	const generation = ++nextGeneration;
 	const guarded = /* @__PURE__ */ new Map();
 	const descriptors = /* @__PURE__ */ new WeakSet();
@@ -1982,6 +2004,8 @@ function createEditingController(host, options, clock = defaultClock) {
 			});
 			let next;
 			const observed = revision;
+			const schema = host.schema?.();
+			const config = options;
 			try {
 				const value = resolve(stable);
 				if (!value?.eligible || !value.column.visible) return false;
@@ -1989,7 +2013,7 @@ function createEditingController(host, options, clock = defaultClock) {
 					address: stable,
 					column: value.column,
 					original: value.original,
-					rowVersion: options.rowVersion?.(value.row),
+					rowVersion: config.rowVersion?.(value.row),
 					raw: value.original,
 					suspended: false,
 					issues: empty
@@ -1997,7 +2021,7 @@ function createEditingController(host, options, clock = defaultClock) {
 			} catch {
 				return false;
 			}
-			if (!live || observed !== revision) return false;
+			if (!live || observed !== revision || schema !== host.schema?.() || config !== options) return false;
 			active = next;
 			emit({
 				type: "start",
@@ -2040,7 +2064,9 @@ function createEditingController(host, options, clock = defaultClock) {
 		if (!active) return;
 		const editor = active;
 		const observed = revision;
+		const schema = host.schema?.();
 		const config = options;
+		const unchanged = () => live && editor === active && observed === revision && schema === host.schema?.() && config === options;
 		let reason;
 		let value;
 		try {
@@ -2054,15 +2080,14 @@ function createEditingController(host, options, clock = defaultClock) {
 				value = result?.original;
 				if (!result?.eligible) reason = "ineligible";
 				else if (!Object.is(value, editor.original)) reason = "value-changed";
-				else if (!Object.is(options.rowVersion?.(row), editor.rowVersion)) reason = "version-changed";
+				else if (!Object.is(config.rowVersion?.(row), editor.rowVersion)) reason = "version-changed";
 			}
-			if (!live || editor !== active || observed !== revision || config !== options) return;
+			if (!unchanged()) return;
 			if (!column?.visible || !host.displayed(editor.address) || reason) suspendEditor(editor);
-			if (!live || editor !== active || observed !== revision) return;
 		} catch {
 			reason = "ineligible";
 		}
-		if (!live || editor !== active || observed !== revision) return;
+		if (!unchanged()) return;
 		if (reason && editor.conflict?.reason !== reason) {
 			editor.conflict = Object.freeze({
 				address: editor.address,
@@ -2115,6 +2140,7 @@ function createEditingController(host, options, clock = defaultClock) {
 		if (!current(tx) || tx.phase === "saving") return;
 		const address = tx.request.changes[0].address;
 		if (tx.phase !== "abandoned" && !compatible(tx.column, host.column(address.columnKey))) {
+			tx.freshAfter = revision;
 			enterRecovery(tx, "schema-changed");
 			return;
 		}
@@ -2122,12 +2148,13 @@ function createEditingController(host, options, clock = defaultClock) {
 		const freshTag = !!evidence?.tagged && evidence.revision > tx.freshAfter;
 		if (tx.phase === "abandoned" || tx.outcome === "rejected") {
 			if (tx.outcome !== "indeterminate" && freshTag && evidence.sourceKnown) {
-				if (tx.phase !== "abandoned" && active) recheckAfterRejection(tx);
+				const reopen = tx === transaction && tx.outcome === "rejected";
+				if (reopen && active) active.issues = empty;
 				finish(tx, {
 					status: "reconciled",
 					attemptId: tx.request.attemptId
 				}, false);
-				if (tx.outcome === "rejected") recheck();
+				if (reopen) recheck();
 			}
 			return;
 		}
@@ -2143,10 +2170,6 @@ function createEditingController(host, options, clock = defaultClock) {
 		}, true);
 		else enterRecovery(tx, "publication-mismatch");
 	}
-	function recheckAfterRejection(tx) {
-		if (!active || tx.phase === "abandoned") return;
-		active.issues = empty;
-	}
 	function outcome(tx, result, recovered = false) {
 		if (!current(tx)) return;
 		try {
@@ -2156,16 +2179,19 @@ function createEditingController(host, options, clock = defaultClock) {
 				const canonical = candidate.canonical;
 				const value = canonical?.[0];
 				const address = tx.request.changes[0].address;
-				if (!Array.isArray(canonical) || canonical.length !== 1 || !value?.address || !sameEditAddress(value.address, address) || !canEditScalar(tx.column, value.value)) {
+				const reportedAddress = value?.address;
+				const reportedValue = value && Object.getOwnPropertyDescriptor(value, "value");
+				if (!Array.isArray(canonical) || canonical.length !== 1 || !reportedAddress || !sameEditAddress(reportedAddress, address) || !reportedValue || !("value" in reportedValue) || !canEditScalar(tx.column, reportedValue.value)) {
 					enterRecovery(tx, "invalid-receipt");
 					return;
 				}
+				if (!current(tx)) return;
 				tx.outcome = "accepted";
 				tx.receipt = Object.freeze({
 					status: "accepted",
 					canonical: Object.freeze([Object.freeze({
 						address,
-						value: value.value
+						value: reportedValue.value
 					})])
 				});
 				if (tx.phase !== "abandoned") tx.phase = "awaiting-publication";
@@ -2229,8 +2255,9 @@ function createEditingController(host, options, clock = defaultClock) {
 			const observed = revision;
 			const schema = host.schema?.();
 			const config = options;
+			const unchanged = () => live && editor === active && observed === revision && schema === host.schema?.() && config === options;
 			recheck();
-			if (!live || editor !== active || observed !== revision || config !== options) return Promise.resolve(unavailable);
+			if (!unchanged()) return Promise.resolve(unavailable);
 			if (editor.conflict) return Promise.resolve({
 				status: "conflict",
 				issues: editor.issues,
@@ -2238,10 +2265,11 @@ function createEditingController(host, options, clock = defaultClock) {
 			});
 			const column = host.column(editor.address.columnKey);
 			const parsed = parseEditorValue(column, editor.raw);
+			if (!unchanged()) return Promise.resolve(unavailable);
 			if (!parsed.ok) return Promise.resolve(invalid(editor, [issue(editor.address, parsed.code, parsed.message, "parse")]));
 			const proposed = parsed.value;
 			const issues = checks(editor, column, proposed);
-			if (!live || editor !== active || revision !== observed || host.schema?.() !== schema) return Promise.resolve(unavailable);
+			if (!unchanged()) return Promise.resolve(unavailable);
 			if (issues.length) return Promise.resolve(invalid(editor, issues, proposed));
 			if (Object.is(proposed, editor.original)) {
 				end("cancelled");
@@ -2271,7 +2299,7 @@ function createEditingController(host, options, clock = defaultClock) {
 			const tx = {
 				request,
 				options: config,
-				column: editor.column,
+				column,
 				abort,
 				settle,
 				freshAfter: -1,
@@ -2280,13 +2308,15 @@ function createEditingController(host, options, clock = defaultClock) {
 			};
 			transaction = tx;
 			signalChange();
-			if (!current(tx) || observed !== revision || schema !== host.schema?.() || !host.displayed(editor.address) || !host.column(editor.address.columnKey)?.visible) {
+			const reachable = host.displayed(editor.address) && host.column(editor.address.columnKey)?.visible;
+			if (!current(tx) || !reachable || !unchanged()) {
 				if (current(tx)) transaction = void 0;
 				abort.abort();
 				settle({
 					status: "superseded",
 					attemptId
 				});
+				if (live && active === editor) signalChange();
 				return promise;
 			}
 			tx.timer = clock.set(() => transact(void 0, () => {
@@ -2321,6 +2351,7 @@ function createEditingController(host, options, clock = defaultClock) {
 	function checks(editor, column, proposed) {
 		const observed = revision;
 		const schema = host.schema?.();
+		const config = options;
 		const row = host.row(editor.address.rowKey);
 		validating = true;
 		try {
@@ -2332,10 +2363,10 @@ function createEditingController(host, options, clock = defaultClock) {
 				row,
 				rules: column.rules,
 				cell: column.validators,
-				rowRules: options.rowValidators,
+				rowRules: config.rowValidators,
 				hasColumn: (key) => host.hasColumn?.(key) ?? host.column(key) !== void 0,
 				read: (key) => host.read(row, key),
-				current: () => live && editor === active && observed === revision && schema === host.schema?.()
+				current: () => live && editor === active && observed === revision && schema === host.schema?.() && config === options
 			});
 		} finally {
 			validating = false;
@@ -2357,12 +2388,14 @@ function createEditingController(host, options, clock = defaultClock) {
 		const column = host.column(editor.address.columnKey);
 		if (!column) return;
 		const observed = revision;
+		const schema = host.schema?.();
+		const config = options;
 		const parsed = parseEditorValue(column, editor.raw);
 		const result = parsed.ok ? checks(editor, column, parsed.value) : [editingIssue({
 			kind: "cell",
 			address: editor.address
 		}, parsed.code, parsed.message, "parse")];
-		if (!live || editor !== active || observed !== revision) return;
+		if (!live || editor !== active || observed !== revision || schema !== host.schema?.() || config !== options) return;
 		editor.issues = Object.freeze([...result]);
 		signalChange("validation");
 	}
@@ -2476,9 +2509,13 @@ function createEditingController(host, options, clock = defaultClock) {
 			});
 			const deadline = () => transact(void 0, () => {
 				if (!current(tx) || tx.reconciliation?.abort !== abort) return;
+				clock.clear(tx.reconciliation.timer);
+				tx.reconciliation = void 0;
+				const alreadyFailed = tx.phase === "recovery" && tx.cause === "reload-failed";
 				enterRecovery(tx, "reload-failed");
-				releaseReconciliation(tx, status(tx));
+				if (alreadyFailed) notifyRecovery(tx);
 				abort.abort();
+				settle(status(tx));
 			});
 			tx.reconciliation = {
 				abort,
@@ -2528,9 +2565,15 @@ function createEditingController(host, options, clock = defaultClock) {
 		present: () => live ? active : null,
 		configure(next) {
 			const previousRules = options.rowValidators;
-			options = next;
+			if (!Object.is(options.scopeKey, next.scopeKey)) {
+				this.dispose();
+				return;
+			}
+			const rulesChanged = !sameRowRules(previousRules, next.rowValidators);
+			if (!rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit && options.onReconcile === next.onReconcile) return;
+			options = captureOptions(next);
 			this.recheck();
-			if (previousRules !== next.rowValidators) transact(void 0, revalidate);
+			if (rulesChanged) transact(void 0, revalidate);
 		},
 		recheck() {
 			transact(void 0, () => {
@@ -2877,11 +2920,12 @@ function createInlineHost(surface, host, options) {
 		if (!editor || event.target !== editor.input) return;
 		event.stopPropagation();
 		if (event.defaultPrevented || event.isComposing || editor.composing || event.keyCode === 229) return;
-		if (editor.input.getAttribute("aria-disabled") === "true") {
+		if (editor.busy) {
 			if (event.key !== "Tab") event.preventDefault();
 			return;
 		}
-		if (event.key === "Escape") {
+		if (editor.input instanceof HTMLSelectElement && (event.key === "Enter" || event.key === "Escape") && !event.ctrlKey && !event.metaKey) return;
+		if (event.key === "Escape" || editor.input instanceof HTMLSelectElement && event.key === "Delete" && (event.ctrlKey || event.metaKey)) {
 			event.preventDefault();
 			const { address } = editor;
 			if (controller.cancelEdit()) focus(surface.cell(address) ?? surface.viewport());
@@ -2898,6 +2942,7 @@ function createInlineHost(surface, host, options) {
 		const control = createBuiltInControl(element.ownerDocument, host.column(state.address.columnKey) ?? state.column, state.raw);
 		const input = control.element;
 		input.setAttribute("aria-label", surface.label(state.address));
+		if (input instanceof HTMLSelectElement) input.setAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter Control+Delete Meta+Delete");
 		const mounted = {
 			cell,
 			container,
@@ -2905,6 +2950,7 @@ function createInlineHost(surface, host, options) {
 			control,
 			address: state.address,
 			composing: false,
+			busy: false,
 			listeners: new AbortController()
 		};
 		editor = mounted;
@@ -3025,7 +3071,8 @@ function createInlineHost(surface, host, options) {
 			if (editor) {
 				const phase = controller.getState().phase;
 				editor.control.update(host.column(state.address.columnKey) ?? state.column, state.raw);
-				editor.control.setBusy(phase !== "editing" && phase !== "conflicted");
+				editor.busy = phase !== "editing" && phase !== "conflicted";
+				editor.control.setBusy(editor.busy);
 				editor.input.setAttribute("aria-invalid", String(!!state.issues.length));
 				if (state.issues.length) editor.input.setAttribute("aria-describedby", "litgrid-editing-message");
 				else editor.input.removeAttribute("aria-describedby");
