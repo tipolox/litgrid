@@ -262,3 +262,92 @@ The active-transform subset of the warm rows has 83 PASS, 0 FAIL and 61 INCONCLU
 Each failure exceeded its allowance in all three sessions. Warm synchronous adoption p95 for the failed case was 0.3 ms on both builds. Cold module-ready p50 increased from 7.0 to 8.6 ms in the failed cold case. That timing includes local transfer and module evaluation. These phase measurements narrow the failure without attributing it solely to the bundle size or the host. The historical positive control established detection of its injected 4 ms delay. It did not qualify the smaller budgets.
 
 **GO for independent review. NO-GO for merge.** The bounded R1 cycle ends with two consistent rendered-mount failures and unresolved comparisons, including wide-grid missed frames. Retake qualification on a dedicated reference machine with a fixed 60 Hz display, recorded browser and scheduler versions, thermal and CPU-frequency telemetry, and no concurrent jobs. Predeclare balanced sessions and sample counts. Measure byte-identical controls for cold and warm mount, active transforms and wide idle/suspended scrolling before the exact A/B run. Keep module readiness, synchronous adoption, Lit completion, layout and frame presentation separate. Use the approved thresholds and retain every run.
+
+## Batch 1-R2 · Isolate optional editing costs
+
+Reviewed draft head `ca2fa44bd74e6c19f7704f41a088313a4d989f39` and `main` at `7bbcb8fc369404cf00055b363d161cdc5e93a534` were verified before changes. The exact v1.3.0 control is `2ab7ee2b952f3e3c664b288ecad5912fc0739ad6`. Pre-R1 source is `beb8e3287b88bcec834d89e75df0776976a2ca62`, and the reviewed R1 bundle comes from `fd77fb5d5095cb8a690620ecea04e1524cbb9451`. Its bytes match the reviewed draft head. The first R2 production trial is `fb13417c73c2f7bdf64c55496c992d341dbaa676`. Final measured source is `6c84232ec6051995a5af76065e4a92dc9f7515d2`. The final evidence commit leaves package source and embedded assets identical to the measured source. The original and R1 evidence was preserved.
+
+### Checkpoint A · Confirmed costs and unsuccessful hypotheses
+
+The diagnostic verifies the previously recorded production hashes for v1.3.0, pre-R1 and R1. It measures the two disputed workloads under matched inputs and checks the first cell, mounted-cell count and renderer count. It also runs three disabled-only ablations, omitting the five initialized editing fields, editing CSS, or the inline-host module. The four blocks in each of two independent sessions are directional diagnostics. They are separate from the timed qualification and have no PASS or FAIL disposition. The first setup was blocked by linked-worktree ownership checks. A follow-up hit the old emitted-field regex. Exact hashes and emitted-code assertions were verified after those setup corrections.
+
+| Diagnostic | Observation |
+| --- | --- |
+| Warm rendering | R1 rendered p95 was 42.4 ms versus 34.4 ms for the control in this small run. Per-session deltas were +8.0 and +12.1 ms. Removing the five field assignments reduced R1 p95 to 20.8 ms, with control-relative deltas of −15.9 and −0.1 ms. The trace still shows layout and scrollbar measurement dominating the mounted phase. A constructor-field ablation changes instance shape and does not isolate its scheduling impact. |
+| Cold module | The traced loopback response body took 0.7 ms for v1.3.0 and 0.6 ms for R1. One trace recorded V8 background compilation at 5.4 ms for v1.3.0 and 9.3 ms for R1. Removing the host reduced that trace to 5.1 ms and shrank the minified bundle by 30,115 bytes. The disabled-only host ablation still showed a +2.4 ms pooled cold rendered estimate versus v1.3.0. Static module work is a measurable contributor. These single traces do not account for the entire rendered regression. |
+| CSS and registration | Removing editing CSS moved the cold rendered estimate by −3.1 ms versus R1, but the warm estimate worsened. Registration was 0.1–0.2 ms in the fresh-document traces and 0.4–0.5 ms in the fresh-process probes. Shadow-root and stylesheet initialization was about 1 ms in the traced fresh-document builds. The result supports removing unused style work from the default path. It does not establish that the CSS alone caused both regressions. |
+| Core and synchronous adoption | The traced warm R1 adoption took 0.1 ms. The separate instrumented Core initialization probe measured 0.7 ms inside 2.8 ms of construction. There was no consistent adoption signal warranting a Core algorithm change. |
+| Layout, usable frames and allocations | The sampled first-update path includes two calls to scrollbar measurement plus spacer geometry reads. In the R1 warm trace, the two scrollbar calls totaled 10.6 ms and the trace counted three layout operations. Heap deltas were about 927 KB for warm R1 versus 961 KB for warm v1.3.0. A minor collection appeared in the field-omission trace, so the allocation observations do not isolate a persistent R1 difference. Raw render scheduling, usable-frame proxy and trace events are available. |
+
+The separate fresh-process probes report browser launch, module readiness and the first usable frame independently. They are diagnostic single observations per exact production build. The cold qualification instead starts a fresh document with a no-store module inside a running browser process. [Diagnostic raw observations](performance/evidence/community-editing/r2-diagnostics.json) · [Phase and trace summary](performance/evidence/community-editing/r2-diagnostics-summary.json) · [Example cold R1 trace](performance/evidence/community-editing/r2-trace-candidate-cold.json.gz)
+
+### Checkpoint B · Production changes and bundle
+
+Editing bookkeeping is allocated when valid editing options are set. Disabled instances retain the ordinary mount and data paths, with no editing controller or host and no editing stylesheet. The host attaches editor styles only when mounting the first editor or recovery controls and removes them on retirement. The existing post-render hook measures scrollbar width without the duplicate first-render call. Same-reference adoption, scope retirement, recovery, public declarations and the shared adapter architecture retain their contracts. The Core lookup and framework input synchronization were inspected and left in place. The registration-only Web build retains the static inline-host dependency.
+
+| Exact production entry | Minified bytes | Gzip bytes | Brotli bytes |
+| --- | ---: | ---: | ---: |
+| v1.3.0 | 123,598 | 31,477 | 27,438 |
+| Pre-R1 | 158,654 | 42,132 | 36,769 |
+| R1 | 162,000 | 43,271 | 37,726 |
+| First R2 trial | 162,445 | 43,484 | 37,964 |
+| Final R2 | 162,461 | 43,492 | 37,976 |
+
+Final R2 added 461 minified bytes relative to R1. The improvement is runtime isolation of setup and styles. The complete editing feature stays in the static bundle.
+
+**Architecture option for review.** If cold mount fails on a stable reference machine, prototype an explicit editing entry point alongside the existing registration entry. Test a consumer with the baseline registration alone and a consumer that statically enables editing before mounting. Keep synchronous editing after registration and preserve a compatible current entry during rollout. JavaScript wrapper users would need one shared activation path and clear initialization ordering. The registration-only and editing-enabled package variants would require declaration, strict template and clean packed-consumer qualification. Blazor would need a deliberate embedded-asset choice and token/data pairing coverage for its managed bridge. An asynchronous import instead would add readiness and failure behavior for F2, controlled publication and interop. It would require separate architecture approval. The disabled-only host ablation indicates approximately 30 KB of minified code is attached to the shared registration graph. It is an upper-bound diagnostic, since that variant cannot edit.
+
+### Checkpoints C and D · Qualification disposition
+
+The first targeted run executed 30 block pairs per workload in each of three fresh Chromium processes. Each block ran two byte-identical v1.3.0 labels and the exact R2 bundle. Label order rotated and reversed with session and workload crossover. Warm runs preloaded the module and reused prepared rows. Cold runs used fresh documents and a no-store module. The summary uses 2,000 paired process-and-block bootstrap draws. Rendered timing used first Lit completion and asserted the first cell. Mounted-cell and renderer counts matched across every block. None of the timed observations used the trace instrumentation.
+
+| Failed R1 gate | R1 baseline → candidate | First R2 baseline → candidate | R2 A/B delta and 95% interval | R2 result |
+| --- | ---: | ---: | --- | --- |
+| Warm unkeyed 30k/12 rendered p95 | 18.4 → 27.6 ms | 25.9 → 24.7 ms | −1.2 ms [−13.2, +8.6] | INCONCLUSIVE |
+| Cold unkeyed 10k/12 rendered p50 | 13.8 → 15.8 ms | 16.7 → 17.5 ms | +0.8 ms [−0.4, +2.7] | INCONCLUSIVE |
+
+The approved relative/absolute formula is unchanged. The contemporaneous A/B allowances are 1.30 ms warm and 0.835 ms cold. Both classifications remain inconclusive using the original R1 workload allowances of 0.92 and 0.69 ms. The result therefore does not depend on the measured baseline shifting. The byte-identical control intervals were [−9.9, +17.3] ms warm and [−1.2, +2.0] ms cold for the primary comparisons. Across both controls there were 13 PASS, zero FAIL and 11 INCONCLUSIVE budgeted comparisons. Uncertainty covers warm rendered p50/p95, cold rendered p50/p95, cold usable p95 and candidate cold JS p95. Module readiness is diagnostic. [Targeted raw observations](performance/evidence/community-editing/r2-targeted.json) · [All targeted comparisons](performance/evidence/community-editing/r2-targeted-summary.json)
+
+The first R2 production bundle also ran the three-session fixed 100k/120 both-axis lifecycle probe. P95 frame differences passed for the byte-identical control, active editor and already-suspended state. Missed-frame intervals remained inconclusive in all three modes. The A/A interval was −5.4 to +5.5 percentage points, versus the approved ±2-point A/A noise band. The active interval was −5.8 to +4.5 points and the suspended interval was −6.8 to +3.1 points. The separate retained-heap project ran 1,000 editor cycles per sample with two forced collections. The largest increase was 69,660 bytes and the retained-heap gate passed. Chromium scenarios found zero extra renderer calls for start/cancel and zero detached editor hosts after collection. [Wide-scroll evidence](performance/evidence/community-editing/r2-wide-lifecycle.json.gz) · [Heap and lifecycle evidence](performance/evidence/community-editing/r2-disposal.json.gz) · [Chromium functional and structural evidence](performance/evidence/community-editing/r2-chromium.json)
+
+The full numerical matrix was not repeated on this machine. Its byte-identical controls cannot resolve the mount and wide missed-frame allowances. Data/config synchronization, active transforms, editable idle and the full absolute editor timing matrix remain unqualified at R2. The R1 numbers remain historical evidence. A stable reference machine was unavailable in this environment.
+
+### Reference-machine execution
+
+Use a dedicated machine with fixed 60 Hz, the pinned Node/pnpm/Chromium toolchain, a quiet system, and recorded frequency, power and thermal state. Run the commands serially with no other builds, tests or browser workloads. Verify hashes, run the mount A/A and A/B first, and preserve every session. If the controls distinguish the budgets, run the full warmed matrix and the cold/transform supplement. Use the approved intervals and budgets and preserve module readiness, synchronous adoption, Lit completion and usable-frame proxy separately.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm --filter '@tipolox/litgrid-web...' build
+node scripts/performance/editing-r2-mount.mjs qualify ../community-editing-baseline . .private/community-editing/r2-reference-mount.json
+node scripts/performance/summarize-editing-r2-mount.mjs .private/community-editing/r2-reference-mount.json .private/community-editing/r2-reference-mount-summary.json
+node scripts/performance/editing-diagnostic.mjs ../community-editing-baseline .private/community-editing/r2-reference-full.json .
+node scripts/performance/editing-diagnostic.mjs ../community-editing-baseline .private/community-editing/r2-reference-cold-transforms.json . --r1
+node scripts/performance/summarize-editing-diagnostic.mjs .private/community-editing/r2-reference-full.json .private/community-editing/r2-reference-full-summary.json
+node scripts/performance/summarize-editing-diagnostic.mjs .private/community-editing/r2-reference-cold-transforms.json .private/community-editing/r2-reference-cold-transforms-summary.json
+node scripts/performance/editing-r1-lifecycle.mjs .private/community-editing/r2-reference-scroll.json
+node scripts/performance/editing-lifecycle-qualification.mjs .private/community-editing/r2-reference-disposal.json
+```
+
+Prepare the detached v1.3.0 comparison worktree at the SHA above with the same frozen-install and Web build commands before running the reference commands from the R2 worktree.
+
+### Final measured source and regression results
+
+The first production correction removed a method that appears in the emitted public `DataGrid` declaration. The compatibility correction restores `firstUpdated(): void` and keeps geometry measurement in `updated()`. The emitted signature was verified. This changed the production artifact, so both targeted protocols were run once on the new bytes and the earlier results were retained.
+
+| Final-source comparison | Baseline → candidate | Paired 95% interval | Result |
+| --- | ---: | --- | --- |
+| Warm 30k/12 unkeyed rendered p95, A/B | 30.4 → 25.4 ms | [−9.5, +0.1] ms | PASS for the sampled A/B comparison |
+| Cold 10k/12 unkeyed rendered p50, A/B | 17.8 → 19.2 ms | [−1.7, +3.4] ms | INCONCLUSIVE |
+| Warm rendered p95, byte-identical A/A | 30.4 → 26.2 ms | [−10.5, +6.0] ms | INCONCLUSIVE |
+| Cold rendered p50, byte-identical A/A | 17.8 → 18.4 ms | [−2.4, +1.8] ms | INCONCLUSIVE |
+
+The final targeted run had 15 PASS, zero FAIL and nine INCONCLUSIVE comparisons. The warm A/B PASS is unchanged at the historical 0.92 ms allowance. Its A/A control still prevents a warm merge qualification claim. Other unresolved comparisons include warm rendered p50, cold rendered p95, the cold A/A usable p95, and candidate cold synchronous p95. Renderer and mounted-cell counts still matched.
+
+The final 100k/120 lifecycle run was INCONCLUSIVE for p95 under idle A/A, active, and suspended conditions. A/A itself showed a full-frame difference in one session. The active and A/A missed-frame budgets remained inconclusive. The suspended missed-frame comparison passed numerically, with a 95% interval of −9.3 to +1.1 percentage points, while its A/A control remained inconclusive. Keep the entire wide-grid merge gate open. [Final targeted raw](performance/evidence/community-editing/r2-final-targeted.json) · [Final targeted summary](performance/evidence/community-editing/r2-final-targeted-summary.json) · [Final wide-scroll evidence](performance/evidence/community-editing/r2-final-wide.json.gz)
+
+On final production source `6c84232ec6051995a5af76065e4a92dc9f7515d2`, Verify passed all 497 JS and 137 Blazor tests, source and packed contracts, published declarations, strict Vue/Angular templates and its browser regressions. A3, B1, external-query, and candidate artifact qualification also passed. The local serial suite was interrupted after exact-source Verify completed so the final timing run could execute in isolation. The separate Blazor embedded JS and source map reproduced byte for byte. The first local adapter run timed out during Vite fixture startup. The final-source rerun passed React, Vue and Angular pairing and 18 Chromium editing scenarios. WebKit is absent on the current machine. [Verify](https://github.com/tipolox/litgrid/actions/runs/47554303214) · [Candidate artifact qualification](https://github.com/tipolox/litgrid/actions/runs/47554303287) · [A3](https://github.com/tipolox/litgrid/actions/runs/47554303389) · [B1](https://github.com/tipolox/litgrid/actions/runs/47554303283) · [External query](https://github.com/tipolox/litgrid/actions/runs/47554303268) · [Final Chromium scenarios](performance/evidence/community-editing/r2-final-chromium.json) · [Final adapter pairing](performance/evidence/community-editing/r2-final-adapters.json)
+
+The final Firefox run passed six targeted editing scenarios in the same launch mode used for R1. Assistive-technology coverage was outside the local run. [Final Firefox scenarios](performance/evidence/community-editing/r2-final-firefox.json)
+
+**GO for independent review. NO-GO for merge.** The earlier rendered failures did not reproduce as FAIL in the bounded R2 runs. Both primary A/A controls and the wide-grid controls still leave numerical qualification unresolved. The reference-machine plan above specifies the next measurement environment.
