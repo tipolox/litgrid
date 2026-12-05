@@ -1026,6 +1026,10 @@ export class DataGrid extends LitElement {
     }
       `]
 
+  // Retain the public lifecycle signature. The same geometry check in
+  // updated() also covers the first render.
+  firstUpdated() {}
+
   willUpdate() {
     // Reconcile after schema and persisted visibility settle, before triggers disappear.
     this.reconcileHeaderMenuCapabilities()

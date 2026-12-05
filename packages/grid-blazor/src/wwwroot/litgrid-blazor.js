@@ -4726,6 +4726,7 @@ var DataGrid = class DataGrid extends i$3 {
       `
 		];
 	}
+	firstUpdated() {}
 	willUpdate() {
 		this.reconcileHeaderMenuCapabilities();
 	}
