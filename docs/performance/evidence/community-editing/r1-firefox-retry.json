@@ -1,0 +1,36 @@
+{
+  "browser": "157.0",
+  "cases": [
+    {
+      "name": "E2 validation remains accessible after suspension and resumes with the raw input"
+    },
+    {
+      "name": "E2 numbers, date and cross-field validation gate persistence"
+    },
+    {
+      "name": "E2 native checkbox and typed select preserve false, zero and null"
+    },
+    {
+      "name": "Native pickers own plain Enter and Escape, with explicit commit, cancellation and directional Tab"
+    },
+    {
+      "name": "E2 conditional eligibility and geometry with light, dark, fixed and variable rows",
+      "geometries": [
+        {
+          "theme": "light",
+          "height": 36,
+          "editorHeight": 34
+        },
+        {
+          "theme": "dark",
+          "height": 56,
+          "editorHeight": 54
+        }
+      ]
+    },
+    {
+      "name": "Busy picker consumes mutation and save keys while its write is in flight"
+    }
+  ],
+  "errors": []
+}

@@ -181,3 +181,84 @@ The refined protocol covers warmed Chromium timings on this Windows host. Cold s
 - Review zero disabled-path and unrelated presentation renderer work, heap evidence, and the timed cases that remain inconclusive.
 - Verify legacy declarations, real adapter pairing and the embedded Blazor bundle at the same source revision.
 - Record independent architect and founder disposition for numerical qualification before considering merge.
+
+## Batch 1-R1 · Correctness hardening and qualification
+
+The review started from `1355b8c5d4886c9532cb2fc7d79fc37e2519631b` on draft PR #74. GitHub and the local worktree agreed on the reviewed head and the approved implementation base `7bbcb8fc369404cf00055b363d161cdc5e93a534`. All original and refined pre-R1 evidence is retained. The numerical budgets and original NO-GO remain in force.
+
+| Finding | Disposition |
+| --- | --- |
+| R1-01 · Admission | Corrected. The saving notification is a provisional reservation. Admission linearizes after that notification and the final liveness, reachability, authority, schema and configuration checks, immediately before invoking the captured callback. Equivalent options with the same callbacks and rule dependencies preserve the draft and the reservation. A semantic change before admission stops dispatch and preserves the draft when its scope remains live. An admitted write retains the captured persistence and reconciliation callbacks. |
+| R1-02 · Publication and recovery | Corrected. Scope retirement invalidates all attempt capabilities, including callbacks in progress. Reconciliation timeout releases its single-flight reservation before notifying recovery. Restored schema requires a fresh compatible publication. Recovering an older guarded row leaves unrelated drafts and guards intact. Canonical values are captured once and malformed entries stay in recovery. |
+| R1-03 · Native keyboard | Corrected. Plain Enter and Escape belong to the native picker. Ctrl/Command+Enter saves and Ctrl/Command+Delete cancels the grid edit. Tab and Shift+Tab retain grid navigation when the picker passes the event through. The Chromium and Firefox fixtures cover popup keys, the nullable picker, errors and busy behavior. Chromium also covers IME and focus restoration. |
+| R1-04 · Sparse navigation | Corrected synchronous blocking. The search walks only potentially editable columns in current displayed order and yields after a roughly 4 ms slice. A changed view, authority, schema or focus intent cancels the old search. There is no idle scan or per-cell index. Arbitrary predicates still require one call for each candidate considered. |
+| R1-05 · Suspended presentation | Corrected. The preview binds to its mounted cell, adopted row, renderer and display position. Both-axis recycling disposes the old host. Same-reference full refresh and immutable row replacement invalidate the preview. Targeted presentation stages invoke only the edited-cell renderer when a preview is required. |
+| R1-06 · Bundle | Investigated. Size and static module contribution measurements are below. |
+| R1-07 · Wide scrolling | Investigated and optimized. Rechecks and action-panel work now follow relevant state and view changes. The independent timing disposition is below. |
+
+Before the fix, a validator that called configure with different rules or callbacks could return successfully and dispatch the earlier policy. A saving-event consumer could also replace persistence before the earlier callback ran. The added deterministic matrix reproduced eight failures on the reviewed controller. It also exercises data and schema reentry, callback freezing after dispatch, a scope change during persistence or reconciliation, late completion, overlapping recovery and abandonment, contradictory rejection, malformed receipts, guarded-row capacity and isolation between guarded rows. [Controller tests](../packages/grid-core/src/features/editing/controller.test.ts)
+
+The application still owns writes and authoritative inputs. The approved recovery API reuses the save token so an application may publish a fresh authoritative reload. The application must check the reconciliation signal before publishing after a timeout or abandonment. The same token cannot identify whether a late application-side dataset was loaded by one cancelled callback or by an independent authorized reload. The grid ignores the retired callback's reported outcome and never resends an accepted write.
+
+Before the preview correction, the cache could keep the same proposed value and mounted cell while the renderer's authoritative row changed. The Chromium fixture stages a rejected proposal with an expensive renderer, returns from both axes and changes the renderer's row context with both same-reference and immutable adoption. Both changes now repaint just that proposed-value preview in addition to the normal authoritative render. Its trace records row, column, value and index across recovery, abandonment, scope retirement and disposal.
+
+The first full local Vitest run timed out in the existing 30k/120 Blazor virtualization test under concurrent load. A Windows package rebuild also collided with a concurrent pack operation, which left the first Web archive incomplete. Both checks were repeated serially. The first Blazor browser attempt failed to bind port 5186. The local Firefox content page crashed in the restricted launch, and the authorized retry passed. WebKit is absent and assistive-technology coverage remains unqualified.
+
+### Regression and structural evidence
+
+Correctness commit `a2367c210022c53605fcdd5c6402de38ffcc4792` covers admission, recovery and picker keys. Corrected production source `fd77fb5d5095cb8a690620ecea04e1524cbb9451` adds yielding navigation and isolates suspended presentation. File-level changes and the final evidence commit are identified in PR #74.
+
+The serial local suite passed all 497 JavaScript tests, including 48 editing controller or validation tests, and 137 Blazor tests. Source, packed and published declarations, `typecheck:all`, and strict Angular and Vue templates passed. Chromium passed 17 editing scenarios, Firefox passed six targeted scenarios, and the React, Vue and Angular pairing probes passed. Existing external-query and alternate-port Blazor browser regressions passed. A second Blazor build reproduced its embedded JS and source map byte for byte. The first expensive-renderer run observed pending initial Lit work in the start sample. The corrected fixture establishes a settled viewport before counting presentation operations. [Chromium](performance/evidence/community-editing/r1-chromium-final.json) · [Firefox](performance/evidence/community-editing/r1-firefox-retry.json) · [Adapter pairing](performance/evidence/community-editing/r1-adapters.json)
+
+All five exact-source GitHub Actions workflows passed, including candidate artifact qualification and A3/B1. [Verify](https://github.com/tipolox/litgrid/actions/runs/47476793979) · [Candidate artifacts](https://github.com/tipolox/litgrid/actions/runs/47476793924) · [A3](https://github.com/tipolox/litgrid/actions/runs/47476793926) · [B1](https://github.com/tipolox/litgrid/actions/runs/47476793955) · [External query](https://github.com/tipolox/litgrid/actions/runs/47476793941)
+
+### R1-04 · Sparse navigation
+
+The 100k-row, 120-column fixture enables one column with predicates for the first row only, the last row only, or both endpoints. It also exercises filtered 50-row pages in both directions. The first four cases still make 99,999 predicate calls when finding or ruling out a distant eligible cell. The longest initial synchronous call dropped from 279.7 ms to 4.9 ms in the bounded local probes. Completed searches took up to 84.1 ms after yielding. Trusted Tab and Shift+Tab reached the correct far keyed endpoint in 128.0 ms and 135.7 ms, including the two-frame usable proxy. Filtered-page probes considered 49 candidates, and trusted focus took 45.8 and 54.2 ms. These are diagnostic observations. Total latency is still noticeable when opaque predicates require a long search and the grid must resolve the neighbor against the applicable view. [Before](performance/evidence/community-editing/r1-sparse-before.json) · [Corrected](performance/evidence/community-editing/r1-sparse-final.json)
+
+### R1-06 · Exact bundle size and tree shaking
+
+| Exact production Web bundle | Minified bytes | Gzip bytes | Brotli bytes |
+| --- | ---: | ---: | ---: |
+| v1.3.0 `2ab7ee2b952f3e3c664b288ecad5912fc0739ad6` | 123,598 | 31,477 | 27,438 |
+| Reviewed Batch 1 source `beb8e3287b88bcec834d89e75df0776976a2ca62` | 158,654 | — | — |
+| R1 `fd77fb5d5095cb8a690620ecea04e1524cbb9451` | 162,000 | 43,271 | 37,726 |
+| Increase from v1.3.0 | 38,402 | 11,794 | 10,288 |
+
+Rolldown's pre-minification rendered-length estimates identify the main contributors. DataGrid contributes about 120.6 KB overall, with about 27.0 KB from the editing controller, 18.0 KB from the host, 8.2 KB from validation and 2.4 KB from the built-in controls. These figures are module estimates before chunk minification and compression. A registration-only entry retained the controller and host. Explicitly using the capability probe added 147 minified bytes. A Core-only factory entry emitted 17,820 minified bytes and tree-shook the editing controller and validator exports, retaining a small amount of shared module initialization. The lockfile and third-party runtime dependencies are unchanged. The low-risk probes found little removable export overhead. The static shared host and controller remain the main contributors. [Bundle probe](performance/evidence/community-editing/r1-bundle-probe.json)
+
+### R1-07 · Wide both-axis scroll
+
+The source-level profile at the correctness commit ran 12 eligibility rechecks during a 12-frame burst with an already-suspended buffer. The corrected candidate runs zero in that state and at most one when an editor transitions into suspension. The instrumented view recorded 3,060 consumer renderer calls for each comparable mode. The editor was disposed at step 1 in all profiled active bursts. The action panel incurred four DOM mutations on transition and zero in the already-suspended bursts. Suppressing only its layout in separate diagnostic runs reduced observed layout passes from 16 to 14 in each of three active bursts, including preparation and restoration. The full timing runs kept the panel enabled. Neither steady-state profile mounted a preview on the offscreen edited cell. Frame offset, layout, host timings, renderer counts and long-task observations are in the raw record.
+
+| 100k rows and 120 columns | p95 frame budget, +2 ms | Missed-frame budget, +2 pp |
+| --- | --- | --- |
+| Byte-identical editable idle A/A | PASS | INCONCLUSIVE |
+| Active editor at start vs editable idle | PASS | INCONCLUSIVE |
+| Already suspended vs editable idle | PASS | INCONCLUSIVE |
+
+The three independently launched Chromium sessions used 30 balanced pairs per mode, with identical scroll positions and a 12-frame burst. A/A missed-frame differences ranged from −1.4 to +3.1 percentage points, with a clustered 95% interval from −3.7 to +5.0 percentage points. The corresponding intervals were −4.8 to +4.4 for active and −2.9 to +5.8 for suspended. Neither interval qualifies the +2-point budget. This records a source-supported reduction in redundant work and leaves wide-grid missed-frame qualification open. It does not establish a hardware cause. [Before the performance correction](performance/evidence/community-editing/r1-lifecycle-before.json) · [Paired raw observations](performance/evidence/community-editing/r1-lifecycle.json.gz)
+
+### Corrected exact-build A/B disposition
+
+The candidate and v1.3.0 used the same frozen lockfile, Vite production settings and isolated local execution. Three sessions covered 540 ordinary A/B pairs, 270 cold-document pairs and 270 editable observations. Warm paths include active sort, filter, search and subsequent authoritative data replacement. Cold measurements use a fresh document with module caching disabled in the running Chromium process. The cold rendered clock includes module readiness and the first checked Lit render. The cold JS clock measures synchronous adoption after setup. The usable clock is the two-frame proxy. [Raw timings and artifact hashes](performance/evidence/community-editing/r1-candidate.json.gz) · [All comparison classifications](performance/evidence/community-editing/r1-candidate-summary.json)
+
+| Comparison group | PASS | FAIL | INCONCLUSIVE |
+| --- | ---: | ---: | ---: |
+| Warm ordinary JS | 84 | 0 | 36 |
+| Warm ordinary rendered | 50 | 1 | 69 |
+| Warm ordinary usable proxy | 119 | 0 | 1 |
+| Cold document | 7 | 1 | 10 |
+| Editable idle vs disabled | 35 | 0 | 19 |
+| Absolute editing p95 | 39 | 0 | 0 |
+
+The active-transform subset of the warm rows has 83 PASS, 0 FAIL and 61 INCONCLUSIVE. Ordinary and cold paired renderer counts matched. Start, cancel, resume, validation and stage invoked zero renderers. The two failures are reported below.
+
+| Workload | Baseline | R1 | R1 minus baseline · paired 95% interval | Allowance |
+| --- | ---: | ---: | ---: | ---: |
+| Warm unkeyed mount at 30k/12, rendered p95 | 18.4 ms | 27.6 ms | +9.2 ms · +2.5 to +13.8 ms | 0.92 ms |
+| Cold unkeyed mount at 10k/12, rendered p50 | 13.8 ms | 15.8 ms | +2.0 ms · +1.1 to +2.5 ms | 0.69 ms |
+
+Each failure exceeded its allowance in all three sessions. Warm synchronous adoption p95 for the failed case was 0.3 ms on both builds. Cold module-ready p50 increased from 7.0 to 8.6 ms in the failed cold case. That timing includes local transfer and module evaluation. These phase measurements narrow the failure without attributing it solely to the bundle size or the host. The historical positive control established detection of its injected 4 ms delay. It did not qualify the smaller budgets.
+
+**GO for independent review. NO-GO for merge.** The bounded R1 cycle ends with two consistent rendered-mount failures and unresolved comparisons, including wide-grid missed frames. Retake qualification on a dedicated reference machine with a fixed 60 Hz display, recorded browser and scheduler versions, thermal and CPU-frequency telemetry, and no concurrent jobs. Predeclare balanced sessions and sample counts. Measure byte-identical controls for cold and warm mount, active transforms and wide idle/suspended scrolling before the exact A/B run. Keep module readiness, synchronous adoption, Lit completion, layout and frame presentation separate. Use the approved thresholds and retain every run.

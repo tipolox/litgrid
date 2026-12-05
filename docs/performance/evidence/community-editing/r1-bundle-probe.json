@@ -1,0 +1,132 @@
+{
+  "sha": "fd77fb5d5095cb8a690620ecea04e1524cbb9451",
+  "result": {
+    "webRegistration": {
+      "minified": 162000,
+      "gzip": 43271,
+      "brotli": 37726,
+      "editingModules": [
+        {
+          "name": "source.js",
+          "renderedLength": 213,
+          "exported": [
+            "readGridEditingRow",
+            "editingSourceRow"
+          ]
+        },
+        {
+          "name": "validation.js",
+          "renderedLength": 8212,
+          "exported": [
+            "isEditScalar",
+            "editingIssue",
+            "validateEdit",
+            "canEditScalar",
+            "parseEditorValue"
+          ]
+        },
+        {
+          "name": "controller.js",
+          "renderedLength": 26971,
+          "exported": [
+            "sameEditAddress",
+            "createEditingController"
+          ]
+        },
+        {
+          "name": "builtInEditor.js",
+          "renderedLength": 2404,
+          "exported": [
+            "createBuiltInControl"
+          ]
+        },
+        {
+          "name": "inlineHost.js",
+          "renderedLength": 17999,
+          "exported": [
+            "createInlineHost"
+          ]
+        }
+      ]
+    },
+    "webEditingProbe": {
+      "minified": 162147,
+      "gzip": 43336,
+      "brotli": 37750,
+      "editingModules": [
+        {
+          "name": "source.js",
+          "renderedLength": 213,
+          "exported": [
+            "readGridEditingRow",
+            "editingSourceRow"
+          ]
+        },
+        {
+          "name": "validation.js",
+          "renderedLength": 8212,
+          "exported": [
+            "isEditScalar",
+            "editingIssue",
+            "validateEdit",
+            "canEditScalar",
+            "parseEditorValue"
+          ]
+        },
+        {
+          "name": "controller.js",
+          "renderedLength": 26971,
+          "exported": [
+            "sameEditAddress",
+            "createEditingController"
+          ]
+        },
+        {
+          "name": "builtInEditor.js",
+          "renderedLength": 2404,
+          "exported": [
+            "createBuiltInControl"
+          ]
+        },
+        {
+          "name": "inlineHost.js",
+          "renderedLength": 17999,
+          "exported": [
+            "createInlineHost"
+          ]
+        },
+        {
+          "name": "getGridEditing.js",
+          "renderedLength": 279,
+          "exported": [
+            "getGridEditing"
+          ]
+        }
+      ]
+    },
+    "coreEngine": {
+      "minified": 17820,
+      "gzip": 5333,
+      "brotli": 4866,
+      "editingModules": [
+        {
+          "name": "source.js",
+          "renderedLength": 127,
+          "exported": [
+            "editingSourceRow"
+          ]
+        },
+        {
+          "name": "validation.js",
+          "renderedLength": 111,
+          "exported": []
+        },
+        {
+          "name": "controller.js",
+          "renderedLength": 339,
+          "exported": []
+        }
+      ]
+    }
+  }
+}

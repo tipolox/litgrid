@@ -1,0 +1,55 @@
+{
+  "browser": "156.0.8078.4",
+  "node": "v22.14.0",
+  "baseline": "D:\\Work\\litgrid-p0\\.worktrees\\community-editing-baseline",
+  "candidate": "D:\\Work\\litgrid-p0\\.worktrees\\community-editing-foundation",
+  "notes": "Production React, Vue and Angular source adapter bindings in Chromium. The grid receives data through normal framework props and inputs.",
+  "results": [
+    {
+      "framework": "react",
+      "variant": "candidate",
+      "pairing": {
+        "passed": true,
+        "checks": {
+          "unpaired": true,
+          "paired": true,
+          "secondStarted": true,
+          "staleRejected": true,
+          "recovered": true,
+          "awaitedPublication": true
+        }
+      }
+    },
+    {
+      "framework": "vue",
+      "variant": "candidate",
+      "pairing": {
+        "passed": true,
+        "checks": {
+          "unpaired": true,
+          "paired": true,
+          "secondStarted": true,
+          "staleRejected": true,
+          "recovered": true,
+          "awaitedPublication": true
+        }
+      }
+    },
+    {
+      "framework": "angular",
+      "variant": "candidate",
+      "pairing": {
+        "passed": true,
+        "checks": {
+          "unpaired": true,
+          "paired": true,
+          "secondStarted": true,
+          "staleRejected": true,
+          "recovered": true,
+          "awaitedPublication": true
+        }
+      }
+    }
+  ],
+  "errors": []
+}
