@@ -1,0 +1,3936 @@
+{
+  "source": {
+    "baseline": {
+      "sha": "2ab7ee2b952f3e3c664b288ecad5912fc0739ad6",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "dirty": ""
+    },
+    "candidate": {
+      "sha": "2ab7ee2b952f3e3c664b288ecad5912fc0739ad6",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "dirty": ""
+    }
+  },
+  "artifacts": {
+    "baseline": {
+      "bytes": 123598,
+      "sha256": "070915e55968b48f107ff7d6f71d5fcb62ec4865605893e59fdc2805cb11be02"
+    },
+    "candidate": {
+      "bytes": 123598,
+      "sha256": "070915e55968b48f107ff7d6f71d5fcb62ec4865605893e59fdc2805cb11be02"
+    }
+  },
+  "counts": {
+    "PASS": 107,
+    "FAIL": 0,
+    "INCONCLUSIVE": 37
+  },
+  "positiveControlDetected": true,
+  "differingRendererCounts": [],
+  "editingStructural": [],
+  "method": "1000 session-cluster and circular five-pair-block bootstrap draws. Positive-control FAIL means the injected regression was detected.",
+  "comparisons": [
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        0,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.29999999701976776,
+      "delta": 0.09999999403953552,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0,
+        0.10000000149011612,
+        7.450580596923828e-9,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 9.599999994039536,
+      "b": 9.700000002980232,
+      "delta": 0.10000000894069672,
+      "allowance": 0.5,
+      "interval": [
+        -0.6000000014901161,
+        0.7000000104308128
+      ],
+      "deltas": [
+        -0.3999999910593033,
+        -0.09999999403953552,
+        0.10000000149011612,
+        -0.20000000298023224
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 18.600000001490116,
+      "b": 20,
+      "delta": 1.3999999985098839,
+      "allowance": 0.9300000000745059,
+      "interval": [
+        -2.5999999940395355,
+        6.100000001490116
+      ],
+      "deltas": [
+        4.700000002980232,
+        4.199999995529652,
+        0.5999999940395355,
+        -2.3000000044703484
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.30000000447035,
+      "b": 33.30000000447035,
+      "delta": 0,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.30000000447034836,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.29999999701976776,
+        0.10000000149011612,
+        0.19999999552965164,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 35,
+      "b": 36,
+      "delta": 1,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -1.1000000014901161,
+        2.6000000089406967
+      ],
+      "deltas": [
+        1.5,
+        0.29999999701976776,
+        0.4000000059604645,
+        -0.6000000014901161
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999403953552,
+      "b": 0.10000000149011612,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        0,
+        0.10000000149011612
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        0,
+        7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999552965164,
+      "b": 0.20000000298023224,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0.09999999403953552,
+        7.450580596923828e-9,
+        7.450580596923828e-9,
+        0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.1000000014901161,
+      "b": 1.1999999955296516,
+      "delta": 0.09999999403953552,
+      "allowance": 0.5,
+      "interval": [
+        0,
+        0.20000000298023224
+      ],
+      "deltas": [
+        0.10000000149011612,
+        7.450580596923828e-9,
+        7.450580596923828e-9,
+        0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 2,
+      "b": 2.2999999970197678,
+      "delta": 0.29999999701976776,
+      "allowance": 0.5,
+      "interval": [
+        -0.19999999552965164,
+        1.6000000014901161
+      ],
+      "deltas": [
+        0.5999999940395355,
+        0.3999999985098839,
+        0.30000000447034836,
+        0.19999999552965164
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.29999999701977,
+      "b": 33.20000000298023,
+      "delta": -0.09999999403953552,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.3999999985098839,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.10000000149011612,
+        -0.19999999552965164,
+        -0.3999999910593033,
+        0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.400000005960464,
+      "b": 34.400000005960464,
+      "delta": 0,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.8999999985098839,
+        0.6999999955296516
+      ],
+      "deltas": [
+        -0.7999999970197678,
+        -0.19999999552965164,
+        0.20000000298023224,
+        0.8000000044703484
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        -7.450580596923828e-9,
+        -7.450580596923828e-9,
+        7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.19999999552965164,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        -7.450580596923828e-9,
+        -0.10000000149011612,
+        0,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 4.899999998509884,
+      "b": 4.699999995529652,
+      "delta": -0.20000000298023224,
+      "allowance": 0.5,
+      "interval": [
+        -0.6000000014901161,
+        0.20000001043081284
+      ],
+      "deltas": [
+        -0.5999999940395355,
+        -0.3999999985098839,
+        0.19999999552965164,
+        0.10000000149011612
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 8.5,
+      "b": 10.199999995529652,
+      "delta": 1.6999999955296516,
+      "allowance": 0.5,
+      "interval": [
+        -0.19999999552965164,
+        5.299999997019768
+      ],
+      "deltas": [
+        4.799999997019768,
+        1.6000000014901161,
+        2.2000000029802322,
+        1.7999999970197678
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.5,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.20000000298023224,
+        0.20000000298023224
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        -0.10000000149011612,
+        -0.19999999552965164,
+        0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.600000001490116,
+      "b": 34.399999998509884,
+      "delta": -0.20000000298023224,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.9000000059604645,
+        0.3999999985098839
+      ],
+      "deltas": [
+        -0.7000000029802322,
+        -0.10000000149011612,
+        -0.4999999925494194,
+        0.3999999985098839
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999552965164,
+      "b": 0.19999999552965164,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0.10000000149011612,
+        0,
+        0.09999999403953552,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.8999999985098839,
+      "b": 0.8999999985098839,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0.09999999403953552,
+        0.10000000149011612,
+        7.450580596923828e-9,
+        -7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 1.5,
+      "b": 1.5,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.3999999985098839,
+        0.7999999970197678
+      ],
+      "deltas": [
+        0.30000000447034836,
+        -0.10000000149011612,
+        -0.4999999925494194,
+        0.7999999970197678
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.400000005960464,
+      "b": 33.399999998509884,
+      "delta": -7.450580596923828e-9,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.29999999701976776,
+        0.20000000298023224
+      ],
+      "deltas": [
+        0,
+        -0.09999999403953552,
+        0.10000000149011612,
+        -0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.80000000447035,
+      "b": 34.399999998509884,
+      "delta": -0.4000000059604645,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -1.1000000089406967,
+        0.4999999925494194
+      ],
+      "deltas": [
+        0.4999999925494194,
+        -0.10000000149011612,
+        -0.20000000298023224,
+        -1.1000000089406967
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0.09999999403953552,
+        -0.09999999403953552,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.20000000298023224,
+      "b": 0.20000000298023224,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        0,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        0.09999999403953552,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 0.3999999985098839,
+      "delta": -0.10000000149011612,
+      "allowance": 0.5,
+      "interval": [
+        -0.4000000059604645,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -0.4000000059604645,
+        0.10000000149011612,
+        -0.19999999552965164,
+        -0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.399999998509884,
+      "delta": 0,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.29999999701976776,
+        0.20000000298023224
+      ],
+      "deltas": [
+        0.19999999552965164,
+        -0.09999999403953552,
+        -0.4000000059604645,
+        -0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.30000000447035,
+      "b": 34.399999998509884,
+      "delta": 0.09999999403953552,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5999999940395355,
+        0.7000000029802322
+      ],
+      "deltas": [
+        0.3999999985098839,
+        -0.3999999985098839,
+        0.29999999701976776,
+        0.7000000029802322
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999552965164,
+      "b": 0.19999999552965164,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        -0.09999999403953552,
+        0.09999999403953552,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.30000000447034836,
+      "b": 0.29999999701976776,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.20000000298023224,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        -0.20000000298023224,
+        0,
+        -7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 25.599999994039536,
+      "b": 25.399999998509884,
+      "delta": -0.19999999552965164,
+      "allowance": 1.2699999999254943,
+      "interval": [
+        -0.8999999985098839,
+        0.3999999985098839
+      ],
+      "deltas": [
+        -0.7999999970197678,
+        0.20000000298023224,
+        -0.10000000149011612,
+        -0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 38.100000001490116,
+      "b": 34.20000000298023,
+      "delta": -3.899999998509884,
+      "allowance": 1.7100000001490117,
+      "interval": [
+        -8.799999997019768,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -1.8999999985098839,
+        -3.4000000059604645,
+        -4.4000000059604645,
+        -4.200000002980232
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 50.099999994039536,
+      "b": 50.100000001490116,
+      "delta": 7.450580596923828e-9,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.4000000059604645,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.4999999925494194,
+        0.09999999403953552,
+        0.19999999552965164,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 56.20000000298023,
+      "b": 51.29999999701977,
+      "delta": -4.9000000059604645,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -15.300000004470348,
+        1
+      ],
+      "deltas": [
+        -2.2999999970197678,
+        1.7000000104308128,
+        -14.300000004470348,
+        -0.5
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 4.100000001490116,
+      "delta": 4,
+      "allowance": 0.5,
+      "interval": [
+        3.9000000059604645,
+        4
+      ],
+      "deltas": [
+        4,
+        3.9000000059604645,
+        4,
+        3.9000000059604645
+      ],
+      "outcome": "FAIL"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 4.200000002980232,
+      "delta": 4,
+      "allowance": 0.5,
+      "interval": [
+        4,
+        4.0999999940395355
+      ],
+      "deltas": [
+        4,
+        4.0999999940395355,
+        4.000000007450581,
+        4.0999999940395355
+      ],
+      "outcome": "FAIL"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 9.5,
+      "b": 12.800000004470348,
+      "delta": 3.3000000044703484,
+      "allowance": 0.5,
+      "interval": [
+        2.5,
+        5.399999998509884
+      ],
+      "deltas": [
+        2.5,
+        5.5,
+        3.2000000029802322,
+        4
+      ],
+      "outcome": "FAIL"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 19.399999998509884,
+      "b": 23.5,
+      "delta": 4.100000001490116,
+      "allowance": 0.9699999999254942,
+      "interval": [
+        -0.8999999985098839,
+        12.899999998509884
+      ],
+      "deltas": [
+        -0.8999999985098839,
+        6.899999998509884,
+        1.8000000044703484,
+        11.799999997019768
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.30000000447035,
+      "b": 33.5,
+      "delta": 0.19999999552965164,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.20000000298023224,
+        0.5999999940395355
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        0.29999999701976776,
+        0.30000000447034836,
+        -0.6000000014901161
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.29999999701977,
+      "b": 35.70000000298023,
+      "delta": 1.4000000059604645,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.29999999701976776,
+        15.899999998509884
+      ],
+      "deltas": [
+        0.20000000298023224,
+        14.600000001490116,
+        0.9000000059604645,
+        15.899999998509884
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 1,
+      "b": 1,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.20000000298023224,
+        0.19999999552965164
+      ],
+      "deltas": [
+        -0.29999998956918716,
+        0.10000000149011612,
+        -0.09999999403953552,
+        0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 2.100000001490116,
+      "b": 2.1999999955296516,
+      "delta": 0.09999999403953552,
+      "allowance": 0.5,
+      "interval": [
+        -0.8999999985098839,
+        0.5
+      ],
+      "deltas": [
+        0.10000000149011612,
+        0.09999999403953552,
+        0.29999999701976776,
+        -0.7999999970197678
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 10.300000004470348,
+      "b": 10.399999998509884,
+      "delta": 0.09999999403953552,
+      "allowance": 0.5150000002235174,
+      "interval": [
+        -0.7999999970197678,
+        1.1999999955296516
+      ],
+      "deltas": [
+        -0.4999999925494194,
+        0,
+        0.20000000298023224,
+        1.0999999940395355
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 20.600000001490116,
+      "b": 21.5,
+      "delta": 0.8999999985098839,
+      "allowance": 1.0300000000745058,
+      "interval": [
+        -9.600000001490116,
+        6
+      ],
+      "deltas": [
+        0.6000000014901161,
+        -9.99999999254942,
+        0.6999999955296516,
+        -0.6000000014901161
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.30000000447035,
+      "b": 33.5,
+      "delta": 0.19999999552965164,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.29999999701976776,
+        0.5
+      ],
+      "deltas": [
+        -0.19999999552965164,
+        -0.29999999701976776,
+        0.5,
+        0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.70000000298023,
+      "b": 35.5,
+      "delta": 0.7999999970197678,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -14.199999995529652,
+        13.799999997019768
+      ],
+      "deltas": [
+        13.600000001490116,
+        -14.399999991059303,
+        1.7999999970197678,
+        0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.29999999701976776,
+      "b": 0.30000000447034836,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        -7.450580596923828e-9,
+        7.450580596923828e-9,
+        0,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 1.2999999970197678,
+      "b": 1.1999999955296516,
+      "delta": -0.10000000149011612,
+      "allowance": 0.5,
+      "interval": [
+        -0.29999999701976776,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.19999999552965164,
+        0.10000000894069672,
+        -0.10000000149011612,
+        -0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.5,
+      "b": 1.4000000059604645,
+      "delta": -0.09999999403953552,
+      "allowance": 0.5,
+      "interval": [
+        -0.20000000298023224,
+        0.29999999701976776
+      ],
+      "deltas": [
+        -0.19999999552965164,
+        -0.10000000149011612,
+        -7.450580596923828e-9,
+        0.3999999910593033
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 2.9000000059604645,
+      "b": 2.899999998509884,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.6999999955296516,
+        0.6000000014901161
+      ],
+      "deltas": [
+        -0.6000000014901161,
+        0.6000000014901161,
+        -0.29999999701976776,
+        -7.450580596923828e-9
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.29999999701977,
+      "b": 33.400000005960464,
+      "delta": 0.10000000894069672,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.20000000298023224,
+        0.5
+      ],
+      "deltas": [
+        0.10000000149011612,
+        0,
+        -0.10000000149011612,
+        0.4999999925494194
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.600000001490116,
+      "b": 34.399999998509884,
+      "delta": -0.20000000298023224,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5,
+        0.3999999985098839
+      ],
+      "deltas": [
+        0.19999999552965164,
+        0,
+        -0.10000000149011612,
+        -0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.7999999970197678,
+      "b": 0.8000000044703484,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.19999999552965164,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.10000000149011612,
+        -0.19999999552965164,
+        7.450580596923828e-9,
+        0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 1.9000000059604645,
+      "b": 2.2999999970197678,
+      "delta": 0.3999999910593033,
+      "allowance": 0.5,
+      "interval": [
+        -0.5999999940395355,
+        1.2000000029802322
+      ],
+      "deltas": [
+        -0.10000000149011612,
+        1.4000000059604645,
+        -0.5999999940395355,
+        0.7999999970197678
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 5.399999998509884,
+      "b": 5.200000002980232,
+      "delta": -0.19999999552965164,
+      "allowance": 0.5,
+      "interval": [
+        -0.6000000014901161,
+        0.3999999985098839
+      ],
+      "deltas": [
+        -0.5999999940395355,
+        -0.09999999403953552,
+        0.10000000149011612,
+        0.29999999701976776
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 10.5,
+      "b": 11.400000005960464,
+      "delta": 0.9000000059604645,
+      "allowance": 0.525,
+      "interval": [
+        -2.2999999970197678,
+        3.899999998509884
+      ],
+      "deltas": [
+        1.0999999940395355,
+        0.9000000059604645,
+        -2.0000000074505806,
+        -0.3999999985098839
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.5,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.19999999552965164,
+        0.30000000447034836
+      ],
+      "deltas": [
+        0.30000000447034836,
+        0.10000000149011612,
+        0,
+        -0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.5,
+      "b": 34.399999998509884,
+      "delta": -0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.7000000029802322,
+        0.19999999552965164
+      ],
+      "deltas": [
+        0.09999999403953552,
+        -0.10000000149011612,
+        -0.6000000014901161,
+        -0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        -7.450580596923828e-9,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.19999999552965164,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        0,
+        -0.09999999403953552,
+        -0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.9000000059604645,
+      "b": 0.8000000044703484,
+      "delta": -0.10000000149011612,
+      "allowance": 0.5,
+      "interval": [
+        -0.20000000298023224,
+        0
+      ],
+      "deltas": [
+        -0.10000000149011612,
+        0,
+        -7.450580596923828e-9,
+        -0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 1.6000000014901161,
+      "b": 1.6999999955296516,
+      "delta": 0.09999999403953552,
+      "allowance": 0.5,
+      "interval": [
+        -0.6000000014901161,
+        0.3999999985098839
+      ],
+      "deltas": [
+        -0.20000000298023224,
+        0.3999999910593033,
+        -0.20000000298023224,
+        -0.09999999403953552
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.20000000298023,
+      "delta": -0.19999999552965164,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.3999999985098839,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0,
+        -0.10000000894069672,
+        -0.5000000074505806,
+        -0.19999999552965164
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.399999998509884,
+      "b": 34.20000000298023,
+      "delta": -0.19999999552965164,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.6000000014901161,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.4000000059604645,
+        0,
+        -0.19999999552965164,
+        -0.5000000074505806
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -0.10000000149011612,
+        0,
+        0,
+        0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0,
+        -0.10000000149011612,
+        0,
+        0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.20000000298023224,
+      "b": 0.20000000298023224,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 0.4000000059604645,
+      "b": 0.3999999985098839,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.19999999552965164,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -7.450580596923828e-9,
+        0,
+        -0.10000000149011612,
+        -7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.399999998509884,
+      "delta": 0,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.19999999552965164,
+        0.20000000298023224
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        -0.10000000149011612,
+        0.09999999403953552,
+        0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.100000001490116,
+      "b": 34.30000000447035,
+      "delta": 0.20000000298023224,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.6000000014901161,
+        0.4000000059604645
+      ],
+      "deltas": [
+        -0.20000000298023224,
+        0,
+        0,
+        0.3999999985098839
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999552965164,
+      "b": 0.19999999552965164,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        0,
+        -0.10000000149011612,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.30000000447034836,
+      "b": 0.29999999701976776,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.19999999552965164,
+        0
+      ],
+      "deltas": [
+        0,
+        -0.19999999552965164,
+        -7.450580596923828e-9,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 26.100000001490116,
+      "b": 25.69999999552965,
+      "delta": -0.4000000059604645,
+      "allowance": 1.2849999997764827,
+      "interval": [
+        -1.1000000014901161,
+        0.4000000059604645
+      ],
+      "deltas": [
+        -0.6999999955296516,
+        -0.5,
+        -0.19999999552965164,
+        0.30000000447034836
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 38,
+      "b": 35.599999994039536,
+      "delta": -2.4000000059604645,
+      "allowance": 1.7799999997019769,
+      "interval": [
+        -7.4000000059604645,
+        3.7000000029802322
+      ],
+      "deltas": [
+        -4.9000000059604645,
+        -2.100000001490116,
+        -2.399999998509884,
+        -2
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 50.100000001490116,
+      "b": 49.899999998509884,
+      "delta": -0.20000000298023224,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5,
+        0
+      ],
+      "deltas": [
+        -0.3999999985098839,
+        -0.30000000447034836,
+        -0.20000000298023224,
+        -0.4999999925494194
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 51.79999999701977,
+      "b": 51.19999999552965,
+      "delta": -0.6000000014901161,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -15.200000002980232,
+        14.399999991059303
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        0.5,
+        -3.5,
+        -2.700000010430813
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 1,
+      "b": 4.899999998509884,
+      "delta": 3.899999998509884,
+      "allowance": 0.5,
+      "interval": [
+        3.8000000044703484,
+        4.200000002980232
+      ],
+      "deltas": [
+        3.899999998509884,
+        3.8999999910593033,
+        4.200000002980232,
+        4
+      ],
+      "outcome": "FAIL"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 1.8999999985098839,
+      "b": 5.5,
+      "delta": 3.600000001490116,
+      "allowance": 0.5,
+      "interval": [
+        1.5,
+        4.399999991059303
+      ],
+      "deltas": [
+        3.899999998509884,
+        3.600000001490116,
+        4.399999998509884,
+        1.5
+      ],
+      "outcome": "FAIL"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 10.399999998509884,
+      "b": 13.799999997019768,
+      "delta": 3.399999998509884,
+      "allowance": 0.5199999999254942,
+      "interval": [
+        1.3000000044703484,
+        4.5
+      ],
+      "deltas": [
+        3.0000000074505806,
+        3,
+        4.5999999940395355,
+        3
+      ],
+      "outcome": "FAIL"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 25.299999997019768,
+      "b": 19.600000001490116,
+      "delta": -5.699999995529652,
+      "allowance": 0.9800000000745058,
+      "interval": [
+        -13.200000002980232,
+        7.299999997019768
+      ],
+      "deltas": [
+        4.700000002980232,
+        -10.199999995529652,
+        6.399999998509884,
+        -13.200000002980232
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.5,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.20000000298023224,
+        0.5
+      ],
+      "deltas": [
+        0.29999999701976776,
+        0,
+        0.20000000298023224,
+        0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "fixed": true,
+      "kind": "positive",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 35.5,
+      "b": 36,
+      "delta": 0.5,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -15.5,
+        2.8000000044703484
+      ],
+      "deltas": [
+        2.8000000044703484,
+        -0.30000000447034836,
+        -1,
+        -14.600000001490116
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.20000000298023224,
+      "b": 0.20000000298023224,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        0,
+        0,
+        -0.09999999403953552,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.3999999985098839,
+      "b": 0.3999999985098839,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        0,
+        -7.450580596923828e-9,
+        0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 10.599999994039536,
+      "b": 10.299999997019768,
+      "delta": -0.29999999701976776,
+      "allowance": 0.5149999998509884,
+      "interval": [
+        -0.9000000059604645,
+        0.7000000029802322
+      ],
+      "deltas": [
+        0,
+        -0.4000000059604645,
+        0.10000000149011612,
+        -0.4000000059604645
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 17.5,
+      "b": 21.600000001490116,
+      "delta": 4.100000001490116,
+      "allowance": 0.875,
+      "interval": [
+        -7.0999999940395355,
+        10.299999997019768
+      ],
+      "deltas": [
+        11.5,
+        -9.700000002980232,
+        2.8000000044703484,
+        6.100000001490116
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.600000001490116,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.20000000298023224,
+        0.3999999910593033
+      ],
+      "deltas": [
+        0.29999999701976776,
+        0,
+        0.10000000149011612,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.70000000298023,
+      "b": 36.20000000298023,
+      "delta": 1.5,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -2.5,
+        14.399999998509884
+      ],
+      "deltas": [
+        14.700000002980232,
+        -2.100000001490116,
+        -0.3999999985098839,
+        0.19999999552965164
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.20000000298023224,
+      "b": 0.20000000298023224,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0.09999999403953552,
+        7.450580596923828e-9,
+        -7.450580596923828e-9,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.3999999985098839,
+      "b": 0.30000000447034836,
+      "delta": -0.09999999403953552,
+      "allowance": 0.5,
+      "interval": [
+        -0.20000000298023224,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        -0.20000000298023224,
+        -0.19999999552965164,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.8999999985098839,
+      "b": 1.9000000059604645,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.30000000447034836,
+        0.20000000298023224
+      ],
+      "deltas": [
+        0.09999999403953552,
+        -0.19999999552965164,
+        -0.29999999701976776,
+        0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 3.5,
+      "b": 3.7999999970197678,
+      "delta": 0.29999999701976776,
+      "allowance": 0.5,
+      "interval": [
+        -0.6000000014901161,
+        1.2000000029802322
+      ],
+      "deltas": [
+        0.6000000014901161,
+        -0.10000000149011612,
+        0.8999999985098839,
+        0.3999999985098839
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.30000000447035,
+      "delta": -0.19999999552965164,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.3999999985098839,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.5,
+        0.20000000298023224,
+        -0.10000000149011612,
+        -0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.399999998509884,
+      "b": 34.600000001490116,
+      "delta": 0.20000000298023224,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5,
+        0.7000000029802322
+      ],
+      "deltas": [
+        0.20000000298023224,
+        0.6000000014901161,
+        0.30000000447034836,
+        -0.4000000059604645
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.09999999403953552,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        -7.450580596923828e-9,
+        7.450580596923828e-9,
+        -7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.20000000298023224,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 5.199999995529652,
+      "b": 5.200000002980232,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.5,
+        0.5
+      ],
+      "deltas": [
+        0.10000000149011612,
+        0.19999999552965164,
+        -0.5999999940395355,
+        0.20000000298023224
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 9.899999998509884,
+      "b": 10.100000001490116,
+      "delta": 0.20000000298023224,
+      "allowance": 0.5,
+      "interval": [
+        -2.4000000059604645,
+        2.2000000029802322
+      ],
+      "deltas": [
+        -0.8000000044703484,
+        1.6000000014901161,
+        -0.8000000044703484,
+        -0.8000000044703484
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.30000000447035,
+      "delta": -0.09999999403953552,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.30000000447034836,
+        0.19999999552965164
+      ],
+      "deltas": [
+        -0.19999999552965164,
+        0.09999999403953552,
+        -0.19999999552965164,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.899999998509884,
+      "b": 34.20000000298023,
+      "delta": -0.6999999955296516,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -3.600000001490116,
+        -0.10000000149011612
+      ],
+      "deltas": [
+        -3.600000001490116,
+        -1.4000000059604645,
+        -0.5999999940395355,
+        -0.6999999955296516
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999552965164,
+      "b": 0.20000000298023224,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0.09999999403953552,
+        0.10000000149011612,
+        0,
+        0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.5,
+      "b": 1.6000000014901161,
+      "delta": 0.10000000149011612,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.20000000298023224
+      ],
+      "deltas": [
+        0.09999999403953552,
+        0.20000000298023224,
+        0.10000000149011612,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 2.600000001490116,
+      "b": 2.5,
+      "delta": -0.10000000149011612,
+      "allowance": 0.5,
+      "interval": [
+        -0.7000000029802322,
+        0.30000000447034836
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        -0.20000000298023224,
+        -0.7999999970197678,
+        0.20000000298023224
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.20000000298023,
+      "b": 33.20000000298023,
+      "delta": 0,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.20000000298023224,
+        0.19999999552965164
+      ],
+      "deltas": [
+        0.09999999403953552,
+        0.10000000149011612,
+        0,
+        -0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.29999999701977,
+      "b": 34.399999998509884,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.3999999985098839,
+        0.8999999985098839
+      ],
+      "deltas": [
+        0.8000000044703484,
+        -0.19999999552965164,
+        0.7999999970197678,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.19999999552965164,
+        0
+      ],
+      "deltas": [
+        0,
+        -0.19999999552965164,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.29999999701976776,
+      "b": 0.29999999701976776,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        0
+      ],
+      "deltas": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 0.5,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.10000000149011612
+      ],
+      "deltas": [
+        0,
+        -0.09999999403953552,
+        0,
+        0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.29999999701977,
+      "b": 33.30000000447035,
+      "delta": 7.450580596923828e-9,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.29999999701976776,
+        0.30000000447034836
+      ],
+      "deltas": [
+        0.3999999985098839,
+        0.29999999701976776,
+        -0.20000000298023224,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.399999998509884,
+      "b": 34.5,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5,
+        0.6999999955296516
+      ],
+      "deltas": [
+        0.29999999701976776,
+        -0.29999999701976776,
+        -0.3999999985098839,
+        -0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999552965164,
+      "b": 0.19999999552965164,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        -0.09999999403953552,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.29999999701976776,
+      "b": 0.30000000447034836,
+      "delta": 7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        0,
+        0.19999999552965164
+      ],
+      "deltas": [
+        0.10000000149011612,
+        7.450580596923828e-9,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 27.700000002980232,
+      "b": 27.30000000447035,
+      "delta": -0.3999999985098839,
+      "allowance": 1.3650000002235174,
+      "interval": [
+        -1.2999999970197678,
+        0.29999999701976776
+      ],
+      "deltas": [
+        -0.4999999925494194,
+        0.10000000149011612,
+        -0.7999999970197678,
+        0.10000000149011612
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 40.20000000298023,
+      "b": 38.100000001490116,
+      "delta": -2.100000001490116,
+      "allowance": 1.905000000074506,
+      "interval": [
+        -9.299999997019768,
+        5
+      ],
+      "deltas": [
+        -4.399999998509884,
+        -4.199999995529652,
+        7.299999997019768,
+        -4.399999998509884
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 50.100000001490116,
+      "b": 50,
+      "delta": -0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.29999998956918716,
+        0.10000000149011612
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        -0.10000000149011612,
+        -0.20000000298023224,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 66.20000000298023,
+      "b": 52.5,
+      "delta": -13.700000002980232,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -15.199999995529652,
+        15.5
+      ],
+      "deltas": [
+        -15.199999995529652,
+        0.5,
+        15.5,
+        -0.6999999955296516
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 10.299999997019768,
+      "b": 9.699999995529652,
+      "delta": -0.6000000014901161,
+      "allowance": 0.5,
+      "interval": [
+        -1.2000000029802322,
+        0.3999999985098839
+      ],
+      "deltas": [
+        -0.5,
+        0.19999999552965164,
+        -0.4999999925494194,
+        -0.7000000029802322
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 23.899999998509884,
+      "b": 22.100000001490116,
+      "delta": -1.7999999970197678,
+      "allowance": 1.105000000074506,
+      "interval": [
+        -5,
+        6.399999998509884
+      ],
+      "deltas": [
+        -1.7000000029802322,
+        0.5,
+        3.100000001490116,
+        2.8000000044703484
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 20.399999998509884,
+      "b": 19.100000001490116,
+      "delta": -1.2999999970197678,
+      "allowance": 0.9550000000745058,
+      "interval": [
+        -2.9999999925494194,
+        0.30000000447034836
+      ],
+      "deltas": [
+        -1.5999999940395355,
+        0.19999999552965164,
+        -0.5999999940395355,
+        -0.9000000059604645
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 44.399999998509884,
+      "b": 40.899999998509884,
+      "delta": -3.5,
+      "allowance": 2.044999999925494,
+      "interval": [
+        -9.299999997019768,
+        10.600000001490116
+      ],
+      "deltas": [
+        -9.099999994039536,
+        4.100000001490116,
+        0.8999999985098839,
+        8.099999994039536
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.600000001490116,
+      "b": 33.600000001490116,
+      "delta": 0,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.3999999985098839,
+        0.3999999985098839
+      ],
+      "deltas": [
+        0.10000000149011612,
+        -0.19999999552965164,
+        -0.10000000894069672,
+        -0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "mount",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 66.5,
+      "b": 53.19999999552965,
+      "delta": -13.300000004470348,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -16.19999999552965,
+        15.00000000745058
+      ],
+      "deltas": [
+        -12.100000001490116,
+        15.00000000745058,
+        -11.899999998509884,
+        0.6000000014901161
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 2,
+      "b": 2,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.20000000298023224,
+        0.20000000298023224
+      ],
+      "deltas": [
+        -0.19999999552965164,
+        0.29999999701976776,
+        -0.19999999552965164,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 8.5,
+      "b": 8.700000002980232,
+      "delta": 0.20000000298023224,
+      "allowance": 0.5,
+      "interval": [
+        -4.799999997019768,
+        3.7999999970197678
+      ],
+      "deltas": [
+        0.30000000447034836,
+        -3.2000000029802322,
+        0,
+        -2.399999998509884
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 3.600000001490116,
+      "b": 3.7999999970197678,
+      "delta": 0.19999999552965164,
+      "allowance": 0.5,
+      "interval": [
+        -0.5,
+        0.7000000029802322
+      ],
+      "deltas": [
+        -0.3999999985098839,
+        0.8000000044703484,
+        -0.20000000298023224,
+        0.29999999701976776
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 10.100000001490116,
+      "b": 10.399999998509884,
+      "delta": 0.29999999701976776,
+      "allowance": 0.5050000000745059,
+      "interval": [
+        -4.800000004470348,
+        5.699999988079071
+      ],
+      "deltas": [
+        0.7999999970197678,
+        -4.4000000059604645,
+        -0.8999999985098839,
+        -2.600000001490116
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.20000000298023,
+      "b": 33.30000000447035,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.19999999552965164,
+        0.30000000447034836
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        0.4000000059604645,
+        0,
+        0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "data",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.19999999552965,
+      "b": 34.20000000298023,
+      "delta": 7.450580596923828e-9,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5000000074505806,
+        0.30000000447034836
+      ],
+      "deltas": [
+        0.29999999701976776,
+        0.19999999552965164,
+        -0.10000000149011612,
+        -0.5000000074505806
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 8.399999998509884,
+      "b": 8.600000001490116,
+      "delta": 0.20000000298023224,
+      "allowance": 0.5,
+      "interval": [
+        -1.7000000104308128,
+        1.2999999970197678
+      ],
+      "deltas": [
+        -1.5999999940395355,
+        1.6000000014901161,
+        -0.5999999940395355,
+        -0.7999999970197678
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 21,
+      "b": 19.5,
+      "delta": -1.5,
+      "allowance": 0.9750000000000001,
+      "interval": [
+        -4.699999995529652,
+        6
+      ],
+      "deltas": [
+        -0.8999999985098839,
+        5.199999995529652,
+        0.6999999955296516,
+        -4.5
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 13.399999998509884,
+      "b": 13.200000002980232,
+      "delta": -0.19999999552965164,
+      "allowance": 0.6600000001490116,
+      "interval": [
+        -2,
+        1.4000000059604645
+      ],
+      "deltas": [
+        -1.1000000014901161,
+        1.8999999985098839,
+        -0.3999999910593033,
+        -0.6999999955296516
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 29.399999998509884,
+      "b": 27.5,
+      "delta": -1.8999999985098839,
+      "allowance": 1.375,
+      "interval": [
+        -8.299999997019768,
+        7.5
+      ],
+      "deltas": [
+        -5.299999997019768,
+        6.699999995529652,
+        0.29999999701976776,
+        -6.799999997019768
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.30000000447035,
+      "delta": -0.09999999403953552,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5,
+        0.3999999910593033
+      ],
+      "deltas": [
+        -0.6999999955296516,
+        0.29999999701976776,
+        -0.10000000894069672,
+        0.29999999701976776
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "config",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 49.899999998509884,
+      "b": 49.5,
+      "delta": -0.3999999985098839,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -15.300000004470348,
+        14.899999998509884
+      ],
+      "deltas": [
+        -7.450580596923828e-9,
+        1.6999999955296516,
+        -0.6000000014901161,
+        -14.800000004470348
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -7.450580596923828e-9,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        0,
+        7.450580596923828e-9,
+        0,
+        -7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.19999999552965164,
+      "delta": -7.450580596923828e-9,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        -7.450580596923828e-9,
+        -0.09999999403953552,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.5,
+      "b": 1.3999999985098839,
+      "delta": -0.10000000149011612,
+      "allowance": 0.5,
+      "interval": [
+        -0.29999999701976776,
+        0.10000000149011612
+      ],
+      "deltas": [
+        -0.29999999701976776,
+        7.450580596923828e-9,
+        -0.10000000149011612,
+        -0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 2.399999998509884,
+      "b": 2.5,
+      "delta": 0.10000000149011612,
+      "allowance": 0.5,
+      "interval": [
+        -0.6000000014901161,
+        0.4999999925494194
+      ],
+      "deltas": [
+        -0.30000000447034836,
+        -7.450580596923828e-9,
+        0.10000000149011612,
+        -0.3999999985098839
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.5,
+      "delta": 0.10000000149011612,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.19999999552965164,
+        0.3999999985098839
+      ],
+      "deltas": [
+        0.30000000447034836,
+        0.10000000149011612,
+        -0.10000000894069672,
+        0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "selection",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.5,
+      "b": 34.5,
+      "delta": 0,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.5000000074505806,
+        2.100000001490116
+      ],
+      "deltas": [
+        2,
+        -0.4999999925494194,
+        -0.20000000298023224,
+        1.2999999970197678
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -0.10000000149011612,
+        -0.09999999403953552,
+        0,
+        0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999552965164,
+      "b": 0.10000000149011612,
+      "delta": -0.09999999403953552,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -0.09999999403953552,
+        0,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.29999999701976776,
+      "b": 0.29999999701976776,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        0,
+        7.450580596923828e-9
+      ],
+      "deltas": [
+        0,
+        0,
+        0,
+        7.450580596923828e-9
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 0.5,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.7999999970197678,
+        0.10000000149011612
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        -0.09999999403953552,
+        -0.10000000149011612,
+        -0.7999999970197678
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 33.20000000298023,
+      "b": 33.399999998509884,
+      "delta": 0.19999999552965164,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.10000000149011612,
+        0.3999999910593033
+      ],
+      "deltas": [
+        0.3999999985098839,
+        -0.10000000149011612,
+        0.10000000149011612,
+        0.19999999552965164
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "refresh",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 34.600000001490116,
+      "b": 34.100000001490116,
+      "delta": -0.5,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.8000000044703484,
+        0.09999999403953552
+      ],
+      "deltas": [
+        -0.30000000447034836,
+        -0.6000000014901161,
+        -0.6000000014901161,
+        -0.20000000298023224
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999552965164,
+      "b": 0.19999999552965164,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        -0.10000000149011612,
+        0.09999999403953552,
+        -0.09999999403953552
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.29999999701976776,
+      "b": 0.29999999701976776,
+      "delta": 0,
+      "allowance": 0.5,
+      "interval": [
+        -0.09999999403953552,
+        0.09999999403953552
+      ],
+      "deltas": [
+        0,
+        -0.09999999403953552,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 27.30000000447035,
+      "b": 27.100000001490116,
+      "delta": -0.20000000298023224,
+      "allowance": 1.355000000074506,
+      "interval": [
+        -0.8000000044703484,
+        0.3999999985098839
+      ],
+      "deltas": [
+        0,
+        -0.10000000149011612,
+        0.10000000149011612,
+        -0.5999999940395355
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 40.20000000298023,
+      "b": 40.19999999552965,
+      "delta": -7.450580596923828e-9,
+      "allowance": 2.0099999997764826,
+      "interval": [
+        -6,
+        6.700000002980232
+      ],
+      "deltas": [
+        2.100000001490116,
+        -4.899999998509884,
+        1.3999999985098839,
+        0.29999999701976776
+      ],
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.5,
+      "a": 50.20000000298023,
+      "b": 50.19999999552965,
+      "delta": -7.450580596923828e-9,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -0.3999999985098839,
+        0.29999999701976776
+      ],
+      "deltas": [
+        -0.3999999910593033,
+        0.19999999552965164,
+        0,
+        0
+      ],
+      "outcome": "PASS"
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "fixed": true,
+      "kind": "ordinary",
+      "operation": "scroll",
+      "phase": "usable",
+      "quantile": 0.95,
+      "a": 56.79999999701977,
+      "b": 56.80000000447035,
+      "delta": 7.450580596923828e-9,
+      "allowance": 16.666666666666668,
+      "interval": [
+        -14.400000005960464,
+        15.600000001490116
+      ],
+      "deltas": [
+        7.450580596923828e-9,
+        -13.600000001490116,
+        0.19999999552965164,
+        5.600000001490116
+      ],
+      "outcome": "PASS"
+    }
+  ],
+  "availableEditing": []
+}

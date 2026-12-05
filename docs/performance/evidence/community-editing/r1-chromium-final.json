@@ -1,0 +1,2735 @@
+{
+  "browser": "156.0.8078.4",
+  "cases": [
+    {
+      "name": "opted-out renderer parity, F2, cancel and exactly one attached input",
+      "counts": [
+        {
+          "renders": 72,
+          "capability": false,
+          "mounted": false
+        },
+        {
+          "renders": 72,
+          "capability": true,
+          "mounted": false
+        }
+      ],
+      "targetedRendererCalls": 0
+    },
+    {
+      "name": "double-click and Enter use explicit adoption with frozen source rows"
+    },
+    {
+      "name": "IME, Tab and Shift+Tab with trusted keyboard"
+    },
+    {
+      "name": "both virtual axes suspend and dispose with explicit resume and no writes"
+    },
+    {
+      "name": "external focus wins over delayed authoritative settlement"
+    },
+    {
+      "name": "A to B to A scope changes retire editor, token, command and focus generations"
+    },
+    {
+      "name": "forward Tab at the last editable cell hands focus to the next control"
+    },
+    {
+      "name": "Tab resolves the keyed neighbor after sorted adoption, including offscreen focus"
+    },
+    {
+      "name": "filtered adoption restores the previously captured keyed neighbor when the edited row disappears"
+    },
+    {
+      "name": "repeated editing disposal and scope invalidation",
+      "cycles": 1000,
+      "retiredScopes": 10,
+      "targetedRendererCalls": 0,
+      "retained": 0
+    },
+    {
+      "name": "E2 validation remains accessible after suspension and resumes with the raw input"
+    },
+    {
+      "name": "E2 numbers, date and cross-field validation gate persistence"
+    },
+    {
+      "name": "E2 native checkbox and typed select preserve false, zero and null"
+    },
+    {
+      "name": "Native pickers own plain Enter and Escape, with explicit commit, cancellation and directional Tab"
+    },
+    {
+      "name": "E2 conditional eligibility and geometry with light, dark, fixed and variable rows",
+      "geometries": [
+        {
+          "theme": "light",
+          "height": 36,
+          "editorHeight": 34
+        },
+        {
+          "theme": "dark",
+          "height": 56,
+          "editorHeight": 54
+        }
+      ]
+    },
+    {
+      "name": "Busy picker consumes mutation and save keys while its write is in flight"
+    },
+    {
+      "name": "Presentation isolation by row and column",
+      "phases": [
+        {
+          "label": "start",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "cancel",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "validation rejection",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "staged rejection",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "vertical suspension",
+          "ordinary": true,
+          "count": 78,
+          "calls": [
+            {
+              "row": 22,
+              "key": "name",
+              "value": "original 22",
+              "index": 22
+            },
+            {
+              "row": 22,
+              "key": "c0",
+              "value": "",
+              "index": 22
+            },
+            {
+              "row": 22,
+              "key": "c1",
+              "value": "",
+              "index": 22
+            },
+            {
+              "row": 22,
+              "key": "c2",
+              "value": "",
+              "index": 22
+            },
+            {
+              "row": 22,
+              "key": "c3",
+              "value": "",
+              "index": 22
+            },
+            {
+              "row": 22,
+              "key": "c4",
+              "value": "",
+              "index": 22
+            },
+            {
+              "row": 23,
+              "key": "name",
+              "value": "original 23",
+              "index": 23
+            },
+            {
+              "row": 23,
+              "key": "c0",
+              "value": "",
+              "index": 23
+            },
+            {
+              "row": 23,
+              "key": "c1",
+              "value": "",
+              "index": 23
+            },
+            {
+              "row": 23,
+              "key": "c2",
+              "value": "",
+              "index": 23
+            },
+            {
+              "row": 23,
+              "key": "c3",
+              "value": "",
+              "index": 23
+            },
+            {
+              "row": 23,
+              "key": "c4",
+              "value": "",
+              "index": 23
+            },
+            {
+              "row": 24,
+              "key": "name",
+              "value": "original 24",
+              "index": 24
+            },
+            {
+              "row": 24,
+              "key": "c0",
+              "value": "",
+              "index": 24
+            },
+            {
+              "row": 24,
+              "key": "c1",
+              "value": "",
+              "index": 24
+            },
+            {
+              "row": 24,
+              "key": "c2",
+              "value": "",
+              "index": 24
+            },
+            {
+              "row": 24,
+              "key": "c3",
+              "value": "",
+              "index": 24
+            },
+            {
+              "row": 24,
+              "key": "c4",
+              "value": "",
+              "index": 24
+            },
+            {
+              "row": 25,
+              "key": "name",
+              "value": "original 25",
+              "index": 25
+            },
+            {
+              "row": 25,
+              "key": "c0",
+              "value": "",
+              "index": 25
+            },
+            {
+              "row": 25,
+              "key": "c1",
+              "value": "",
+              "index": 25
+            },
+            {
+              "row": 25,
+              "key": "c2",
+              "value": "",
+              "index": 25
+            },
+            {
+              "row": 25,
+              "key": "c3",
+              "value": "",
+              "index": 25
+            },
+            {
+              "row": 25,
+              "key": "c4",
+              "value": "",
+              "index": 25
+            },
+            {
+              "row": 26,
+              "key": "name",
+              "value": "original 26",
+              "index": 26
+            },
+            {
+              "row": 26,
+              "key": "c0",
+              "value": "",
+              "index": 26
+            },
+            {
+              "row": 26,
+              "key": "c1",
+              "value": "",
+              "index": 26
+            },
+            {
+              "row": 26,
+              "key": "c2",
+              "value": "",
+              "index": 26
+            },
+            {
+              "row": 26,
+              "key": "c3",
+              "value": "",
+              "index": 26
+            },
+            {
+              "row": 26,
+              "key": "c4",
+              "value": "",
+              "index": 26
+            },
+            {
+              "row": 27,
+              "key": "name",
+              "value": "original 27",
+              "index": 27
+            },
+            {
+              "row": 27,
+              "key": "c0",
+              "value": "",
+              "index": 27
+            },
+            {
+              "row": 27,
+              "key": "c1",
+              "value": "",
+              "index": 27
+            },
+            {
+              "row": 27,
+              "key": "c2",
+              "value": "",
+              "index": 27
+            },
+            {
+              "row": 27,
+              "key": "c3",
+              "value": "",
+              "index": 27
+            },
+            {
+              "row": 27,
+              "key": "c4",
+              "value": "",
+              "index": 27
+            },
+            {
+              "row": 28,
+              "key": "name",
+              "value": "original 28",
+              "index": 28
+            },
+            {
+              "row": 28,
+              "key": "c0",
+              "value": "",
+              "index": 28
+            },
+            {
+              "row": 28,
+              "key": "c1",
+              "value": "",
+              "index": 28
+            },
+            {
+              "row": 28,
+              "key": "c2",
+              "value": "",
+              "index": 28
+            },
+            {
+              "row": 28,
+              "key": "c3",
+              "value": "",
+              "index": 28
+            },
+            {
+              "row": 28,
+              "key": "c4",
+              "value": "",
+              "index": 28
+            },
+            {
+              "row": 29,
+              "key": "name",
+              "value": "original 29",
+              "index": 29
+            },
+            {
+              "row": 29,
+              "key": "c0",
+              "value": "",
+              "index": 29
+            },
+            {
+              "row": 29,
+              "key": "c1",
+              "value": "",
+              "index": 29
+            },
+            {
+              "row": 29,
+              "key": "c2",
+              "value": "",
+              "index": 29
+            },
+            {
+              "row": 29,
+              "key": "c3",
+              "value": "",
+              "index": 29
+            },
+            {
+              "row": 29,
+              "key": "c4",
+              "value": "",
+              "index": 29
+            },
+            {
+              "row": 30,
+              "key": "name",
+              "value": "original 30",
+              "index": 30
+            },
+            {
+              "row": 30,
+              "key": "c0",
+              "value": "",
+              "index": 30
+            },
+            {
+              "row": 30,
+              "key": "c1",
+              "value": "",
+              "index": 30
+            },
+            {
+              "row": 30,
+              "key": "c2",
+              "value": "",
+              "index": 30
+            },
+            {
+              "row": 30,
+              "key": "c3",
+              "value": "",
+              "index": 30
+            },
+            {
+              "row": 30,
+              "key": "c4",
+              "value": "",
+              "index": 30
+            },
+            {
+              "row": 31,
+              "key": "name",
+              "value": "original 31",
+              "index": 31
+            },
+            {
+              "row": 31,
+              "key": "c0",
+              "value": "",
+              "index": 31
+            },
+            {
+              "row": 31,
+              "key": "c1",
+              "value": "",
+              "index": 31
+            },
+            {
+              "row": 31,
+              "key": "c2",
+              "value": "",
+              "index": 31
+            },
+            {
+              "row": 31,
+              "key": "c3",
+              "value": "",
+              "index": 31
+            },
+            {
+              "row": 31,
+              "key": "c4",
+              "value": "",
+              "index": 31
+            },
+            {
+              "row": 32,
+              "key": "name",
+              "value": "original 32",
+              "index": 32
+            },
+            {
+              "row": 32,
+              "key": "c0",
+              "value": "",
+              "index": 32
+            },
+            {
+              "row": 32,
+              "key": "c1",
+              "value": "",
+              "index": 32
+            },
+            {
+              "row": 32,
+              "key": "c2",
+              "value": "",
+              "index": 32
+            },
+            {
+              "row": 32,
+              "key": "c3",
+              "value": "",
+              "index": 32
+            },
+            {
+              "row": 32,
+              "key": "c4",
+              "value": "",
+              "index": 32
+            },
+            {
+              "row": 33,
+              "key": "name",
+              "value": "original 33",
+              "index": 33
+            },
+            {
+              "row": 33,
+              "key": "c0",
+              "value": "",
+              "index": 33
+            },
+            {
+              "row": 33,
+              "key": "c1",
+              "value": "",
+              "index": 33
+            },
+            {
+              "row": 33,
+              "key": "c2",
+              "value": "",
+              "index": 33
+            },
+            {
+              "row": 33,
+              "key": "c3",
+              "value": "",
+              "index": 33
+            },
+            {
+              "row": 33,
+              "key": "c4",
+              "value": "",
+              "index": 33
+            },
+            {
+              "row": 34,
+              "key": "name",
+              "value": "original 34",
+              "index": 34
+            },
+            {
+              "row": 34,
+              "key": "c0",
+              "value": "",
+              "index": 34
+            },
+            {
+              "row": 34,
+              "key": "c1",
+              "value": "",
+              "index": 34
+            },
+            {
+              "row": 34,
+              "key": "c2",
+              "value": "",
+              "index": 34
+            },
+            {
+              "row": 34,
+              "key": "c3",
+              "value": "",
+              "index": 34
+            },
+            {
+              "row": 34,
+              "key": "c4",
+              "value": "",
+              "index": 34
+            }
+          ]
+        },
+        {
+          "label": "return with single proposed-value preview",
+          "ordinary": true,
+          "count": 55,
+          "calls": [
+            {
+              "row": 0,
+              "key": "name",
+              "value": "original 0",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c0",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c1",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c2",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c3",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c4",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 1,
+              "key": "name",
+              "value": "original 1",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c0",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c1",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c2",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c3",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c4",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 2,
+              "key": "name",
+              "value": "original 2",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c0",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c1",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c2",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c3",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c4",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 3,
+              "key": "name",
+              "value": "original 3",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c0",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c1",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c2",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c3",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c4",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 4,
+              "key": "name",
+              "value": "original 4",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c0",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c1",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c2",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c3",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c4",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 5,
+              "key": "name",
+              "value": "original 5",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c0",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c1",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c2",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c3",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c4",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 6,
+              "key": "name",
+              "value": "original 6",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c0",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c1",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c2",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c3",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c4",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 7,
+              "key": "name",
+              "value": "original 7",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c0",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c1",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c2",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c3",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c4",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 8,
+              "key": "name",
+              "value": "original 8",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c0",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c1",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c2",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c3",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c4",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 0,
+              "key": "name",
+              "value": "proposal",
+              "index": 0
+            }
+          ]
+        },
+        {
+          "label": "same-reference authoritative presentation",
+          "ordinary": true,
+          "count": 55,
+          "calls": [
+            {
+              "row": 0,
+              "key": "name",
+              "value": "original 0",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c0",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c1",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c2",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c3",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c4",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 1,
+              "key": "name",
+              "value": "original 1",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c0",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c1",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c2",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c3",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c4",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 2,
+              "key": "name",
+              "value": "original 2",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c0",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c1",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c2",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c3",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c4",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 3,
+              "key": "name",
+              "value": "original 3",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c0",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c1",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c2",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c3",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c4",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 4,
+              "key": "name",
+              "value": "original 4",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c0",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c1",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c2",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c3",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c4",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 5,
+              "key": "name",
+              "value": "original 5",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c0",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c1",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c2",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c3",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c4",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 6,
+              "key": "name",
+              "value": "original 6",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c0",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c1",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c2",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c3",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c4",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 7,
+              "key": "name",
+              "value": "original 7",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c0",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c1",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c2",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c3",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c4",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 8,
+              "key": "name",
+              "value": "original 8",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c0",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c1",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c2",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c3",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c4",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 0,
+              "key": "name",
+              "value": "proposal",
+              "index": 0
+            }
+          ]
+        },
+        {
+          "label": "immutable authoritative replacement",
+          "ordinary": true,
+          "count": 55,
+          "calls": [
+            {
+              "row": 0,
+              "key": "name",
+              "value": "original 0",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c0",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c1",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c2",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c3",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c4",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 1,
+              "key": "name",
+              "value": "original 1",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c0",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c1",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c2",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c3",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c4",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 2,
+              "key": "name",
+              "value": "original 2",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c0",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c1",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c2",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c3",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c4",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 3,
+              "key": "name",
+              "value": "original 3",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c0",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c1",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c2",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c3",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c4",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 4,
+              "key": "name",
+              "value": "original 4",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c0",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c1",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c2",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c3",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c4",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 5,
+              "key": "name",
+              "value": "original 5",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c0",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c1",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c2",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c3",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c4",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 6,
+              "key": "name",
+              "value": "original 6",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c0",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c1",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c2",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c3",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c4",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 7,
+              "key": "name",
+              "value": "original 7",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c0",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c1",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c2",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c3",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c4",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 8,
+              "key": "name",
+              "value": "original 8",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c0",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c1",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c2",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c3",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c4",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 0,
+              "key": "name",
+              "value": "proposal",
+              "index": 0
+            }
+          ]
+        },
+        {
+          "label": "explicit resume",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "horizontal suspension",
+          "ordinary": true,
+          "count": 72,
+          "calls": [
+            {
+              "row": 0,
+              "key": "c7",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c8",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c9",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c10",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c11",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c12",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c13",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c14",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 1,
+              "key": "c7",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c8",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c9",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c10",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c11",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c12",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c13",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c14",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 2,
+              "key": "c7",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c8",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c9",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c10",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c11",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c12",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c13",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c14",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 3,
+              "key": "c7",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c8",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c9",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c10",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c11",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c12",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c13",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c14",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 4,
+              "key": "c7",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c8",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c9",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c10",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c11",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c12",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c13",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c14",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 5,
+              "key": "c7",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c8",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c9",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c10",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c11",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c12",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c13",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c14",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 6,
+              "key": "c7",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c8",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c9",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c10",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c11",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c12",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c13",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c14",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 7,
+              "key": "c7",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c8",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c9",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c10",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c11",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c12",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c13",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c14",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 8,
+              "key": "c7",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c8",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c9",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c10",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c11",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c12",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c13",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c14",
+              "value": "",
+              "index": 8
+            }
+          ]
+        },
+        {
+          "label": "second return with targeted preview",
+          "ordinary": true,
+          "count": 55,
+          "calls": [
+            {
+              "row": 0,
+              "key": "name",
+              "value": "original 0",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c0",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c1",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c2",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c3",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c4",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 1,
+              "key": "name",
+              "value": "original 1",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c0",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c1",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c2",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c3",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c4",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 2,
+              "key": "name",
+              "value": "original 2",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c0",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c1",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c2",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c3",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c4",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 3,
+              "key": "name",
+              "value": "original 3",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c0",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c1",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c2",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c3",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c4",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 4,
+              "key": "name",
+              "value": "original 4",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c0",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c1",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c2",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c3",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c4",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 5,
+              "key": "name",
+              "value": "original 5",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c0",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c1",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c2",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c3",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c4",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 6,
+              "key": "name",
+              "value": "original 6",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c0",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c1",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c2",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c3",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c4",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 7,
+              "key": "name",
+              "value": "original 7",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c0",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c1",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c2",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c3",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c4",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 8,
+              "key": "name",
+              "value": "original 8",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c0",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c1",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c2",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c3",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c4",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 0,
+              "key": "name",
+              "value": "proposal",
+              "index": 0
+            }
+          ]
+        },
+        {
+          "label": "resume after horizontal scroll",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "awaiting publication",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "mismatched tagged authority enters recovery",
+          "ordinary": true,
+          "count": 54,
+          "calls": [
+            {
+              "row": 0,
+              "key": "name",
+              "value": "original 0",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c0",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c1",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c2",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c3",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 0,
+              "key": "c4",
+              "value": "",
+              "index": 0
+            },
+            {
+              "row": 1,
+              "key": "name",
+              "value": "original 1",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c0",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c1",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c2",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c3",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 1,
+              "key": "c4",
+              "value": "",
+              "index": 1
+            },
+            {
+              "row": 2,
+              "key": "name",
+              "value": "original 2",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c0",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c1",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c2",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c3",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 2,
+              "key": "c4",
+              "value": "",
+              "index": 2
+            },
+            {
+              "row": 3,
+              "key": "name",
+              "value": "original 3",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c0",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c1",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c2",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c3",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 3,
+              "key": "c4",
+              "value": "",
+              "index": 3
+            },
+            {
+              "row": 4,
+              "key": "name",
+              "value": "original 4",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c0",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c1",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c2",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c3",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 4,
+              "key": "c4",
+              "value": "",
+              "index": 4
+            },
+            {
+              "row": 5,
+              "key": "name",
+              "value": "original 5",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c0",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c1",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c2",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c3",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 5,
+              "key": "c4",
+              "value": "",
+              "index": 5
+            },
+            {
+              "row": 6,
+              "key": "name",
+              "value": "original 6",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c0",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c1",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c2",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c3",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 6,
+              "key": "c4",
+              "value": "",
+              "index": 6
+            },
+            {
+              "row": 7,
+              "key": "name",
+              "value": "original 7",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c0",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c1",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c2",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c3",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 7,
+              "key": "c4",
+              "value": "",
+              "index": 7
+            },
+            {
+              "row": 8,
+              "key": "name",
+              "value": "original 8",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c0",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c1",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c2",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c3",
+              "value": "",
+              "index": 8
+            },
+            {
+              "row": 8,
+              "key": "c4",
+              "value": "",
+              "index": 8
+            }
+          ]
+        },
+        {
+          "label": "abandonment and editor disposal",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        },
+        {
+          "label": "scope retirement",
+          "ordinary": false,
+          "count": 0,
+          "calls": []
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

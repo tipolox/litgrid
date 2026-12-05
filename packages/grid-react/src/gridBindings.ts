@@ -1,7 +1,11 @@
 import type { DataGridElement, GridColumn, GridConfig, GridExternalState, GridTheme } from '@tipolox/litgrid-web'
+import type { GridEditingOptions, GridEditPublication } from '@tipolox/litgrid-web'
+import { syncGridEditing } from '@tipolox/litgrid-web'
 
 /** Input contract for the framework adapter. */
 export type ReactGridInputs = {
+  editing?: GridEditingOptions
+  editingPublication?: GridEditPublication
   externalState?: GridExternalState
   data: unknown[]
   columns: GridColumn[]
@@ -30,7 +34,7 @@ type Snapshot = {
 }
 
 const synchronized = new WeakMap<DataGridElement, Snapshot>()
-const columnFields = ['key', 'header', 'width', 'hidden', 'sortable', 'filterable', 'accessor', 'render', 'align'] as const
+const columnFields = ['key', 'header', 'width', 'hidden', 'sortable', 'filterable', 'accessor', 'render', 'align', 'edit'] as const
 
 // Fixed-size supported values, normalized exactly like the core. No row scan
 // or JSON encoding: numeric scope values retain Object.is distinctions.
@@ -98,6 +102,7 @@ export function syncGridInputs(grid: DataGridElement, inputs: ReactGridInputs): 
   for (const [key, value] of Object.entries(values)) {
     if (!previous || !Object.is(previous.values[key], value)) Reflect.set(grid, key, value)
   }
+  const tagged = syncGridEditing(grid, inputs.editing, inputs.editingPublication, inputs.data, external)
   if (external) {
     if (inputs.externalState && (!previous || previous.externalState !== inputs.externalState || !sameValues(previous.resetValues, resetValues))) {
       grid.externalState = inputs.externalState
@@ -105,7 +110,7 @@ export function syncGridInputs(grid: DataGridElement, inputs: ReactGridInputs): 
   } else {
     // Every existing local synchronization remains a mutation opportunity.
     // The engine validates keys and preserves/clamps same-reference pages.
-    grid.data = inputs.data
+    if (!tagged) grid.data = inputs.data
   }
   // Commit only after successful setters so a failed update can be retried.
   synchronized.set(grid, {

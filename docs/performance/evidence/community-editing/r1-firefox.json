@@ -1,0 +1,7 @@
+{
+  "browser": "157.0",
+  "cases": [],
+  "errors": [
+    "browser.newPage: Target crashed \n    at D:\\Work\\litgrid-p0\\.worktrees\\community-editing-foundation\\scripts\\inline-editing-browser-check.mjs:480:30"
+  ]
+}

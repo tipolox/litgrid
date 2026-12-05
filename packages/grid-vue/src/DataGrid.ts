@@ -22,6 +22,10 @@ import type {
   GridPaginationState,
   GridSelection,
   GridRowKey,
+  GridEditPublication,
+  GridEditingApi,
+  GridEditingEvent,
+  GridEditingOptions,
   GridRefreshOptions,
   GridRefreshRange,
   SelectionChangeDetail,
@@ -36,6 +40,8 @@ import { syncGridInputs } from './gridBindings.js'
 import { readDeclarativeColumns } from './declarativeColumns.js'
 
 export type DataGridProps = {
+  editing?: GridEditingOptions
+  editingPublication?: GridEditPublication
   externalState?: GridExternalState
   data: unknown[]
   columns?: GridColumn[]
@@ -106,6 +112,7 @@ export type DataGridInstance = {
 
 /** Capabilities guaranteed by a mounted LitGrid instance. */
 export type DataGridRuntimeInstance = DataGridInstance & {
+  getEditing?: () => GridEditingApi | null
   refreshData(): boolean
   refreshRow(key: GridRowKey, options?: GridRefreshOptions): boolean
   refreshRows(keys: readonly GridRowKey[], options?: GridRefreshOptions): number
@@ -117,6 +124,8 @@ const GRID_UNAVAILABLE_MESSAGE = 'LitGrid is not available before the Vue compon
 export const DataGrid = defineComponent({
   name: 'LitGridDataGrid',
   props: {
+    editing: { type: Object as PropType<GridEditingOptions>, default: undefined },
+    editingPublication: { type: Object as PropType<GridEditPublication>, default: undefined },
     externalState: { type: Object as PropType<GridExternalState>, default: undefined },
     data: { type: Array as PropType<unknown[]>, required: true },
     columns: { type: Array as PropType<GridColumn[]>, default: undefined },
@@ -135,6 +144,7 @@ export const DataGrid = defineComponent({
     columnStateStorageKey: { type: String, default: undefined }
   },
   emits: {
+    'editing-change': (_detail: GridEditingEvent) => true,
     'query-change': (_detail: GridQueryChangeDetail) => true,
     'selection-change': (_detail: SelectionChangeDetail) => true,
     'column-state-change': (_detail: ColumnStateChangeDetail) => true,
@@ -179,7 +189,7 @@ export const DataGrid = defineComponent({
 
     // One job per Vue update, even when several props change together.
     watch([
-      () => props.data, () => props.externalState,
+      () => props.data, () => props.externalState, () => props.editing, () => props.editingPublication,
       () => props.columns, () => props.config, () => props.theme,
       () => props.ariaLabel, () => props.ariaDescription, () => props.screenReaderAnnouncements,
       () => props.height, () => props.rowHeight, () => props.overscan, () => props.columnOverscan,
@@ -200,6 +210,9 @@ export const DataGrid = defineComponent({
     const handleSelectionChange = (event: Event) => {
       if (event.target === gridRef.value) emit('selection-change', (event as CustomEvent<SelectionChangeDetail>).detail)
     }
+    const handleEditingChange = (event: Event) => {
+      if (event.target === gridRef.value) emit('editing-change', (event as CustomEvent<GridEditingEvent>).detail)
+    }
     const handleQueryChange = (event: Event) => {
       if (event.target === gridRef.value) emit('query-change', (event as CustomEvent<GridQueryChangeDetail>).detail)
     }
@@ -213,6 +226,7 @@ export const DataGrid = defineComponent({
     onMounted(() => {
       const grid = requireGridElement()
       grid.addEventListener('selection-change', handleSelectionChange)
+      grid.addEventListener('grid-editing-change', handleEditingChange)
       grid.addEventListener('query-change', handleQueryChange)
       grid.addEventListener('column-state-change', handleColumnStateChange)
       grid.addEventListener('column-reorder', handleColumnReorder)
@@ -225,6 +239,7 @@ export const DataGrid = defineComponent({
       const grid = gridRef.value
       if (!grid) return
       grid.removeEventListener('selection-change', handleSelectionChange)
+      grid.removeEventListener('grid-editing-change', handleEditingChange)
       grid.removeEventListener('query-change', handleQueryChange)
       grid.removeEventListener('column-state-change', handleColumnStateChange)
       grid.removeEventListener('column-reorder', handleColumnReorder)
@@ -232,6 +247,7 @@ export const DataGrid = defineComponent({
     })
 
     expose({
+      getEditing: () => gridRef.value?.getEditing?.() ?? null,
       setExternalState: (state: GridExternalState) => requireGridElement().setExternalState!(state),
       getQuery: () => requireGridElement().getQuery!(),
       refreshQuery: () => requireGridElement().refreshQuery!(),

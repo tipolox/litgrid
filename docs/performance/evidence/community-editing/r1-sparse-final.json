@@ -1,0 +1,250 @@
+{
+  "browser": "156.0.8078.4",
+  "cases": [
+    {
+      "name": "Sparse navigation",
+      "rows": 100000,
+      "columns": 120,
+      "fixture": "first",
+      "direction": 1,
+      "expected": null,
+      "samples": [
+        {
+          "sync": 4.399999991059303,
+          "search": 52.79999999701977,
+          "usableProxy": 67.5,
+          "calls": 99999
+        },
+        {
+          "sync": 4.700000002980232,
+          "search": 30.599999994039536,
+          "usableProxy": 33.3999999910593,
+          "calls": 99999
+        },
+        {
+          "sync": 4.700000002980232,
+          "search": 33,
+          "usableProxy": 33.400000005960464,
+          "calls": 99999
+        },
+        {
+          "sync": 4.700000002980232,
+          "search": 31,
+          "usableProxy": 32.70000000298023,
+          "calls": 99999
+        },
+        {
+          "sync": 4.399999991059303,
+          "search": 29.599999994039536,
+          "usableProxy": 32.599999994039536,
+          "calls": 99999
+        }
+      ]
+    },
+    {
+      "name": "Sparse navigation",
+      "rows": 100000,
+      "columns": 120,
+      "fixture": "last",
+      "direction": -1,
+      "expected": null,
+      "samples": [
+        {
+          "sync": 4.699999988079071,
+          "search": 62.69999998807907,
+          "usableProxy": 66.69999998807907,
+          "calls": 99999
+        },
+        {
+          "sync": 4.600000008940697,
+          "search": 84.1000000089407,
+          "usableProxy": 99.5,
+          "calls": 99999
+        },
+        {
+          "sync": 4.4000000059604645,
+          "search": 42.1000000089407,
+          "usableProxy": 66.90000000596046,
+          "calls": 99999
+        },
+        {
+          "sync": 4.799999997019768,
+          "search": 45.599999994039536,
+          "usableProxy": 66.20000000298023,
+          "calls": 99999
+        },
+        {
+          "sync": 4.399999991059303,
+          "search": 40.79999999701977,
+          "usableProxy": 66.09999999403954,
+          "calls": 99999
+        }
+      ]
+    },
+    {
+      "name": "Sparse navigation",
+      "rows": 100000,
+      "columns": 120,
+      "fixture": "ends",
+      "direction": 1,
+      "expected": 99999,
+      "samples": [
+        {
+          "sync": 4.9000000059604645,
+          "search": 31.100000008940697,
+          "usableProxy": 34.20000000298023,
+          "calls": 99999
+        },
+        {
+          "sync": 4.4000000059604645,
+          "search": 35,
+          "usableProxy": 65.70000000298023,
+          "calls": 99999
+        },
+        {
+          "sync": 4.299999997019768,
+          "search": 33.5,
+          "usableProxy": 33.900000005960464,
+          "calls": 99999
+        },
+        {
+          "sync": 4.200000002980232,
+          "search": 32.400000005960464,
+          "usableProxy": 33.29999999701977,
+          "calls": 99999
+        },
+        {
+          "sync": 4.399999991059303,
+          "search": 39.099999994039536,
+          "usableProxy": 65.59999999403954,
+          "calls": 99999
+        }
+      ],
+      "trustedFocusMs": 128
+    },
+    {
+      "name": "Sparse navigation",
+      "rows": 100000,
+      "columns": 120,
+      "fixture": "ends",
+      "direction": -1,
+      "expected": 0,
+      "samples": [
+        {
+          "sync": 4.199999988079071,
+          "search": 34,
+          "usableProxy": 66,
+          "calls": 99999
+        },
+        {
+          "sync": 4.4000000059604645,
+          "search": 40.599999994039536,
+          "usableProxy": 66,
+          "calls": 99999
+        },
+        {
+          "sync": 4.300000011920929,
+          "search": 33.1000000089407,
+          "usableProxy": 33.6000000089407,
+          "calls": 99999
+        },
+        {
+          "sync": 4.4000000059604645,
+          "search": 36,
+          "usableProxy": 66.6000000089407,
+          "calls": 99999
+        },
+        {
+          "sync": 4.299999997019768,
+          "search": 35,
+          "usableProxy": 66.70000000298023,
+          "calls": 99999
+        }
+      ],
+      "trustedFocusMs": 135.70000000298023
+    },
+    {
+      "name": "Sparse navigation",
+      "rows": 100000,
+      "columns": 120,
+      "fixture": "page",
+      "direction": 1,
+      "expected": 98,
+      "samples": [
+        {
+          "sync": 0.5,
+          "search": 0.5,
+          "usableProxy": 31.700000002980232,
+          "calls": 49
+        },
+        {
+          "sync": 0.4000000059604645,
+          "search": 0.4000000059604645,
+          "usableProxy": 33.20000000298023,
+          "calls": 49
+        },
+        {
+          "sync": 0.6000000089406967,
+          "search": 0.6000000089406967,
+          "usableProxy": 33.5,
+          "calls": 49
+        },
+        {
+          "sync": 0.4000000059604645,
+          "search": 0.4000000059604645,
+          "usableProxy": 33.400000005960464,
+          "calls": 49
+        },
+        {
+          "sync": 0.5,
+          "search": 0.5,
+          "usableProxy": 33.79999999701977,
+          "calls": 49
+        }
+      ],
+      "trustedFocusMs": 45.79999999701977
+    },
+    {
+      "name": "Sparse navigation",
+      "rows": 100000,
+      "columns": 120,
+      "fixture": "page",
+      "direction": -1,
+      "expected": 0,
+      "samples": [
+        {
+          "sync": 0.29999999701976776,
+          "search": 0.29999999701976776,
+          "usableProxy": 34.599999994039536,
+          "calls": 49
+        },
+        {
+          "sync": 0.29999999701976776,
+          "search": 0.29999999701976776,
+          "usableProxy": 34.900000005960464,
+          "calls": 49
+        },
+        {
+          "sync": 0.5,
+          "search": 0.5,
+          "usableProxy": 34.29999999701977,
+          "calls": 49
+        },
+        {
+          "sync": 0.5,
+          "search": 0.5,
+          "usableProxy": 34.099999994039536,
+          "calls": 49
+        },
+        {
+          "sync": 0.4000000059604645,
+          "search": 0.4000000059604645,
+          "usableProxy": 33,
+          "calls": 49
+        }
+      ],
+      "trustedFocusMs": 54.20000000298023
+    }
+  ],
+  "errors": []
+}

@@ -13,6 +13,7 @@ import type { GridEngineRuntime } from './GridEngine.js'
 import { createSelectionCoordination } from '../features/selection/selectionCoordination.js'
 import { createExternalQuery } from '../features/query/externalQuery.js'
 import type { GridQuery } from '../model/GridQuery.js'
+import { editingSourceRow, type EditingSource } from '../features/editing/source.js'
 
 export function createGridEngine(config: GridConfig = {}): GridEngineRuntime {
   const initialConfig = normalizeConfig(config)
@@ -65,7 +66,7 @@ export function createGridEngine(config: GridConfig = {}): GridEngineRuntime {
     state.pagination = { ...state.pagination, pageIndex: 0 }
   }
 
-  const engine: GridEngineRuntime = {
+  const engine: GridEngineRuntime & EditingSource = {
     setExternalState: external.commit,
     getExternalState: external.getState,
     getQuery: external.getQuery,
@@ -81,6 +82,7 @@ export function createGridEngine(config: GridConfig = {}): GridEngineRuntime {
     getDisplayedRowIndexForKey(key) {
       return coordination.currentIndexForKey(key)
     },
+    [editingSourceRow]: coordination.getUniqueSourceRow,
     setConfig(config: GridConfig) {
       const nextConfig = normalizeConfig(config)
       const previousConfig = state.config

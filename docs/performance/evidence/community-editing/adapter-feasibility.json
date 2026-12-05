@@ -1,0 +1,193 @@
+{
+  "browser": "156.0.8078.4",
+  "node": "v22.14.0",
+  "baseline": "D:\\Work\\litgrid-p0\\.worktrees\\community-editing-baseline",
+  "candidate": "D:\\Work\\litgrid-p0\\.worktrees\\community-editing-foundation",
+  "notes": "Test-only hosts exercise the adapter synchronization boundaries in Chromium with exact data and marker identity. The baseline adapters do not expose editing inputs.",
+  "results": [
+    {
+      "framework": "react",
+      "variant": "candidate",
+      "pairing": {
+        "passed": true,
+        "trace": [
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "independent",
+            "ordinary"
+          ],
+          [
+            "b",
+            "tenant-b",
+            "stale"
+          ],
+          [
+            "a",
+            "returned-a",
+            "stale"
+          ]
+        ],
+        "expected": [
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "independent",
+            "ordinary"
+          ],
+          [
+            "b",
+            "tenant-b",
+            "stale"
+          ],
+          [
+            "a",
+            "returned-a",
+            "stale"
+          ]
+        ]
+      }
+    },
+    {
+      "framework": "vue",
+      "variant": "candidate",
+      "pairing": {
+        "passed": true,
+        "trace": [
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "independent",
+            "ordinary"
+          ],
+          [
+            "b",
+            "tenant-b",
+            "stale"
+          ],
+          [
+            "a",
+            "returned-a",
+            "stale"
+          ]
+        ],
+        "expected": [
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "independent",
+            "ordinary"
+          ],
+          [
+            "b",
+            "tenant-b",
+            "stale"
+          ],
+          [
+            "a",
+            "returned-a",
+            "stale"
+          ]
+        ]
+      }
+    },
+    {
+      "framework": "angular",
+      "variant": "candidate",
+      "pairing": {
+        "passed": true,
+        "trace": [
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "independent",
+            "ordinary"
+          ],
+          [
+            "b",
+            "tenant-b",
+            "stale"
+          ],
+          [
+            "a",
+            "returned-a",
+            "stale"
+          ]
+        ],
+        "expected": [
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "adopted",
+            "tagged"
+          ],
+          [
+            "a",
+            "independent",
+            "ordinary"
+          ],
+          [
+            "b",
+            "tenant-b",
+            "stale"
+          ],
+          [
+            "a",
+            "returned-a",
+            "stale"
+          ]
+        ]
+      }
+    }
+  ],
+  "errors": []
+}

@@ -1054,6 +1054,15 @@ function createSelectionCoordination(state) {
 		canSelect: (index) => Number.isInteger(index) && index >= 0 && index < state.data.length && (state.config.selection.rowKey === void 0 || keyAt(index) !== null),
 		indexForKey,
 		currentIndexForKey,
+		getUniqueSourceRow(key) {
+			const index = sourceIndexes.get(key);
+			const property = state.config.selection.rowKey;
+			if (property === void 0 || sourceSelectableCount !== state.originalData.length) return void 0;
+			if (index === void 0) return null;
+			if (index < 0) return void 0;
+			const row = state.originalData[index];
+			return readKey(row, property) === key ? row : void 0;
+		},
 		getSelectableRowCount: () => state.config.selection.rowKey === void 0 ? state.data.length : displayedSelectableCount,
 		getSnapshot: () => current,
 		subscribe(listener) {
@@ -1259,6 +1268,13 @@ function createExternalQuery(state, replaceRows) {
 	};
 }
 //#endregion
+//#region ../grid-core/dist/features/editing/source.js
+/** @internal Editing shares the validated source index without extending engine contracts. */
+var editingSourceRow = Symbol("editing source row");
+function readGridEditingRow(engine, key) {
+	return engine[editingSourceRow]?.(key);
+}
+//#endregion
 //#region ../grid-core/dist/core/createGridEngine.js
 function createGridEngine(config = {}) {
 	const initialConfig = normalizeConfig(config);
@@ -1323,6 +1339,7 @@ function createGridEngine(config = {}) {
 		getDisplayedRowIndexForKey(key) {
 			return coordination.currentIndexForKey(key);
 		},
+		[editingSourceRow]: coordination.getUniqueSourceRow,
 		setConfig(config) {
 			const nextConfig = normalizeConfig(config);
 			const previousConfig = state.config;
@@ -1571,6 +1588,1069 @@ function createGridEngine(config = {}) {
 	return engine;
 }
 //#endregion
+//#region ../grid-core/dist/features/editing/validation.js
+var numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+var calendar = /^(\d{4})-(\d{2})-(\d{2})$/;
+var maxSnapshotDepth = 16;
+var maxSnapshotEntries = 2048;
+var maxSnapshotCharacters = 65536;
+var empty$1 = Object.freeze([]);
+function isEditScalar(value) {
+	return value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number" && Number.isFinite(value);
+}
+function calendarDate(value) {
+	const parts = calendar.exec(value);
+	if (!parts || parts[0] !== value) return false;
+	const year = Number(parts[1]);
+	const month = Number(parts[2]);
+	const day = Number(parts[3]);
+	if (year === 0 || month < 1 || month > 12 || day < 1) return false;
+	const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+	return day <= (month === 2 ? leap ? 29 : 28 : [
+		4,
+		6,
+		9,
+		11
+	].includes(month) ? 30 : 31);
+}
+function parseEditorValue(editor, raw) {
+	if (editor.kind === "text") return typeof raw === "string" || raw === null ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "text",
+		message: "Enter text."
+	};
+	if (editor.kind === "select") return isEditScalar(raw) && editor.options.some((option) => Object.is(option.value, raw)) ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "option",
+		message: "Choose an available option."
+	};
+	if (editor.nullable && (raw === null || raw === "" && editor.kind !== "checkbox")) return {
+		ok: true,
+		value: null
+	};
+	if (editor.kind === "checkbox") return typeof raw === "boolean" ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "boolean",
+		message: "Choose a check state."
+	};
+	if (editor.kind === "number") {
+		const parsed = typeof raw === "number" ? raw : typeof raw === "string" && numeric.exec(raw)?.[0] === raw ? Number(raw) : NaN;
+		return Number.isFinite(parsed) ? {
+			ok: true,
+			value: parsed
+		} : {
+			ok: false,
+			code: "number",
+			message: "Enter a finite number."
+		};
+	}
+	return typeof raw === "string" && calendarDate(raw) ? {
+		ok: true,
+		value: raw
+	} : {
+		ok: false,
+		code: "date",
+		message: "Enter a valid date in YYYY-MM-DD format."
+	};
+}
+function canEditScalar(editor, value) {
+	return editor.kind === "select" ? isEditScalar(value) : parseEditorValue(editor, value).ok && (value === null || typeof value === (editor.kind === "checkbox" ? "boolean" : editor.kind === "number" ? "number" : "string"));
+}
+function editingIssue(target, code, message, source) {
+	return Object.freeze({
+		target: Object.freeze(target),
+		code,
+		message,
+		source
+	});
+}
+function builtInRules(editor, rules, value) {
+	if (rules.required && (value === null || typeof value === "string" && !value.trim())) return {
+		code: "required",
+		message: "Enter a value."
+	};
+	if (value === null) return void 0;
+	const compare = (limit) => {
+		if (typeof value === "number" && typeof limit === "number" && Number.isFinite(limit)) return value - limit;
+		if (editor.kind === "date" && typeof value === "string" && typeof limit === "string" && calendarDate(limit)) return value === limit ? 0 : value < limit ? -1 : 1;
+		return 0;
+	};
+	if (compare(rules.min) < 0) return {
+		code: "min",
+		message: `Enter a value of at least ${rules.min}.`
+	};
+	if (compare(rules.max) > 0) return {
+		code: "max",
+		message: `Enter a value no greater than ${rules.max}.`
+	};
+	if (typeof value === "string" && (rules.minLength !== void 0 || rules.maxLength !== void 0)) {
+		let length = 0;
+		for (const _ of value) length++;
+		if (rules.minLength !== void 0 && length < rules.minLength) return {
+			code: "min-length",
+			message: `Enter at least ${rules.minLength} characters.`
+		};
+		if (rules.maxLength !== void 0 && length > rules.maxLength) return {
+			code: "max-length",
+			message: `Enter no more than ${rules.maxLength} characters.`
+		};
+	}
+}
+function snapshotter() {
+	let remaining = maxSnapshotEntries;
+	let characters = maxSnapshotCharacters;
+	const open = /* @__PURE__ */ new Set();
+	return function copy(input, depth = 0) {
+		if (--remaining < 0 || depth > maxSnapshotDepth) throw TypeError("Snapshot limit");
+		if (typeof input === "string" && (characters -= input.length) < 0) throw TypeError("Snapshot text limit");
+		if (input === void 0 || isEditScalar(input)) return input;
+		if (!input || typeof input !== "object" || open.has(input)) throw TypeError("Unsupported snapshot value");
+		open.add(input);
+		try {
+			if (Array.isArray(input)) {
+				if (input.length > remaining || Reflect.ownKeys(input).length > input.length + 1) throw TypeError("Unsupported snapshot array");
+				const output = [];
+				for (let index = 0; index < input.length; index++) {
+					const property = Object.getOwnPropertyDescriptor(input, String(index));
+					if (!property || !("value" in property)) throw TypeError("Invalid snapshot array item");
+					output.push(copy(property.value, depth + 1));
+				}
+				return Object.freeze(output);
+			}
+			const prototype = Object.getPrototypeOf(input);
+			if (prototype !== null && prototype !== Object.prototype) throw TypeError("Unsupported snapshot record");
+			const result = Object.create(null);
+			for (const key of Reflect.ownKeys(input)) {
+				const property = Object.getOwnPropertyDescriptor(input, key);
+				if (typeof key !== "string" || !property || !("value" in property) || (characters -= key.length) < 0) throw TypeError("Unsupported snapshot property");
+				result[key] = copy(property.value, depth + 1);
+			}
+			return Object.freeze(result);
+		} finally {
+			open.delete(input);
+		}
+	};
+}
+function validateEdit(input) {
+	const cellTarget = {
+		kind: "cell",
+		address: input.address
+	};
+	if (input.rules) {
+		const message = builtInRules(input.editor, input.rules, input.proposed);
+		if (message) return Object.freeze([editingIssue(cellTarget, message.code, message.message, "rule")]);
+	}
+	if (!input.cell?.sync?.length && !input.rowRules?.sync?.length) return empty$1;
+	const issues = [];
+	function run(rules, target, context) {
+		if (!rules?.sync?.length) return;
+		if (input.current?.() === false) return;
+		try {
+			const snapshot = snapshotter();
+			const values = /* @__PURE__ */ new Map();
+			if (target.kind === "cell") values.set(input.address.columnKey, snapshot(input.proposed));
+			for (const key of rules.columns ?? empty$1) {
+				if (typeof key !== "string" || !input.hasColumn(key)) throw TypeError("Unknown validation dependency");
+				if (!values.has(key)) values.set(key, snapshot(key === input.address.columnKey ? input.proposed : input.read(key)));
+			}
+			const fields = rules.project ? snapshot(rules.project(input.row)) : void 0;
+			const getValue = (key) => {
+				if (!values.has(key)) throw TypeError("Undeclared validation dependency");
+				return values.get(key);
+			};
+			const captured = Object.freeze(context({
+				rowKey: input.address.rowKey,
+				getValue,
+				fields
+			}));
+			for (const validator of rules.sync) {
+				if (input.current?.() === false) return;
+				const result = validator(captured);
+				if (result === void 0) continue;
+				if (!Array.isArray(result) || result.length > maxSnapshotEntries) {
+					if (result instanceof Promise) result.catch(() => {});
+					throw TypeError("Invalid validation result");
+				}
+				for (const item of result) {
+					if (!item || typeof item.code !== "string" || !item.code.trim() || typeof item.message !== "string" || !item.message.trim() || item.columnKey !== void 0 && (typeof item.columnKey !== "string" || !input.hasColumn(item.columnKey))) throw TypeError("Invalid validation message");
+					const affected = item.columnKey === void 0 ? target : {
+						kind: "cell",
+						address: Object.freeze({
+							rowKey: input.address.rowKey,
+							columnKey: item.columnKey
+						})
+					};
+					issues.push(editingIssue(affected, item.code, item.message, "validator"));
+				}
+			}
+		} catch {
+			issues.push(editingIssue(target, "validation-failed", "This value could not be validated.", "validator"));
+		}
+	}
+	run(input.cell, cellTarget, (common) => ({
+		...common,
+		address: input.address,
+		originalValue: input.original,
+		proposedValue: input.proposed
+	}));
+	run(input.rowRules, {
+		kind: "row",
+		rowKey: input.address.rowKey
+	}, (common) => common);
+	return Object.freeze(issues);
+}
+//#endregion
+//#region ../grid-core/dist/features/editing/controller.js
+var empty = Object.freeze([]);
+var unavailable = Object.freeze({ status: "unavailable" });
+var idle = Object.freeze({
+	mode: "inline",
+	batchOpen: false,
+	active: null,
+	phase: "idle",
+	dirtyCellCount: 0,
+	dirtyRowCount: 0,
+	issues: empty,
+	recovery: empty
+});
+var defaultClock = {
+	set: (task, delay) => setTimeout(task, delay),
+	clear: (timer) => clearTimeout(timer)
+};
+var recoveryCapacity = 32;
+var dispatchDeadline = 3e4;
+var publicationDeadline = 1e4;
+var nextGeneration = 0;
+function sameEditAddress(a, b) {
+	return a.rowKey === b.rowKey && a.columnKey === b.columnKey;
+}
+function readValue(column, row, key) {
+	return column.read ? column.read(row) : Reflect.get(row, key);
+}
+function compatible(a, b) {
+	return !!b && a.kind === b.kind && a.revision === b.revision && ("nullable" in a ? a.nullable === true : false) === ("nullable" in b ? b.nullable === true : false);
+}
+function sameList(a = empty, b = empty) {
+	return a === b || a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+}
+function sameRowRules(a, b) {
+	return a?.project === b?.project && sameList(a?.columns, b?.columns) && sameList(a?.sync, b?.sync);
+}
+function captureOptions(options) {
+	const { mode, scopeKey, rowVersion, rowValidators, onCommit, onReconcile } = options;
+	return {
+		mode,
+		scopeKey,
+		rowVersion,
+		onCommit,
+		onReconcile,
+		rowValidators: rowValidators && {
+			project: rowValidators.project,
+			columns: rowValidators.columns?.slice(),
+			sync: rowValidators.sync?.slice()
+		}
+	};
+}
+function createEditingController(host, options, clock = defaultClock) {
+	options = captureOptions(options);
+	const generation = ++nextGeneration;
+	const guarded = /* @__PURE__ */ new Map();
+	const descriptors = /* @__PURE__ */ new WeakSet();
+	let active = null;
+	let transaction;
+	let retry;
+	let live = true;
+	let locked = false;
+	let allowPublication = false;
+	let validating = false;
+	let revision = 0;
+	let sequence = 0;
+	const transact = (fallback, work) => {
+		if (!live || locked || host.blocked?.()) return fallback;
+		locked = true;
+		try {
+			return work();
+		} finally {
+			locked = false;
+		}
+	};
+	const emit = (event) => {
+		if (live) host.notify(event);
+	};
+	const signalChange = (type = "change") => emit({
+		type,
+		address: active?.address,
+		state: getState()
+	});
+	const affectedKey = (tx) => tx.request.changes[0].address.rowKey;
+	const current = (tx) => live && (tx === transaction || guarded.get(affectedKey(tx)) === tx);
+	function recovery(tx) {
+		return Object.freeze({
+			transactionId: tx.request.transactionId,
+			attemptId: tx.request.attemptId,
+			phase: tx.phase === "saving" ? "recovery" : tx.phase,
+			outcome: tx.outcome,
+			receipt: tx.receipt,
+			cause: tx.cause,
+			affectedRows: Object.freeze([affectedKey(tx)]),
+			reconciling: !!tx.reconciliation
+		});
+	}
+	function status(tx) {
+		return tx.phase === "saving" ? {
+			status: "saving",
+			attemptId: tx.request.attemptId
+		} : {
+			status: tx.phase,
+			recovery: recovery(tx)
+		};
+	}
+	function getState() {
+		if (!live || !active && !guarded.size) return idle;
+		const phase = transaction?.phase === "abandoned" ? "recovery" : transaction?.phase;
+		const dirty = active?.proposed !== void 0 ? 1 : 0;
+		return Object.freeze({
+			...idle,
+			active: active && Object.freeze({
+				address: active.address,
+				suspended: active.suspended
+			}),
+			phase: phase ?? (active?.conflict ? "conflicted" : active ? "editing" : "idle"),
+			dirtyCellCount: dirty,
+			dirtyRowCount: dirty,
+			issues: active?.issues ?? empty,
+			recovery: Object.freeze([...transaction && transaction.phase !== "saving" ? [recovery(transaction)] : [], ...Array.from(guarded.values(), recovery)])
+		});
+	}
+	function change(editor, proposed) {
+		return Object.freeze({
+			address: editor.address,
+			originalValue: editor.original,
+			proposedValue: proposed,
+			originalRowVersion: editor.rowVersion,
+			validation: editor.issues.length ? "invalid" : "valid",
+			issues: editor.issues,
+			conflict: editor.conflict
+		});
+	}
+	function issue(address, code, message, source) {
+		return Object.freeze({
+			target: Object.freeze({
+				kind: "cell",
+				address
+			}),
+			code,
+			message,
+			source
+		});
+	}
+	function rejectionIssues(result, address) {
+		const reported = result.issues;
+		if (Array.isArray(reported)) {
+			const valid = [];
+			for (const item of reported) {
+				if (typeof item?.code !== "string" || typeof item.message !== "string" || !item.message.trim()) continue;
+				if (item.target?.kind === "cell" && item.target.address && sameEditAddress(address, item.target.address)) valid.push(issue(address, item.code, item.message, "server"));
+				else if (item.target?.kind === "row" && item.target.rowKey === address.rowKey) valid.push(Object.freeze({
+					target: Object.freeze({
+						kind: "row",
+						rowKey: address.rowKey
+					}),
+					code: item.code,
+					message: item.message,
+					source: "server"
+				}));
+			}
+			if (valid.length) return Object.freeze(valid);
+		}
+		return Object.freeze([issue(address, "rejected", "The application rejected this edit.", "server")]);
+	}
+	function resolve(address, proposed, column = host.column(address.columnKey)) {
+		const row = host.row(address.rowKey);
+		if (!column || !row) return void 0;
+		const original = readValue(column, row, address.columnKey);
+		if (!canEditScalar(column, original)) return void 0;
+		const effective = proposed === void 0 ? original : proposed;
+		return {
+			column,
+			row,
+			original,
+			eligible: typeof column.editable === "function" ? column.editable(Object.freeze({
+				row,
+				rowKey: address.rowKey,
+				address,
+				originalValue: original,
+				proposedValue: effective,
+				getValue: (key) => key === address.columnKey ? effective : host.read(row, key)
+			})) === true : column.editable === true
+		};
+	}
+	function start(address, reason) {
+		return transact(false, () => {
+			if (active || guarded.has(address.rowKey) || !host.displayed(address)) return false;
+			const stable = Object.freeze({
+				rowKey: address.rowKey,
+				columnKey: address.columnKey
+			});
+			let next;
+			const observed = revision;
+			const schema = host.schema?.();
+			const config = options;
+			try {
+				const value = resolve(stable);
+				if (!value?.eligible || !value.column.visible) return false;
+				next = {
+					address: stable,
+					column: value.column,
+					original: value.original,
+					rowVersion: config.rowVersion?.(value.row),
+					raw: value.original,
+					suspended: false,
+					issues: empty
+				};
+			} catch {
+				return false;
+			}
+			if (!live || observed !== revision || schema !== host.schema?.() || config !== options) return false;
+			active = next;
+			emit({
+				type: "start",
+				address: stable,
+				reason
+			});
+			return live && active === next;
+		});
+	}
+	function setInput(input) {
+		transact(void 0, () => {
+			if (!active || transaction || active.suspended) return;
+			active.raw = input;
+			active.proposed = void 0;
+			active.issues = empty;
+			signalChange();
+		});
+	}
+	function end(reason) {
+		const editor = active;
+		active = null;
+		retry = void 0;
+		if (editor) emit({
+			type: "end",
+			address: editor.address,
+			reason
+		});
+	}
+	function suspendEditor(editor) {
+		if (editor.suspended) return false;
+		editor.suspended = true;
+		emit({
+			type: "end",
+			address: editor.address,
+			reason: "suspended"
+		});
+		return true;
+	}
+	function recheck() {
+		if (!active) return;
+		const editor = active;
+		const observed = revision;
+		const schema = host.schema?.();
+		const config = options;
+		const unchanged = () => live && editor === active && observed === revision && schema === host.schema?.() && config === options;
+		let reason;
+		let value;
+		try {
+			const column = host.column(editor.address.columnKey);
+			const row = host.row(editor.address.rowKey);
+			if (!compatible(editor.column, column)) reason = "schema-changed";
+			else if (!row) reason = "row-missing";
+			else if (!transaction) {
+				const parsed = parseEditorValue(column, editor.raw);
+				const result = resolve(editor.address, parsed.ok ? parsed.value : void 0);
+				value = result?.original;
+				if (!result?.eligible) reason = "ineligible";
+				else if (!Object.is(value, editor.original)) reason = "value-changed";
+				else if (!Object.is(config.rowVersion?.(row), editor.rowVersion)) reason = "version-changed";
+			}
+			if (!unchanged()) return;
+			if (!column?.visible || !host.displayed(editor.address) || reason) suspendEditor(editor);
+		} catch {
+			reason = "ineligible";
+		}
+		if (!unchanged()) return;
+		if (reason && editor.conflict?.reason !== reason) {
+			editor.conflict = Object.freeze({
+				address: editor.address,
+				reason,
+				currentValue: value
+			});
+			emit({
+				type: "conflict",
+				state: getState(),
+				conflicts: Object.freeze([editor.conflict])
+			});
+		}
+	}
+	function disarm(tx) {
+		if (tx.timer !== void 0) clock.clear(tx.timer);
+		tx.timer = void 0;
+	}
+	function notifyRecovery(tx) {
+		if (!current(tx)) return;
+		emit({
+			type: "recovery",
+			recovery: recovery(tx)
+		});
+	}
+	function finish(tx, result, close) {
+		if (!current(tx)) return;
+		disarm(tx);
+		if (guarded.get(affectedKey(tx)) === tx) guarded.delete(affectedKey(tx));
+		if (transaction === tx) {
+			transaction = void 0;
+			if (close) end("committed");
+		}
+		tx.settle(result);
+		releaseReconciliation(tx, result);
+		emit({
+			type: "commit",
+			result
+		});
+	}
+	function enterRecovery(tx, cause) {
+		if (!current(tx)) return;
+		if (tx.phase === "recovery" && tx.cause === cause) return;
+		disarm(tx);
+		if (tx.phase !== "abandoned") tx.phase = "recovery";
+		tx.cause = cause;
+		tx.settle(status(tx));
+		notifyRecovery(tx);
+	}
+	function verify(tx) {
+		if (!current(tx) || tx.phase === "saving") return;
+		const address = tx.request.changes[0].address;
+		if (tx.phase !== "abandoned" && !compatible(tx.column, host.column(address.columnKey))) {
+			tx.freshAfter = revision;
+			enterRecovery(tx, "schema-changed");
+			return;
+		}
+		const evidence = tx.evidence;
+		const freshTag = !!evidence?.tagged && evidence.revision > tx.freshAfter;
+		if (tx.phase === "abandoned" || tx.outcome === "rejected") {
+			if (tx.outcome !== "indeterminate" && freshTag && evidence.sourceKnown) {
+				const reopen = tx === transaction && tx.outcome === "rejected";
+				if (reopen && active) active.issues = empty;
+				finish(tx, {
+					status: "reconciled",
+					attemptId: tx.request.attemptId
+				}, false);
+				if (reopen) recheck();
+			}
+			return;
+		}
+		if (tx.outcome !== "accepted") return;
+		if (evidence?.cause) {
+			enterRecovery(tx, evidence.cause);
+			return;
+		}
+		if (!freshTag) return;
+		if (Object.is(evidence.value, tx.receipt?.canonical[0].value)) finish(tx, {
+			status: "committed",
+			attemptId: tx.request.attemptId
+		}, true);
+		else enterRecovery(tx, "publication-mismatch");
+	}
+	function outcome(tx, result, recovered = false) {
+		if (!current(tx)) return;
+		try {
+			const candidate = result;
+			const candidateStatus = candidate?.status;
+			if (candidateStatus === "accepted") {
+				const canonical = candidate.canonical;
+				const value = canonical?.[0];
+				const address = tx.request.changes[0].address;
+				const reportedAddress = value?.address;
+				const reportedValue = value && Object.getOwnPropertyDescriptor(value, "value");
+				if (!Array.isArray(canonical) || canonical.length !== 1 || !reportedAddress || !sameEditAddress(reportedAddress, address) || !reportedValue || !("value" in reportedValue) || !canEditScalar(tx.column, reportedValue.value)) {
+					enterRecovery(tx, "invalid-receipt");
+					return;
+				}
+				if (!current(tx)) return;
+				tx.outcome = "accepted";
+				tx.receipt = Object.freeze({
+					status: "accepted",
+					canonical: Object.freeze([Object.freeze({
+						address,
+						value: reportedValue.value
+					})])
+				});
+				if (tx.phase !== "abandoned") tx.phase = "awaiting-publication";
+				if (!recovered) tx.timer = clock.set(() => transact(void 0, () => enterRecovery(tx, "publication-delayed")), publicationDeadline);
+				verify(tx);
+				if (current(tx) && tx.phase === "awaiting-publication") if (recovered) enterRecovery(tx, "publication-delayed");
+				else {
+					tx.settle(status(tx));
+					notifyRecovery(tx);
+				}
+				return;
+			}
+			if (candidateStatus === "rejected" && tx.outcome !== "accepted") {
+				if (recovered) {
+					tx.outcome = "rejected";
+					verify(tx);
+					return;
+				}
+				const submitted = tx.request.changes[0];
+				if (tx.evidence?.tagged && !tx.evidence.cause && !Object.is(tx.evidence.value, submitted.originalValue)) {
+					enterRecovery(tx, "unconfirmed");
+					return;
+				}
+				const issues = rejectionIssues(result, submitted.address);
+				const conflicts = result.conflicts;
+				const matching = Array.isArray(conflicts) && conflicts.some((conflict) => conflict?.address && sameEditAddress(conflict.address, submitted.address));
+				if (active) {
+					active.issues = issues;
+					if (matching) active.conflict = Object.freeze({
+						address: submitted.address,
+						reason: "server-conflict"
+					});
+				}
+				retry = {
+					id: tx.request.transactionId,
+					proposed: submitted.proposedValue
+				};
+				finish(tx, {
+					status: "rejected",
+					attemptId: tx.request.attemptId,
+					issues
+				}, false);
+				recheck();
+				return;
+			}
+			if (!recovered || tx.outcome === "indeterminate") enterRecovery(tx, candidate?.reason && [
+				"transport",
+				"partial-application",
+				"timeout",
+				"unconfirmed"
+			].includes(candidate.reason) ? candidate.reason : "unconfirmed");
+		} catch {
+			enterRecovery(tx, "invalid-receipt");
+		}
+	}
+	function commit() {
+		return transact(Promise.resolve(transaction ? status(transaction) : unavailable), () => {
+			if (transaction) return Promise.resolve(status(transaction));
+			const editor = active;
+			if (!editor || !host.displayed(editor.address) || !host.column(editor.address.columnKey)?.visible || guarded.size >= recoveryCapacity) return Promise.resolve(unavailable);
+			const observed = revision;
+			const schema = host.schema?.();
+			const config = options;
+			const unchanged = () => live && editor === active && observed === revision && schema === host.schema?.() && config === options;
+			recheck();
+			if (!unchanged()) return Promise.resolve(unavailable);
+			if (editor.conflict) return Promise.resolve({
+				status: "conflict",
+				issues: editor.issues,
+				conflicts: [editor.conflict]
+			});
+			const column = host.column(editor.address.columnKey);
+			const parsed = parseEditorValue(column, editor.raw);
+			if (!unchanged()) return Promise.resolve(unavailable);
+			if (!parsed.ok) return Promise.resolve(invalid(editor, [issue(editor.address, parsed.code, parsed.message, "parse")]));
+			const proposed = parsed.value;
+			const issues = checks(editor, column, proposed);
+			if (!unchanged()) return Promise.resolve(unavailable);
+			if (issues.length) return Promise.resolve(invalid(editor, issues, proposed));
+			if (Object.is(proposed, editor.original)) {
+				end("cancelled");
+				return Promise.resolve({ status: "no-changes" });
+			}
+			editor.proposed = proposed;
+			editor.issues = empty;
+			const abort = new AbortController();
+			const attemptId = `edit-${generation}-${++sequence}`;
+			const transactionId = retry && Object.is(retry.proposed, proposed) ? retry.id : attemptId;
+			const token = Object.freeze({
+				transactionId,
+				attemptId
+			});
+			const request = Object.freeze({
+				...token,
+				publicationToken: token,
+				mode: "inline",
+				scopeKey: config.scopeKey,
+				changes: Object.freeze([change(editor, proposed)]),
+				signal: abort.signal
+			});
+			let settle;
+			const promise = new Promise((resolve) => {
+				settle = resolve;
+			});
+			const tx = {
+				request,
+				options: config,
+				column,
+				abort,
+				settle,
+				freshAfter: -1,
+				phase: "saving",
+				outcome: "indeterminate"
+			};
+			transaction = tx;
+			signalChange();
+			const reachable = host.displayed(editor.address) && host.column(editor.address.columnKey)?.visible;
+			if (!current(tx) || !reachable || !unchanged()) {
+				if (current(tx)) transaction = void 0;
+				abort.abort();
+				settle({
+					status: "superseded",
+					attemptId
+				});
+				if (live && active === editor) signalChange();
+				return promise;
+			}
+			tx.timer = clock.set(() => transact(void 0, () => {
+				if (!current(tx) || tx.phase !== "saving") return;
+				enterRecovery(tx, "timeout");
+				tx.abort.abort();
+			}), dispatchDeadline);
+			let receipt;
+			allowPublication = true;
+			try {
+				receipt = config.onCommit(request);
+			} catch {
+				receipt = {
+					status: "indeterminate",
+					reason: "transport"
+				};
+			} finally {
+				allowPublication = false;
+			}
+			const received = (result) => transact(void 0, () => {
+				if (!current(tx) || tx.phase !== "saving") return;
+				disarm(tx);
+				outcome(tx, result);
+			});
+			Promise.resolve(receipt).then(received, () => received({
+				status: "indeterminate",
+				reason: "transport"
+			}));
+			return promise;
+		});
+	}
+	function checks(editor, column, proposed) {
+		const observed = revision;
+		const schema = host.schema?.();
+		const config = options;
+		const row = host.row(editor.address.rowKey);
+		validating = true;
+		try {
+			return validateEdit({
+				editor: column,
+				address: editor.address,
+				original: editor.original,
+				proposed,
+				row,
+				rules: column.rules,
+				cell: column.validators,
+				rowRules: config.rowValidators,
+				hasColumn: (key) => host.hasColumn?.(key) ?? host.column(key) !== void 0,
+				read: (key) => host.read(row, key),
+				current: () => live && editor === active && observed === revision && schema === host.schema?.() && config === options
+			});
+		} finally {
+			validating = false;
+		}
+	}
+	function invalid(editor, issues, proposed) {
+		editor.proposed = Object.is(editor.original, proposed) ? void 0 : proposed;
+		editor.issues = Object.freeze([...issues]);
+		signalChange("validation");
+		return {
+			status: "invalid",
+			issues: editor.issues,
+			conflicts: empty
+		};
+	}
+	function revalidate() {
+		const editor = active;
+		if (validating || !editor || transaction || editor.conflict || !editor.issues.some((issue) => issue.source === "parse" || issue.source === "rule" || issue.source === "validator")) return;
+		const column = host.column(editor.address.columnKey);
+		if (!column) return;
+		const observed = revision;
+		const schema = host.schema?.();
+		const config = options;
+		const parsed = parseEditorValue(column, editor.raw);
+		const result = parsed.ok ? checks(editor, column, parsed.value) : [editingIssue({
+			kind: "cell",
+			address: editor.address
+		}, parsed.code, parsed.message, "parse")];
+		if (!live || editor !== active || observed !== revision || schema !== host.schema?.() || config !== options) return;
+		editor.issues = Object.freeze([...result]);
+		signalChange("validation");
+	}
+	function find(publication) {
+		if (transaction?.request.publicationToken === publication.token) return transaction;
+		for (const tx of guarded.values()) if (tx.request.publicationToken === publication.token) return tx;
+	}
+	function publish(publication) {
+		if (!live || host.blocked?.() || locked && !allowPublication || publication?.kind !== "local" || !Array.isArray(publication.data) || descriptors.has(publication) || !find(publication)) return false;
+		descriptors.add(publication);
+		if (locked) {
+			allowPublication = false;
+			try {
+				return host.adopt(publication);
+			} catch {
+				return false;
+			} finally {
+				allowPublication = true;
+			}
+		}
+		return transact(false, () => {
+			try {
+				return host.adopt(publication);
+			} catch {
+				return false;
+			}
+		});
+	}
+	function adopted(publication) {
+		if (!live) return;
+		const before = locked;
+		locked = true;
+		try {
+			const latest = ++revision;
+			const tagged = publication && find(publication);
+			const transactions = transaction ? [transaction, ...guarded.values()] : guarded.values();
+			for (const tx of transactions) {
+				if (!current(tx) || latest !== revision) return;
+				const { address } = tx.request.changes[0];
+				const evidence = {
+					tagged: tagged === tx,
+					revision: latest,
+					value: void 0
+				};
+				try {
+					const column = host.column(address.columnKey);
+					const row = host.row(address.rowKey);
+					evidence.sourceKnown = row !== void 0;
+					if (!compatible(tx.column, column)) evidence.cause = "schema-changed";
+					else if (!row) evidence.cause = "row-missing";
+					else if (evidence.tagged) {
+						const value = readValue(tx.column, row, address.columnKey);
+						if (isEditScalar(value)) evidence.value = value;
+						else evidence.cause = "publication-mismatch";
+					}
+				} catch {
+					evidence.cause = "publication-mismatch";
+				}
+				if (!current(tx) || latest !== revision) return;
+				tx.evidence = evidence;
+				verify(tx);
+			}
+			if (latest === revision) {
+				recheck();
+				revalidate();
+			}
+		} finally {
+			locked = before;
+		}
+	}
+	function releaseReconciliation(tx, result) {
+		const reconcile = tx.reconciliation;
+		if (!reconcile) return;
+		tx.reconciliation = void 0;
+		clock.clear(reconcile.timer);
+		reconcile.settle(result);
+	}
+	function recover(command) {
+		return transact(Promise.resolve(unavailable), () => {
+			const tx = transaction?.request.transactionId === command.transactionId ? transaction : [...guarded.values()].find((entry) => entry.request.transactionId === command.transactionId);
+			if (!tx) return Promise.resolve(unavailable);
+			if (tx.phase === "saving") return Promise.resolve(status(tx));
+			if (command.action === "abandon") {
+				if (tx.phase === "abandoned") return Promise.resolve(status(tx));
+				const reconciliation = tx.reconciliation;
+				releaseReconciliation(tx, {
+					status: "superseded",
+					attemptId: tx.request.attemptId
+				});
+				disarm(tx);
+				tx.phase = "abandoned";
+				tx.freshAfter = revision;
+				guarded.set(affectedKey(tx), tx);
+				transaction = void 0;
+				const result = status(tx);
+				end("cancelled");
+				reconciliation?.abort.abort();
+				emit({
+					type: "abandon",
+					recovery: recovery(tx),
+					changes: tx.request.changes
+				});
+				return Promise.resolve(result);
+			}
+			if (command.action !== "reconcile" || !tx.options.onReconcile || tx.reconciliation) return Promise.resolve(status(tx));
+			if (tx.outcome !== "accepted") tx.freshAfter = revision;
+			const abort = new AbortController();
+			let settle;
+			const promise = new Promise((resolve) => {
+				settle = resolve;
+			});
+			const deadline = () => transact(void 0, () => {
+				if (!current(tx) || tx.reconciliation?.abort !== abort) return;
+				clock.clear(tx.reconciliation.timer);
+				tx.reconciliation = void 0;
+				const alreadyFailed = tx.phase === "recovery" && tx.cause === "reload-failed";
+				enterRecovery(tx, "reload-failed");
+				if (alreadyFailed) notifyRecovery(tx);
+				abort.abort();
+				settle(status(tx));
+			});
+			tx.reconciliation = {
+				abort,
+				settle,
+				timer: clock.set(deadline, dispatchDeadline)
+			};
+			notifyRecovery(tx);
+			if (!current(tx)) return promise;
+			const complete = (result, failed = false) => transact(void 0, () => {
+				if (!current(tx) || tx.reconciliation?.abort !== abort) return;
+				if (failed) enterRecovery(tx, "reload-failed");
+				else if (result !== void 0) outcome(tx, result, true);
+				else verify(tx);
+				if (!current(tx)) return;
+				releaseReconciliation(tx, status(tx));
+				notifyRecovery(tx);
+			});
+			allowPublication = true;
+			try {
+				Promise.resolve(tx.options.onReconcile({
+					...tx.request,
+					signal: abort.signal,
+					recovery: recovery(tx)
+				})).then(complete, () => complete(void 0, true));
+			} catch {
+				queueMicrotask(() => complete(void 0, true));
+			} finally {
+				allowPublication = false;
+			}
+			return promise;
+		});
+	}
+	return {
+		getState,
+		start,
+		beginEdit: (address) => start(address, "api"),
+		canStart: (address, column) => transact(false, () => {
+			if (guarded.has(address.rowKey)) return false;
+			try {
+				const target = resolve(address, void 0, column);
+				return !!target?.column.visible && target.eligible;
+			} catch {
+				return false;
+			}
+		}),
+		setInput,
+		present: () => live ? active : null,
+		configure(next) {
+			const previousRules = options.rowValidators;
+			if (!Object.is(options.scopeKey, next.scopeKey)) {
+				this.dispose();
+				return;
+			}
+			const rulesChanged = !sameRowRules(previousRules, next.rowValidators);
+			if (!rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit && options.onReconcile === next.onReconcile) return;
+			options = captureOptions(next);
+			this.recheck();
+			if (rulesChanged) transact(void 0, revalidate);
+		},
+		recheck() {
+			transact(void 0, () => {
+				recheck();
+				if (transaction) verify(transaction);
+			});
+		},
+		adopted,
+		publish,
+		recover,
+		commitEdit: commit,
+		resumeEdit: () => transact(false, () => {
+			if (!active?.suspended || transaction && transaction.phase !== "saving" || !host.displayed(active.address)) return false;
+			if (!host.column(active.address.columnKey)?.visible || active.conflict) return false;
+			active.suspended = false;
+			signalChange();
+			return live;
+		}),
+		suspend: () => transact(false, () => !!active && suspendEditor(active)),
+		cancelEdit: () => transact(false, () => {
+			if (!active || transaction) return false;
+			end("cancelled");
+			return true;
+		}),
+		getPendingChanges: () => active?.proposed === void 0 ? empty : Object.freeze([change(active, active.proposed)]),
+		revertChange: (address) => transact(false, () => {
+			if (!active || transaction || !sameEditAddress(address, active.address)) return false;
+			end("cancelled");
+			return true;
+		}),
+		resolveConflict: (address, action) => transact(false, () => {
+			if (!active?.conflict || transaction || !sameEditAddress(address, active.address)) return false;
+			if (action === "discard") {
+				end("cancelled");
+				return true;
+			}
+			if (action !== "rebase") return false;
+			const editor = active;
+			const observed = revision;
+			try {
+				const latest = resolve(editor.address, editor.raw);
+				if (!latest?.eligible || !compatible(editor.column, latest.column)) return false;
+				const version = options.rowVersion?.(latest.row);
+				if (!live || active !== editor || observed !== revision) return false;
+				editor.original = latest.original;
+				editor.rowVersion = version;
+				editor.conflict = void 0;
+				editor.issues = empty;
+				retry = void 0;
+				signalChange();
+				return true;
+			} catch {
+				return false;
+			}
+		}),
+		dispose() {
+			if (!live) return;
+			live = false;
+			active = null;
+			const transactions = transaction ? [transaction, ...guarded.values()] : [...guarded.values()];
+			transaction = void 0;
+			guarded.clear();
+			for (const tx of transactions) {
+				disarm(tx);
+				const result = {
+					status: "superseded",
+					attemptId: tx.request.attemptId
+				};
+				const reconciliation = tx.reconciliation;
+				releaseReconciliation(tx, result);
+				tx.settle(result);
+				tx.abort.abort();
+				reconciliation?.abort.abort();
+			}
+		}
+	};
+}
+//#endregion
 //#region ../grid-renderer/dist/utils/math.js
 function clamp(value, min, max) {
 	return Math.min(Math.max(value, min), max);
@@ -1711,6 +2791,633 @@ function calculateDisplayLayout({ totalSize, displaySize, virtualOffsetTop, visi
 		displayScale,
 		displayOffsetTop: Math.min(virtualOffsetTop * displayScale, Math.max(0, displaySize - visibleSize)),
 		displayBottomPadding: bottomPadding * displayScale
+	};
+}
+//#endregion
+//#region ../grid-web/dist/editing/builtInEditor.js
+var booleanOptions = [
+	{
+		value: null,
+		label: "No value"
+	},
+	{
+		value: true,
+		label: "Checked"
+	},
+	{
+		value: false,
+		label: "Unchecked"
+	}
+];
+function picker(document, options, initial) {
+	const element = document.createElement("select");
+	let choices = [];
+	let previous;
+	function populate(next, raw) {
+		if (previous !== next) {
+			previous = next;
+			choices = next.filter((entry) => typeof entry?.label === "string" && isEditScalar(entry.value));
+			const unavailable = document.createElement("option");
+			unavailable.disabled = true;
+			unavailable.value = "unavailable";
+			unavailable.textContent = "Current value unavailable";
+			element.replaceChildren(unavailable);
+			for (const [index, choice] of choices.entries()) {
+				const option = document.createElement("option");
+				option.value = String(index);
+				option.textContent = choice.label;
+				element.append(option);
+			}
+		}
+		const index = choices.findIndex((choice) => Object.is(choice.value, raw));
+		const nextValue = index < 0 ? "unavailable" : String(index);
+		if (element.value !== nextValue) element.value = nextValue;
+	}
+	populate(options, initial);
+	return {
+		element,
+		read: () => choices[Number(element.value)]?.value,
+		setBusy: (busy) => {
+			element.setAttribute("aria-disabled", String(busy));
+		},
+		update: (editor, raw) => populate(editor.kind === "select" ? editor.options : booleanOptions, raw)
+	};
+}
+function createBuiltInControl(document, editor, raw) {
+	if (editor.kind === "select") return picker(document, editor.options, raw);
+	if (editor.kind === "checkbox" && editor.nullable) return picker(document, booleanOptions, raw);
+	const element = document.createElement("input");
+	element.autocomplete = "off";
+	if (editor.kind === "checkbox") {
+		element.type = "checkbox";
+		element.checked = raw === true;
+		return {
+			element,
+			read: () => element.checked,
+			setBusy: (busy) => {
+				element.setAttribute("aria-disabled", String(busy));
+			},
+			update: () => {}
+		};
+	}
+	element.type = "text";
+	if (editor.kind === "number") element.inputMode = "decimal";
+	if (editor.kind === "date") element.placeholder = "YYYY-MM-DD";
+	element.value = raw === null || raw === void 0 ? "" : String(raw);
+	return {
+		element,
+		read: () => element.value,
+		setBusy: (busy) => {
+			element.readOnly = busy;
+		},
+		update: () => {}
+	};
+}
+//#endregion
+//#region ../grid-web/dist/editing/inlineHost.js
+var editingStyles;
+var getEditingStyles = () => editingStyles ??= i$6`
+    .cell.editing-cell { position: relative; }
+    .cell.editing-cell > :not(.inline-editor) { visibility: hidden; }
+    .inline-editor {
+      position: absolute;
+      inset: 1px;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      background: var(--litgrid-color-surface);
+      color: var(--litgrid-color-text);
+    }
+    .inline-editor input, .inline-editor select {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      padding-inline: 0.4em;
+      font: inherit;
+      color: inherit;
+      background: inherit;
+      border: 2px solid var(--litgrid-color-accent);
+      border-radius: 2px;
+    }
+    .inline-editor [aria-invalid="true"] { border-style: dashed; }
+    .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
+    .inline-edit-preview { padding-inline: 12px; }
+    .inline-editing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4em;
+      align-items: center;
+      padding: .4em;
+      color: var(--litgrid-color-text);
+      background: var(--litgrid-color-surface);
+    }
+`;
+var cellSelector = ".cell[role=\"gridcell\"]";
+var focusSelector = "button, input, select, textarea, a[href], summary, [tabindex], [contenteditable=\"true\"]";
+var isFocusable = (element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert]") && element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible";
+function createInlineHost(surface, host, options) {
+	const { element } = surface;
+	const listeners = new AbortController();
+	let editor;
+	let preview;
+	let actions;
+	let removeStyles;
+	let issueCells;
+	let focusIntent;
+	let seeking = false;
+	let deferredCell;
+	let needsFocus = false;
+	let live = true;
+	let internalFocus = false;
+	let epoch = 0;
+	function ensureStyles() {
+		if (removeStyles) return;
+		const root = surface.root();
+		const styles = getEditingStyles();
+		const sheet = styles.styleSheet;
+		if (sheet) {
+			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+			removeStyles = () => {
+				root.adoptedStyleSheets = root.adoptedStyleSheets.filter((item) => item !== sheet);
+			};
+			return;
+		}
+		const style = element.ownerDocument.createElement("style");
+		style.setAttribute("data-litgrid-editor", "");
+		style.textContent = styles.cssText;
+		const nonce = globalThis.litNonce;
+		if (nonce !== void 0) style.nonce = nonce;
+		root.append(style);
+		removeStyles = () => style.remove();
+	}
+	function focus(target) {
+		internalFocus = true;
+		try {
+			target?.focus({ preventScroll: true });
+		} finally {
+			internalFocus = false;
+		}
+	}
+	function removeEditor() {
+		if (!editor) return;
+		const previous = editor;
+		editor = void 0;
+		previous.cell.classList.remove("editing-cell");
+		previous.listeners.abort();
+		previous.container.remove();
+	}
+	function removePreview() {
+		if (!preview) return;
+		const previous = preview;
+		preview = void 0;
+		D(A, previous.container);
+		previous.cell.classList.remove("editing-cell");
+		previous.container.remove();
+	}
+	function editorKey(event) {
+		if (!editor || event.target !== editor.input) return;
+		event.stopPropagation();
+		if (event.defaultPrevented || event.isComposing || editor.composing || event.keyCode === 229) return;
+		if (editor.busy) {
+			if (event.key !== "Tab") event.preventDefault();
+			return;
+		}
+		if (editor.input instanceof HTMLSelectElement && (event.key === "Enter" || event.key === "Escape") && !event.ctrlKey && !event.metaKey) return;
+		if (event.key === "Escape" || editor.input instanceof HTMLSelectElement && event.key === "Delete" && (event.ctrlKey || event.metaKey)) {
+			event.preventDefault();
+			const { address } = editor;
+			if (controller.cancelEdit()) focus(surface.cell(address) ?? surface.viewport());
+		} else if (event.key === "Enter" || event.key === "Tab") {
+			event.preventDefault();
+			commit(event.key === "Enter" ? 0 : event.shiftKey ? -1 : 1);
+		}
+	}
+	function mount(cell, state) {
+		ensureStyles();
+		removePreview();
+		removeEditor();
+		const container = element.ownerDocument.createElement("span");
+		container.className = "inline-editor";
+		const control = createBuiltInControl(element.ownerDocument, host.column(state.address.columnKey) ?? state.column, state.raw);
+		const input = control.element;
+		input.setAttribute("aria-label", surface.label(state.address));
+		if (input instanceof HTMLSelectElement) input.setAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter Control+Delete Meta+Delete");
+		const mounted = {
+			cell,
+			container,
+			input,
+			control,
+			address: state.address,
+			composing: false,
+			busy: false,
+			listeners: new AbortController()
+		};
+		editor = mounted;
+		const signal = mounted.listeners.signal;
+		input.addEventListener(input instanceof HTMLSelectElement ? "change" : "input", () => {
+			if (editor === mounted) controller.setInput(control.read());
+		}, { signal });
+		input.addEventListener("pointerdown", (event) => {
+			event.stopPropagation();
+			if (input.getAttribute("aria-disabled") === "true") event.preventDefault();
+		}, { signal });
+		input.addEventListener("mousedown", (event) => event.stopPropagation(), { signal });
+		input.addEventListener("click", (event) => {
+			event.stopPropagation();
+			if (input.getAttribute("aria-disabled") === "true") event.preventDefault();
+		}, { signal });
+		input.addEventListener("keydown", (event) => {
+			if (event instanceof KeyboardEvent) editorKey(event);
+		}, { signal });
+		input.addEventListener("compositionstart", () => {
+			mounted.composing = true;
+		}, { signal });
+		input.addEventListener("compositionend", () => {
+			mounted.composing = false;
+		}, { signal });
+		container.append(input);
+		cell.classList.add("editing-cell");
+		cell.prepend(container);
+	}
+	function refreshActions() {
+		const state = controller.getState();
+		const open = state.active;
+		if (!!!(state.issues.length || state.recovery.length || state.phase === "conflicted" || open?.suspended)) {
+			actions?.remove();
+			actions = void 0;
+			return;
+		}
+		if (!actions) {
+			ensureStyles();
+			actions = element.ownerDocument.createElement("div");
+			actions.className = "inline-editing-actions";
+			actions.setAttribute("role", "group");
+			actions.setAttribute("aria-label", "Editing actions");
+			surface.root().append(actions);
+		}
+		const signature = JSON.stringify([
+			state.phase,
+			open,
+			state.issues,
+			state.recovery.map(({ transactionId, phase, cause, reconciling }) => [
+				transactionId,
+				phase,
+				cause,
+				reconciling
+			])
+		]);
+		if (actions.dataset.signature === signature) return;
+		actions.dataset.signature = signature;
+		const ownsFocus = actions.contains(surface.root().activeElement);
+		actions.replaceChildren();
+		const description = element.ownerDocument.createElement("span");
+		description.id = "litgrid-editing-message";
+		description.setAttribute("role", "status");
+		description.textContent = state.issues.map((item) => item.message).join(" ") || (state.phase === "conflicted" ? "The authoritative cell changed." : state.recovery.length ? "This edit needs authoritative confirmation." : "Editing is suspended.");
+		actions.append(description);
+		const button = (label, handler) => {
+			const control = element.ownerDocument.createElement("button");
+			control.type = "button";
+			control.textContent = label;
+			control.onclick = handler;
+			actions.append(control);
+		};
+		if (open && state.phase === "conflicted") button("Rebase edit", () => {
+			if (controller.resolveConflict(open.address, "rebase")) resume();
+		});
+		else if (open?.suspended && !state.recovery.some((item) => item.phase !== "abandoned")) button("Resume editing", () => {
+			resume();
+		});
+		if (open && ["editing", "conflicted"].includes(state.phase)) button("Cancel edit", () => {
+			if (controller.cancelEdit()) focus(surface.cell(open.address) ?? surface.viewport());
+		});
+		for (const pending of state.recovery) {
+			button(`Reconcile row ${pending.affectedRows[0]}`, () => {
+				controller.recover({
+					transactionId: pending.transactionId,
+					action: "reconcile"
+				});
+			});
+			if (pending.phase !== "abandoned") button("Abandon edit", () => {
+				controller.recover({
+					transactionId: pending.transactionId,
+					action: "abandon"
+				});
+			});
+		}
+		if (ownsFocus) focus(actions.querySelector("button"));
+	}
+	function sync(afterRender = false) {
+		if (!live || !element.isConnected) return;
+		if (afterRender && deferredCell && deferredCell.epoch === epoch) {
+			const target = surface.cell(deferredCell.address);
+			if (target) {
+				const { address } = deferredCell;
+				deferredCell = void 0;
+				surface.anchor(address);
+				focus(target);
+			}
+		}
+		const state = controller.present();
+		const cell = state && surface.cell(state.address);
+		if (afterRender && state && !state.suspended && !cell && !needsFocus) {
+			controller.suspend();
+			return;
+		}
+		const gridOwned = editor && surface.root().activeElement === editor.input;
+		if (!state || state.suspended || !cell || editor && (editor.cell !== cell || editor.container.parentNode !== cell)) removeEditor();
+		if (state && cell && !state.suspended && (!surface.pending() || afterRender)) {
+			if (!editor) mount(cell, state);
+			if (editor) {
+				const phase = controller.getState().phase;
+				editor.control.update(host.column(state.address.columnKey) ?? state.column, state.raw);
+				editor.busy = phase !== "editing" && phase !== "conflicted";
+				editor.control.setBusy(editor.busy);
+				editor.input.setAttribute("aria-invalid", String(!!state.issues.length));
+				if (state.issues.length) editor.input.setAttribute("aria-describedby", "litgrid-editing-message");
+				else editor.input.removeAttribute("aria-describedby");
+				if (needsFocus || gridOwned) {
+					if (needsFocus) surface.anchor(state.address);
+					needsFocus = false;
+					if (!internalFocus && surface.root().activeElement !== editor.input) focus(editor.input);
+				}
+			}
+		} else if (!surface.pending() || afterRender) {
+			if (preview && (!cell || preview.cell !== cell || preview.container.parentNode !== cell || state?.proposed === void 0)) removePreview();
+			if (state && cell && state.proposed !== void 0) {
+				const value = state.proposed;
+				const source = surface.previewSource(state.address);
+				if (source && (!preview || !Object.is(preview.value, value) || preview.source.row !== source.row || preview.source.rowIndex !== source.rowIndex || preview.source.render !== source.render || preview.source.adoption !== source.adoption || preview.source.rowEpoch !== source.rowEpoch)) {
+					const container = preview?.container ?? element.ownerDocument.createElement("span");
+					container.className = "inline-editor inline-edit-preview";
+					if (!preview) cell.prepend(container);
+					cell.classList.add("editing-cell");
+					const next = preview = {
+						cell,
+						container,
+						value,
+						source
+					};
+					const content = source.render ? source.render(value, source.row, source.rowIndex) : surface.formatPreview(value);
+					if (live && preview === next && container.parentNode === cell) D(content, container);
+				}
+			}
+		}
+		let invalid;
+		if (state?.issues.length) {
+			invalid = /* @__PURE__ */ new Set();
+			if (cell) invalid.add(cell);
+			for (const issue of state.issues) if (issue.target.kind === "cell") {
+				const target = surface.cell(issue.target.address);
+				if (target) invalid.add(target);
+			}
+		}
+		for (const previous of issueCells ?? []) if (!invalid?.has(previous)) {
+			previous.removeAttribute("aria-invalid");
+			previous.removeAttribute("aria-describedby");
+		}
+		for (const target of invalid ?? []) if (!issueCells?.has(target)) {
+			target.setAttribute("aria-invalid", "true");
+			target.setAttribute("aria-describedby", "litgrid-editing-message");
+		}
+		issueCells = invalid;
+		if (!editor && gridOwned) focus(surface.viewport());
+		if (!afterRender) refreshActions();
+	}
+	function findTabTarget(direction) {
+		const root = surface.root();
+		const viewport = surface.viewport();
+		const local = Array.from(root.querySelectorAll(focusSelector)).filter((target) => isFocusable(target) && (target === viewport || !viewport?.contains(target)));
+		const index = viewport ? local.indexOf(viewport) : -1;
+		if (index >= 0 && local[index + direction]) return local[index + direction];
+		const outer = element.getRootNode();
+		const candidates = Array.from(outer.querySelectorAll(focusSelector)).filter((target) => target !== element && !element.contains(target) && isFocusable(target) && !!(element.compareDocumentPosition(target) & (direction === 1 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING)));
+		return direction === 1 ? candidates[0] : candidates.at(-1);
+	}
+	async function restore(intent, result) {
+		await surface.updated();
+		const current = () => live && epoch === intent.epoch && focusIntent === intent;
+		if (!current() || intent.restoring) return;
+		if (!surface.root().activeElement && !element.matches(":focus-within") && element.ownerDocument.activeElement !== element.ownerDocument.body) return;
+		if (result.status === "saving" || result.status === "awaiting-publication" || result.status === "recovery") {
+			if (result.status === "recovery" && !editor) focus(actions?.querySelector("button") ?? surface.viewport());
+			return;
+		}
+		if (result.status !== "committed" && result.status !== "no-changes") {
+			focusIntent = void 0;
+			if (editor) focus(editor.input);
+			else focus(actions?.querySelector("button") ?? surface.viewport());
+			return;
+		}
+		intent.restoring = true;
+		const displayed = surface.displayed(intent.address);
+		const address = displayed ? intent.direction ? await surface.adjacent(intent.address, intent.direction, current) : intent.address : intent.next;
+		if (!current()) return;
+		focusIntent = void 0;
+		internalFocus = true;
+		try {
+			if (address && surface.focusCell(address, true)) {
+				if (!surface.cell(address)) {
+					const deferred = {
+						address,
+						epoch: intent.epoch
+					};
+					deferredCell = deferred;
+					requestAnimationFrame(() => requestAnimationFrame(() => {
+						if (!live || deferredCell !== deferred || epoch !== deferred.epoch) return;
+						deferredCell = void 0;
+						focus(surface.cell(address) ?? surface.viewport());
+					}));
+				}
+				return;
+			}
+			if (intent.direction && displayed && address !== null) findTabTarget(intent.direction)?.focus();
+			else surface.viewport()?.focus({ preventScroll: true });
+		} finally {
+			internalFocus = false;
+		}
+	}
+	function notify(event) {
+		if (event.type === "start") {
+			epoch++;
+			focusIntent = void 0;
+			deferredCell = void 0;
+			needsFocus = true;
+			if (!surface.pending()) surface.anchor(event.address);
+		}
+		if (event.type === "end") needsFocus = false;
+		sync();
+		const intent = focusIntent;
+		if (intent && event.type === "commit" && "attemptId" in event.result) {
+			if (intent.attempt === event.result.attemptId || !intent.attempt && event.result.status === "committed" && !controller.present()) restore(intent, event.result);
+		}
+		element.dispatchEvent(new CustomEvent("grid-editing-change", {
+			detail: event,
+			bubbles: true,
+			composed: true
+		}));
+	}
+	const controller = createEditingController({
+		...host,
+		notify
+	}, options);
+	function commit(direction = 0) {
+		const state = controller.present();
+		if (seeking) return Promise.resolve({ status: "unavailable" });
+		if (!state || focusIntent && [
+			"saving",
+			"awaiting-publication",
+			"recovery"
+		].includes(controller.getState().phase)) return controller.commitEdit();
+		const intent = {
+			address: state.address,
+			direction,
+			epoch
+		};
+		focusIntent = intent;
+		const raw = state.raw;
+		const current = () => live && controller.present() === state && Object.is(state.raw, raw) && focusIntent === intent && epoch === intent.epoch;
+		const dispatch = (next) => {
+			if (next === null || !current()) {
+				if (focusIntent === intent) focusIntent = void 0;
+				return Promise.resolve({ status: "unavailable" });
+			}
+			intent.next = next;
+			return controller.commitEdit().then((result) => {
+				if ("recovery" in result) intent.attempt = result.recovery.attemptId;
+				if ("attemptId" in result) intent.attempt = result.attemptId;
+				restore(intent, result);
+				return result;
+			});
+		};
+		if (!direction) return dispatch();
+		const next = surface.adjacent(state.address, direction, current);
+		if (!(next instanceof Promise)) return dispatch(next);
+		seeking = true;
+		return next.then((address) => {
+			seeking = false;
+			return dispatch(address);
+		}, () => {
+			seeking = false;
+			return dispatch(null);
+		});
+	}
+	function start(address, reason) {
+		if (!controller.start(address, reason)) return false;
+		if (needsFocus) surface.focusCell(address, true);
+		return true;
+	}
+	function resume() {
+		const state = controller.present();
+		if (!state?.suspended) return false;
+		needsFocus = true;
+		if (!controller.resumeEdit()) {
+			needsFocus = false;
+			return false;
+		}
+		if (needsFocus) surface.focusCell(state.address, true);
+		return true;
+	}
+	function captureCell(event) {
+		for (const target of event.composedPath()) {
+			if (target === element) break;
+			if (target instanceof Element) {
+				if (target.matches(cellSelector)) return surface.address(target);
+				if (target.matches(focusSelector)) return void 0;
+			}
+		}
+	}
+	const signal = listeners.signal;
+	element.addEventListener("dblclick", (event) => {
+		if (event.defaultPrevented) return;
+		const address = captureCell(event);
+		if (address && start(address, "double-click")) {
+			event.preventDefault();
+			event.stopPropagation();
+		}
+	}, {
+		capture: true,
+		signal
+	});
+	element.addEventListener("keydown", (event) => {
+		if (event.defaultPrevented || event.isComposing || event.key !== "F2") return;
+		const address = captureCell(event) ?? (event.composedPath()[0] === surface.viewport() ? surface.activeAddress() : void 0);
+		if (address && start(address, "keyboard")) {
+			event.preventDefault();
+			event.stopPropagation();
+		}
+	}, {
+		capture: true,
+		signal
+	});
+	const intentChanged = (event) => {
+		if (internalFocus || event.composedPath()[0] === editor?.input || actions && event.composedPath().includes(actions)) return;
+		epoch++;
+		focusIntent = void 0;
+		deferredCell = void 0;
+		if (event.type === "focusin" && editor) controller.suspend();
+	};
+	element.ownerDocument.addEventListener("focusin", intentChanged, {
+		capture: true,
+		signal
+	});
+	element.ownerDocument.addEventListener("pointerdown", intentChanged, {
+		capture: true,
+		signal
+	});
+	element.addEventListener("keydown", (event) => {
+		if ([
+			"Tab",
+			"Home",
+			"End",
+			"PageUp",
+			"PageDown",
+			"ArrowUp",
+			"ArrowDown",
+			"ArrowLeft",
+			"ArrowRight"
+		].includes(event.key)) intentChanged(event);
+	}, {
+		capture: true,
+		signal
+	});
+	element.addEventListener("focusout", () => queueMicrotask(() => {
+		if (live && editor && surface.root().activeElement !== editor.input) controller.suspend();
+	}), { signal });
+	return {
+		api: Object.freeze({
+			getState: controller.getState,
+			beginEdit: (address) => start(address, "api"),
+			resumeEdit: resume,
+			cancelEdit: controller.cancelEdit,
+			commitEdit: () => commit(),
+			publish: controller.publish,
+			recover: controller.recover,
+			getPendingChanges: controller.getPendingChanges,
+			revertChange: controller.revertChange,
+			resolveConflict: controller.resolveConflict
+		}),
+		controller,
+		sync,
+		dispose() {
+			live = false;
+			listeners.abort();
+			focusIntent = void 0;
+			deferredCell = void 0;
+			removeEditor();
+			removePreview();
+			for (const target of issueCells ?? []) {
+				target.removeAttribute("aria-invalid");
+				target.removeAttribute("aria-describedby");
+			}
+			issueCells = void 0;
+			actions?.remove();
+			actions = void 0;
+			removeStyles?.();
+			removeStyles = void 0;
+			controller.dispose();
+		}
 	};
 }
 //#endregion
@@ -1982,6 +3689,218 @@ var FILTER_OPERATORS = [
 var DataGrid = class DataGrid extends i$3 {
 	static {
 		this.nextInstanceId = 0;
+	}
+	get editing() {
+		return this.editingState?.options;
+	}
+	set editing(next) {
+		const state = this.editingState;
+		if (next?.mode !== "inline" || typeof next.onCommit !== "function") {
+			if (!state?.options) return;
+			state.options = void 0;
+			if (!state.adopting) this.editingState = void 0;
+			this.retireEditing(state);
+			return;
+		}
+		if (!state) this.editingState = {
+			options: next,
+			needsData: false,
+			boundary: 0,
+			schema: 0,
+			adoption: 0,
+			adopting: 0
+		};
+		else {
+			const changedScope = !!state.options && !Object.is(state.options.scopeKey, next.scopeKey);
+			state.options = next;
+			if (changedScope) {
+				state.needsData = true;
+				this.retireEditing(state);
+			} else this.inlineHost?.controller.configure(next);
+		}
+		this.getInlineHost();
+	}
+	getEditing() {
+		return this.getInlineHost()?.api ?? null;
+	}
+	retireEditing(state = this.editingState) {
+		const previous = this.inlineHost;
+		this.inlineHost = void 0;
+		if (state) {
+			state.view = void 0;
+			state.boundary++;
+		}
+		previous?.dispose();
+	}
+	finishEditingAdoption(state) {
+		if (--state.adopting === 0 && !state.options && this.editingState === state) this.editingState = void 0;
+	}
+	columnForEdit(key) {
+		if (key === this.engine.getConfig().selection.rowKey) return void 0;
+		const index = this.sourceColumnDefs.findIndex((column) => column.key === key);
+		if (index < 0 || this.sourceColumnDefs.some((column, other) => index !== other && column.key === key)) return void 0;
+		const column = this.sourceColumnDefs[index];
+		const edit = column.edit;
+		if (!edit || column.accessor && !edit.read) return void 0;
+		return {
+			...edit,
+			...edit.editor ?? { kind: "text" },
+			visible: !this.hiddenColumnKeys.has(key)
+		};
+	}
+	editAddress(rowIndex, columnKey) {
+		const row = this.engine.getRows()[rowIndex];
+		const property = this.engine.getConfig().selection.rowKey;
+		if (property === void 0 || columnKey === void 0 || !row || typeof row !== "object") return void 0;
+		const rowKey = Reflect.get(row, property);
+		if (typeof rowKey !== "string" && typeof rowKey !== "number" || this.engine.getDisplayedRowIndexForKey(rowKey) !== rowIndex) return void 0;
+		return {
+			rowKey,
+			columnKey
+		};
+	}
+	locateEdit(address) {
+		const rowIndex = this.engine.getDisplayedRowIndexForKey(address.rowKey);
+		const columnIndex = this.getVisibleColumns().findIndex((column) => column.key === address.columnKey);
+		return rowIndex === void 0 || columnIndex < 0 ? void 0 : {
+			rowIndex,
+			columnIndex
+		};
+	}
+	editCellAt(rowIndex, columnIndex) {
+		return this.renderRoot?.querySelector(`[role="gridcell"][data-row-index="${rowIndex}"][data-column-index="${columnIndex}"]`) ?? null;
+	}
+	editCell(address) {
+		const rowIndex = this.engine.getDisplayedRowIndexForKey(address.rowKey);
+		if (rowIndex === void 0 || rowIndex < this.renderedRowStart || rowIndex >= this.renderedRowEnd) return null;
+		const columnIndex = this.getVisibleColumns().findIndex((column) => column.key === address.columnKey);
+		if (columnIndex < this.renderedColumnStart || columnIndex >= this.columnVirtualizer.getState().endIndex) return null;
+		return this.editCellAt(rowIndex, columnIndex);
+	}
+	focusEditingCell(address, reveal, focus = true) {
+		const position = this.locateEdit(address);
+		if (!position) return false;
+		const cell = this.editCellAt(position.rowIndex, position.columnIndex);
+		const old = this.activeCell;
+		if (!cell && !reveal) return false;
+		this.activeCell = position;
+		if (cell) {
+			const previous = old && this.editCellAt(old.rowIndex, old.columnIndex);
+			previous?.classList.remove("cell-active");
+			if (previous) previous.tabIndex = -1;
+			cell.tabIndex = 0;
+			cell.classList.add("cell-active");
+			this.renderedActiveCellId = cell.id;
+			this.viewportElement?.setAttribute("aria-activedescendant", cell.id);
+			if (focus) cell.focus({ preventScroll: true });
+		} else {
+			this.scrollActiveCellIntoView();
+			this.requestUpdate();
+		}
+		return true;
+	}
+	nextEditAddress(address, direction, current = () => true) {
+		const start = this.locateEdit(address);
+		const host = this.inlineHost;
+		const editing = this.editingState;
+		if (!start || !host || !editing) return void 0;
+		const eligible = this.getVisibleColumns().flatMap(({ key }, index) => {
+			const column = this.columnForEdit(key);
+			return column?.editable ? [{
+				key,
+				index,
+				column
+			}] : [];
+		});
+		if (!eligible.length) return void 0;
+		if (direction === -1) eligible.reverse();
+		const rows = this.engine.getRows();
+		const rowKeyProperty = this.engine.getConfig().selection.rowKey;
+		const { schema, adoption } = editing;
+		const columnOrder = this.columnDefs;
+		const schedule = globalThis.scheduler;
+		const valid = () => current() && this.inlineHost === host && this.engine.getRows() === rows && editing.schema === schema && editing.adoption === adoption && this.columnDefs === columnOrder;
+		let rowIndex = start.rowIndex;
+		let columnIndex = 0;
+		const search = () => {
+			if (!valid()) return null;
+			const deadline = performance.now() + 4;
+			let probes = 0;
+			while (rowIndex >= 0 && rowIndex < rows.length) {
+				if (++probes % 32 === 0) {
+					if (!valid()) return null;
+					if (performance.now() >= deadline) return (schedule?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0))).then(search);
+				}
+				const entry = eligible[columnIndex];
+				const candidateRow = rowIndex;
+				if (++columnIndex === eligible.length) {
+					columnIndex = 0;
+					rowIndex += direction;
+				}
+				if (candidateRow === start.rowIndex && (entry.index - start.columnIndex) * direction <= 0) continue;
+				if (this.hiddenColumnKeys.has(entry.key)) continue;
+				const row = rows[candidateRow];
+				const rowKey = row && typeof row === "object" ? Reflect.get(row, rowKeyProperty) : void 0;
+				if (typeof rowKey !== "string" && typeof rowKey !== "number") continue;
+				const next = {
+					rowKey,
+					columnKey: entry.key
+				};
+				if (host.controller.canStart(next, entry.column) && this.engine.getDisplayedRowIndexForKey(rowKey) === candidateRow) return valid() ? next : null;
+			}
+		};
+		return search();
+	}
+	getInlineHost() {
+		const editing = this.editingState;
+		if (!editing?.options || !this.isConnected || editing.needsData || editing.adopting) return void 0;
+		const options = editing.options;
+		const config = this.engine.getConfig();
+		if (config.queryMode !== "local" || config.selection.rowKey === void 0 || !this.sourceColumnDefs.length) return void 0;
+		if (this.inlineHost) return this.inlineHost;
+		const row = (key) => readGridEditingRow(this.engine, key);
+		const address = (rowIndex, columnIndex) => this.editAddress(rowIndex, this.getVisibleColumns()[columnIndex]?.key);
+		return this.inlineHost = createInlineHost({
+			element: this,
+			root: () => this.renderRoot,
+			address: (cell) => address(Number(cell.dataset.rowIndex), Number(cell.dataset.columnIndex)),
+			activeAddress: () => this.activeCell ? address(this.activeCell.rowIndex, this.activeCell.columnIndex) : void 0,
+			cell: (target) => this.editCell(target),
+			displayed: (target) => this.locateEdit(target) !== void 0,
+			pending: () => this.isUpdatePending,
+			adjacent: (target, direction, current) => this.nextEditAddress(target, direction, current),
+			focusCell: (target, reveal) => this.focusEditingCell(target, reveal),
+			anchor: (target) => this.focusEditingCell(target, false, false),
+			label: (target) => `${this.getColumnLabel(target.columnKey)}, row ${String(target.rowKey)}`,
+			previewSource: (target) => {
+				const position = this.locateEdit(target);
+				const column = position && this.getVisibleColumns()[position.columnIndex];
+				return position && {
+					rowIndex: position.rowIndex,
+					row: row(target.rowKey),
+					render: column?.render,
+					adoption: editing.adoption,
+					rowEpoch: this.targetedRowEpochs.get(position.rowIndex)
+				};
+			},
+			formatPreview: (value) => this.formatCellValue(value),
+			viewport: () => this.renderRoot?.querySelector(".viewport") ?? null,
+			updated: () => this.updateComplete
+		}, {
+			row,
+			column: (key) => this.columnForEdit(key),
+			hasColumn: (key) => this.sourceColumnDefs.some((column) => column.key === key),
+			read: (source, key) => {
+				const column = this.sourceColumnDefs.find((column) => column.key === key);
+				if (column?.edit?.read) return column.edit.read(source);
+				if (column?.accessor) throw TypeError("Computed validation dependencies need an explicit read");
+				return Reflect.get(source, key);
+			},
+			displayed: (target) => !editing.adopting && this.locateEdit(target) !== void 0,
+			blocked: () => editing.adopting > 0,
+			schema: () => editing.schema,
+			adopt: (publication) => this.adoptLocalData(publication.data, publication)
+		}, options);
 	}
 	requestUpdate(...args) {
 		this.completeRowRenderEpoch = (this.completeRowRenderEpoch ?? 0) + 1;
@@ -2807,13 +4726,30 @@ var DataGrid = class DataGrid extends i$3 {
       `
 		];
 	}
-	firstUpdated() {
-		this.updateScrollbarWidth();
-	}
+	firstUpdated() {}
 	willUpdate() {
 		this.reconcileHeaderMenuCapabilities();
 	}
 	updated() {
+		const editing = this.editingState;
+		if (editing) {
+			const host = this.getInlineHost();
+			const editor = host?.controller.present();
+			if (host && editor) {
+				const rows = this.engine.getRows();
+				const { schema, view } = editing;
+				const visible = !this.hiddenColumnKeys.has(editor.address.columnKey);
+				if (!view || view.rows !== rows || view.schema !== schema || view.visible !== visible) {
+					editing.view = {
+						rows,
+						schema,
+						visible
+					};
+					host.controller.recheck();
+				}
+			} else editing.view = void 0;
+			host?.sync(true);
+		}
 		const paginationTarget = this.paginationFocusTarget;
 		this.paginationFocusTarget = null;
 		if (paginationTarget?.isConnected && paginationTarget.disabled) this.renderRoot.querySelector(".pagination button:not([disabled]), .pagination select")?.focus();
@@ -2833,6 +4769,7 @@ var DataGrid = class DataGrid extends i$3 {
 		} catch (e) {}
 	}
 	disconnectedCallback() {
+		if (this.inlineHost) this.retireEditing();
 		this.stopColumnResize();
 		this.stopRowResize();
 		this.stopColumnReorder();
@@ -3056,6 +4993,7 @@ var DataGrid = class DataGrid extends i$3 {
 	setColumnVisible(columnKey, visible) {
 		if (!this.getResolvedColumns().some((column) => column.key === columnKey)) return;
 		if (this.isColumnVisible(columnKey) === visible) return;
+		if (this.editingState) this.editingState.schema++;
 		const activeColumnKey = this.activeCell ? this.getVisibleColumns()[this.activeCell.columnIndex]?.key : void 0;
 		if (visible) this.hiddenColumnKeys.delete(columnKey);
 		else this.hiddenColumnKeys.add(columnKey);
@@ -4191,17 +6129,34 @@ var DataGrid = class DataGrid extends i$3 {
     `;
 	}
 	set data(value) {
-		if (this.engine.getConfig().queryMode === "external") return;
+		this.adoptLocalData(value);
+	}
+	adoptLocalData(value, publication) {
+		const editing = this.editingState;
+		if (this.engine.getConfig().queryMode === "external" || publication && editing?.adopting) return false;
 		this.clearQuickSearchDebounce();
 		const inferred = this.captureInferredColumnState();
 		this.sourceRowCount = Array.isArray(value) ? value.length : 0;
-		this.engine.setData(value ?? []);
+		if (editing) {
+			const { boundary } = editing;
+			const adoption = ++editing.adoption;
+			editing.adopting++;
+			try {
+				this.engine.setData(value ?? []);
+			} finally {
+				this.finishEditingAdoption(editing);
+			}
+			if (this.editingState !== editing || adoption !== editing.adoption || boundary !== editing.boundary) return false;
+			editing.needsData = false;
+		} else this.engine.setData(value ?? []);
 		this.lastAdoptedLocalData = value ?? [];
 		this.reconcileInferredColumnState(inferred);
 		this.quickSearchDraft = this.engine.getQuickSearch();
 		this.clearBestFitWidths();
 		this.announceScreenReader(this.engine.getRowCount() === 0 ? "Grid is empty." : `${this.engine.getRowCount()} ${this.engine.getRowCount() === 1 ? "row" : "rows"} loaded.`);
 		this.requestUpdate();
+		if (editing && this.editingState === editing) this.getInlineHost()?.controller.adopted(publication);
+		return true;
 	}
 	/** Explicit same-source local synchronization, including sort/filter and identity. */
 	refreshData() {
@@ -4345,6 +6300,7 @@ var DataGrid = class DataGrid extends i$3 {
 		const columns = prepared?.columns ?? value.map((column) => ({ ...column }));
 		const nextByKey = new Map(columns.map((column) => [column.key, column]));
 		if (nextByKey.size !== columns.length) throw new Error("Duplicate column schema keys.");
+		if (this.editingState) this.editingState.schema++;
 		const previousSchema = this.sourceColumnDefs.length ? this.sourceColumnDefs : this.getResolvedColumns();
 		const previousByKey = new Map(previousSchema.map((column) => [column.key, column]));
 		const activeCell = this.activeCell;
@@ -4390,6 +6346,7 @@ var DataGrid = class DataGrid extends i$3 {
 	set columns(value) {
 		const input = Array.isArray(value) ? value : [];
 		const prepared = input.some((column) => "align" in column) ? prepareAlignedColumns(input) : void 0;
+		if (this.editingState) this.editingState.schema++;
 		const activeCell = this.activeCell;
 		this.columnAlignments = prepared?.alignments ?? (this.columnAlignments.size ? /* @__PURE__ */ new Map() : this.columnAlignments);
 		this.hasColumnAlignment = this.columnAlignments.size > 0;
@@ -4411,10 +6368,22 @@ var DataGrid = class DataGrid extends i$3 {
 		this.restorePersistedColumnState();
 	}
 	set config(value) {
-		const previousQueryMode = this.engine.getConfig().queryMode;
+		const previousConfig = this.engine.getConfig();
+		const previousQueryMode = previousConfig.queryMode;
 		const wasVisible = this.isQuickSearchDisplayed();
 		const inputFocused = !!this.renderRoot?.querySelector(".quick-search input:focus");
-		this.engine.setConfig(value ?? {});
+		const editing = this.editingState;
+		if (editing && (previousQueryMode !== (value?.queryMode === "external" ? "external" : "local") || previousConfig.selection.rowKey !== value?.selection?.rowKey || !Object.is(previousConfig.selection.scopeKey, value?.selection?.scopeKey))) {
+			editing.needsData = true;
+			editing.adopting++;
+			try {
+				this.retireEditing(editing);
+				editing.needsData = true;
+				this.engine.setConfig(value ?? {});
+			} finally {
+				this.finishEditingAdoption(editing);
+			}
+		} else this.engine.setConfig(value ?? {});
 		if (previousQueryMode !== "external" && this.engine.getConfig().queryMode === "external") this.lastAdoptedLocalData = [];
 		const nowVisible = this.isQuickSearchDisplayed();
 		if (wasVisible && !nowVisible) {

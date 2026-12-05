@@ -1,0 +1,47 @@
+{
+  "browser": "156.0.8078.4",
+  "cases": [
+    {
+      "name": "opted-out renderer parity, F2, cancel and exactly one attached input",
+      "counts": [
+        {
+          "renders": 72,
+          "capability": false,
+          "mounted": false
+        },
+        {
+          "renders": 72,
+          "capability": true,
+          "mounted": false
+        }
+      ],
+      "targetedRendererCalls": 0
+    },
+    {
+      "name": "double-click and Enter use explicit adoption with frozen source rows"
+    },
+    {
+      "name": "IME, Tab and Shift+Tab with trusted keyboard"
+    },
+    {
+      "name": "both virtual axes suspend and dispose with explicit resume and no writes"
+    },
+    {
+      "name": "external focus wins over delayed authoritative settlement"
+    },
+    {
+      "name": "A to B to A scope changes retire editor, token, command and focus generations"
+    },
+    {
+      "name": "forward Tab at the last editable cell hands focus to the next control"
+    },
+    {
+      "name": "repeated editing disposal and scope invalidation",
+      "cycles": 1000,
+      "retiredScopes": 10,
+      "targetedRendererCalls": 0,
+      "retained": 0
+    }
+  ],
+  "errors": []
+}

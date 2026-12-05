@@ -4,11 +4,16 @@ import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
 import {
   createGridEngine,
+  readGridEditingRow,
   type FilterOperator,
   type GridConfig,
   type GridFilter,
   type GridSelection,
   type GridRowKey,
+  type GridEditAddress,
+  type GridEditPublication,
+  type GridEditingApi,
+  type GridEditingOptions,
   type SelectionChangeDetail,
   type GridExternalState,
   type GridQueryChangeDetail,
@@ -22,6 +27,7 @@ import {
   mapDisplayScrollOffset
 } from '@tipolox/litgrid-renderer'
 import type { GridColumn, GridTheme, GridRefreshOptions, GridRefreshRange } from '../types.js'
+import { createInlineHost, type EditingColumn, type InlineHost } from '../editing/inlineHost.js'
 import { prepareAlignedColumns } from '../alignment/columnAlignment.js'
 import { darkThemeStyles } from '../theme/darkTheme.js'
 import { lightThemeStyles } from '../theme/lightTheme.js'
@@ -67,6 +73,16 @@ type ActiveCell = {
   columnIndex: number
 }
 
+type EditingState = {
+  options?: GridEditingOptions
+  view?: { rows: unknown[]; schema: number; visible: boolean }
+  needsData: boolean
+  boundary: number
+  schema: number
+  adoption: number
+  adopting: number
+}
+
 
 const FILTER_OPERATORS: Array<{ value: FilterOperator; label: string }> = [
   { value: 'contains', label: 'Contains' },
@@ -93,6 +109,207 @@ export class DataGrid extends LitElement {
   private targetedRowEpochs = new Map<number, number>()
   private renderedRowEnd = 0
   private lastAdoptedLocalData: unknown[] = []
+  private editingState?: EditingState
+  private inlineHost?: InlineHost
+  get editing(): GridEditingOptions | undefined { return this.editingState?.options }
+
+  set editing(next: GridEditingOptions | undefined) {
+    const state = this.editingState
+    if (next?.mode !== 'inline' || typeof next.onCommit !== 'function') {
+      if (!state?.options) return
+      state.options = undefined
+      if (!state.adopting) this.editingState = undefined
+      this.retireEditing(state)
+      return
+    }
+    if (!state) this.editingState = { options: next, needsData: false, boundary: 0, schema: 0, adoption: 0, adopting: 0 }
+    else {
+      const changedScope = !!state.options && !Object.is(state.options.scopeKey, next.scopeKey)
+      state.options = next
+      if (changedScope) {
+        state.needsData = true
+        this.retireEditing(state)
+      } else this.inlineHost?.controller.configure(next)
+    }
+    this.getInlineHost()
+  }
+
+  getEditing(): GridEditingApi | null { return this.getInlineHost()?.api ?? null }
+
+  private retireEditing(state = this.editingState) {
+    const previous = this.inlineHost
+    this.inlineHost = undefined
+    if (state) {
+      state.view = undefined
+      state.boundary++
+    }
+    previous?.dispose()
+  }
+
+  private finishEditingAdoption(state: EditingState) {
+    if (--state.adopting === 0 && !state.options && this.editingState === state) this.editingState = undefined
+  }
+
+  private columnForEdit(key: string): EditingColumn | undefined {
+    if (key === this.engine.getConfig().selection.rowKey) return undefined
+    const index = this.sourceColumnDefs.findIndex(column => column.key === key)
+    if (index < 0 || this.sourceColumnDefs.some((column, other) => index !== other && column.key === key)) return undefined
+    const column = this.sourceColumnDefs[index]
+    const edit = column.edit
+    if (!edit || column.accessor && !edit.read) return undefined
+    return { ...edit, ...(edit.editor ?? { kind: 'text' }), visible: !this.hiddenColumnKeys.has(key) }
+  }
+
+  private editAddress(rowIndex: number, columnKey: string | undefined): GridEditAddress | undefined {
+    const row = this.engine.getRows()[rowIndex]
+    const property = this.engine.getConfig().selection.rowKey
+    if (property === undefined || columnKey === undefined || !row || typeof row !== 'object') return undefined
+    const rowKey: unknown = Reflect.get(row, property)
+    if ((typeof rowKey !== 'string' && typeof rowKey !== 'number') ||
+        this.engine.getDisplayedRowIndexForKey(rowKey) !== rowIndex) return undefined
+    return { rowKey, columnKey }
+  }
+
+  private locateEdit(address: GridEditAddress) {
+    const rowIndex = this.engine.getDisplayedRowIndexForKey(address.rowKey)
+    const columnIndex = this.getVisibleColumns().findIndex(column => column.key === address.columnKey)
+    return rowIndex === undefined || columnIndex < 0 ? undefined : { rowIndex, columnIndex }
+  }
+
+  private editCellAt(rowIndex: number, columnIndex: number): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>(
+      `[role="gridcell"][data-row-index="${rowIndex}"][data-column-index="${columnIndex}"]`
+    ) ?? null
+  }
+
+  private editCell(address: GridEditAddress): HTMLElement | null {
+    const rowIndex = this.engine.getDisplayedRowIndexForKey(address.rowKey)
+    if (rowIndex === undefined || rowIndex < this.renderedRowStart || rowIndex >= this.renderedRowEnd) return null
+    const columnIndex = this.getVisibleColumns().findIndex(column => column.key === address.columnKey)
+    if (columnIndex < this.renderedColumnStart || columnIndex >= this.columnVirtualizer.getState().endIndex) return null
+    return this.editCellAt(rowIndex, columnIndex)
+  }
+
+  private focusEditingCell(address: GridEditAddress, reveal: boolean, focus = true): boolean {
+    const position = this.locateEdit(address)
+    if (!position) return false
+    const cell = this.editCellAt(position.rowIndex, position.columnIndex)
+    const old = this.activeCell
+    if (!cell && !reveal) return false
+    this.activeCell = position
+    if (cell) {
+      const previous = old && this.editCellAt(old.rowIndex, old.columnIndex)
+      previous?.classList.remove('cell-active')
+      if (previous) previous.tabIndex = -1
+      cell.tabIndex = 0
+      cell.classList.add('cell-active')
+      this.renderedActiveCellId = cell.id
+      this.viewportElement?.setAttribute('aria-activedescendant', cell.id)
+      if (focus) cell.focus({ preventScroll: true })
+    } else {
+      this.scrollActiveCellIntoView()
+      this.requestUpdate()
+    }
+    return true
+  }
+
+  private nextEditAddress(address: GridEditAddress, direction: -1 | 1, current = () => true):
+    GridEditAddress | null | undefined | Promise<GridEditAddress | null | undefined> {
+    const start = this.locateEdit(address)
+    const host = this.inlineHost
+    const editing = this.editingState
+    if (!start || !host || !editing) return undefined
+    const columns = this.getVisibleColumns()
+    const eligible = columns.flatMap(({ key }, index) => {
+      const column = this.columnForEdit(key)
+      return column?.editable ? [{ key, index, column }] : []
+    })
+    if (!eligible.length) return undefined
+    if (direction === -1) eligible.reverse()
+    const rows = this.engine.getRows()
+    const rowKeyProperty = this.engine.getConfig().selection.rowKey!
+    const { schema, adoption } = editing
+    const columnOrder = this.columnDefs
+    const schedule = (globalThis as typeof globalThis & { scheduler?: { yield?: () => Promise<void> } }).scheduler
+    const valid = () => current() && this.inlineHost === host && this.engine.getRows() === rows &&
+      editing.schema === schema && editing.adoption === adoption && this.columnDefs === columnOrder
+    let rowIndex = start.rowIndex
+    let columnIndex = 0
+    const search = (): GridEditAddress | null | undefined | Promise<GridEditAddress | null | undefined> => {
+      if (!valid()) return null
+      const deadline = performance.now() + 4
+      let probes = 0
+      while (rowIndex >= 0 && rowIndex < rows.length) {
+        if (++probes % 32 === 0) {
+          if (!valid()) return null
+          if (performance.now() >= deadline) {
+            const nextTask = schedule?.yield?.() ?? new Promise<void>(resolve => setTimeout(resolve, 0))
+            return nextTask.then(search)
+          }
+        }
+        const entry = eligible[columnIndex]
+        const candidateRow = rowIndex
+        if (++columnIndex === eligible.length) { columnIndex = 0; rowIndex += direction }
+        if (candidateRow === start.rowIndex && (entry.index - start.columnIndex) * direction <= 0) continue
+        if (this.hiddenColumnKeys.has(entry.key)) continue
+        const row = rows[candidateRow]
+        const rowKey = row && typeof row === 'object' ? Reflect.get(row, rowKeyProperty) : undefined
+        if (typeof rowKey !== 'string' && typeof rowKey !== 'number') continue
+        const next = { rowKey, columnKey: entry.key }
+        if (host.controller.canStart(next, entry.column) && this.engine.getDisplayedRowIndexForKey(rowKey) === candidateRow) {
+          return valid() ? next : null
+        }
+      }
+      return undefined
+    }
+    return search()
+  }
+
+  private getInlineHost(): InlineHost | undefined {
+    const editing = this.editingState
+    if (!editing?.options || !this.isConnected || editing.needsData || editing.adopting) return undefined
+    const options = editing.options
+    const config = this.engine.getConfig()
+    if (config.queryMode !== 'local' || config.selection.rowKey === undefined || !this.sourceColumnDefs.length) return undefined
+    if (this.inlineHost) return this.inlineHost
+    const row = (key: GridRowKey) => readGridEditingRow(this.engine, key)
+    const address = (rowIndex: number, columnIndex: number) => this.editAddress(rowIndex, this.getVisibleColumns()[columnIndex]?.key)
+    return this.inlineHost = createInlineHost({
+      element: this,
+      root: () => this.renderRoot as ShadowRoot,
+      address: cell => address(Number((cell as HTMLElement).dataset.rowIndex), Number((cell as HTMLElement).dataset.columnIndex)),
+      activeAddress: () => this.activeCell ? address(this.activeCell.rowIndex, this.activeCell.columnIndex) : undefined,
+      cell: target => this.editCell(target),
+      displayed: target => this.locateEdit(target) !== undefined,
+      pending: () => this.isUpdatePending,
+      adjacent: (target, direction, current) => this.nextEditAddress(target, direction, current),
+      focusCell: (target, reveal) => this.focusEditingCell(target, reveal),
+      anchor: target => this.focusEditingCell(target, false, false),
+      label: target => `${this.getColumnLabel(target.columnKey)}, row ${String(target.rowKey)}`,
+      previewSource: target => {
+        const position = this.locateEdit(target)
+        const column = position && this.getVisibleColumns()[position.columnIndex]
+        return position && { rowIndex: position.rowIndex, row: row(target.rowKey), render: column?.render,
+          adoption: editing.adoption, rowEpoch: this.targetedRowEpochs.get(position.rowIndex) }
+      },
+      formatPreview: value => this.formatCellValue(value),
+      viewport: () => this.renderRoot?.querySelector('.viewport') ?? null,
+      updated: () => this.updateComplete
+    }, {
+      row, column: key => this.columnForEdit(key),
+      hasColumn: key => this.sourceColumnDefs.some(column => column.key === key),
+      read: (source, key) => {
+        const column = this.sourceColumnDefs.find(column => column.key === key)
+        if (column?.edit?.read) return column.edit.read(source)
+        if (column?.accessor) throw TypeError('Computed validation dependencies need an explicit read')
+        return Reflect.get(source as object, key)
+      },
+      displayed: target => !editing.adopting && this.locateEdit(target) !== undefined,
+      blocked: () => editing.adopting > 0,
+      schema: () => editing.schema,
+      adopt: publication => this.adoptLocalData(publication.data, publication)
+    }, options)
+  }
 
   override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
     this.completeRowRenderEpoch = (this.completeRowRenderEpoch ?? 0) + 1
@@ -809,9 +1026,9 @@ export class DataGrid extends LitElement {
     }
       `]
 
-  firstUpdated() {
-    this.updateScrollbarWidth()
-  }
+  // Retain the public lifecycle signature. The same geometry check in
+  // updated() also covers the first render.
+  firstUpdated() {}
 
   willUpdate() {
     // Reconcile after schema and persisted visibility settle, before triggers disappear.
@@ -819,6 +1036,21 @@ export class DataGrid extends LitElement {
   }
 
       updated() {
+    const editing = this.editingState
+    if (editing) {
+      const host = this.getInlineHost()
+      const editor = host?.controller.present()
+      if (host && editor) {
+        const rows = this.engine.getRows()
+        const { schema, view } = editing
+        const visible = !this.hiddenColumnKeys.has(editor.address.columnKey)
+        if (!view || view.rows !== rows || view.schema !== schema || view.visible !== visible) {
+          editing.view = { rows, schema, visible }
+          host.controller.recheck()
+        }
+      } else editing.view = undefined
+      host?.sync(true)
+    }
     const paginationTarget = this.paginationFocusTarget
     this.paginationFocusTarget = null
     if (paginationTarget?.isConnected && paginationTarget.disabled) {
@@ -855,6 +1087,7 @@ export class DataGrid extends LitElement {
   }
 
     disconnectedCallback() {
+    if (this.inlineHost) this.retireEditing()
     this.stopColumnResize()
     this.stopRowResize()
     this.stopColumnReorder()
@@ -1159,6 +1392,7 @@ export class DataGrid extends LitElement {
     setColumnVisible(columnKey: string, visible: boolean) {
     if (!this.getResolvedColumns().some((column) => column.key === columnKey)) return
     if (this.isColumnVisible(columnKey) === visible) return
+    if (this.editingState) this.editingState.schema++
 
     const activeColumnKey = this.activeCell
       ? this.getVisibleColumns()[this.activeCell.columnIndex]?.key
@@ -2799,13 +3033,25 @@ export class DataGrid extends LitElement {
   }
 
   set data(value: unknown[]) {
-    if (this.engine.getConfig().queryMode === 'external') return
+    this.adoptLocalData(value)
+  }
+
+  private adoptLocalData(value: unknown[], publication?: GridEditPublication): boolean {
+    const editing = this.editingState
+    if (this.engine.getConfig().queryMode === 'external' || publication && editing?.adopting) return false
     this.clearQuickSearchDebounce()
 
     const inferred = this.captureInferredColumnState()
 
     this.sourceRowCount = Array.isArray(value) ? value.length : 0
-    this.engine.setData(value ?? [])
+    if (editing) {
+      const { boundary } = editing
+      const adoption = ++editing.adoption
+      editing.adopting++
+      try { this.engine.setData(value ?? []) } finally { this.finishEditingAdoption(editing) }
+      if (this.editingState !== editing || adoption !== editing.adoption || boundary !== editing.boundary) return false
+      editing.needsData = false
+    } else this.engine.setData(value ?? [])
     // Update the source reference only after successful Core adoption.
     this.lastAdoptedLocalData = value ?? []
     this.reconcileInferredColumnState(inferred)
@@ -2813,6 +3059,8 @@ export class DataGrid extends LitElement {
     this.clearBestFitWidths()
     this.announceScreenReader(this.engine.getRowCount() === 0 ? 'Grid is empty.' : `${this.engine.getRowCount()} ${this.engine.getRowCount() === 1 ? 'row' : 'rows'} loaded.`)
     this.requestUpdate()
+    if (editing && this.editingState === editing) this.getInlineHost()?.controller.adopted(publication)
+    return true
   }
 
 
@@ -2998,6 +3246,7 @@ export class DataGrid extends LitElement {
     const columns = prepared?.columns ?? value.map(column => ({ ...column }))
     const nextByKey = new Map(columns.map(column => [column.key, column]))
     if (nextByKey.size !== columns.length) throw new Error('Duplicate column schema keys.')
+    if (this.editingState) this.editingState.schema++
     const previousSchema = this.sourceColumnDefs.length ? this.sourceColumnDefs : this.getResolvedColumns()
     const previousByKey = new Map(previousSchema.map(column => [column.key, column]))
     const activeCell = this.activeCell
@@ -3059,6 +3308,7 @@ export class DataGrid extends LitElement {
   set columns(value: GridColumn[]) {
     const input = Array.isArray(value) ? value : []
     const prepared = input.some(column => 'align' in column) ? prepareAlignedColumns(input) : undefined
+    if (this.editingState) this.editingState.schema++
     const activeCell = this.activeCell
     this.columnAlignments = prepared?.alignments ?? (this.columnAlignments.size ? new Map<string, string>() : this.columnAlignments)
     this.hasColumnAlignment = this.columnAlignments.size > 0
@@ -3087,10 +3337,22 @@ export class DataGrid extends LitElement {
   }
 
   set config(value: GridConfig) {
-    const previousQueryMode = this.engine.getConfig().queryMode
+    const previousConfig = this.engine.getConfig()
+    const previousQueryMode = previousConfig.queryMode
     const wasVisible = this.isQuickSearchDisplayed()
     const inputFocused = !!this.renderRoot?.querySelector<HTMLInputElement>('.quick-search input:focus')
-    this.engine.setConfig(value ?? {})
+    const editing = this.editingState
+    if (editing && (previousQueryMode !== (value?.queryMode === 'external' ? 'external' : 'local') ||
+        previousConfig.selection.rowKey !== value?.selection?.rowKey ||
+        !Object.is(previousConfig.selection.scopeKey, value?.selection?.scopeKey))) {
+      editing.needsData = true
+      editing.adopting++
+      try {
+        this.retireEditing(editing)
+        editing.needsData = true
+        this.engine.setConfig(value ?? {})
+      } finally { this.finishEditingAdoption(editing) }
+    } else this.engine.setConfig(value ?? {})
     if (previousQueryMode !== 'external' && this.engine.getConfig().queryMode === 'external') {
       // Never retain old local tenant data when a controlled remote grid
       // takes ownership; switching back needs a fresh local data adoption.

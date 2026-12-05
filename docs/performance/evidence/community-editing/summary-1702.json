@@ -1,0 +1,4991 @@
+{
+  "baselineSha": "2ab7ee2b952f3e3c664b288ecad5912fc0739ad6",
+  "seed": 1702,
+  "artifacts": {
+    "a": {
+      "bytes": 123598,
+      "sha256": "070915e55968b48f107ff7d6f71d5fcb62ec4865605893e59fdc2805cb11be02"
+    },
+    "b": {
+      "bytes": 123598,
+      "sha256": "070915e55968b48f107ff7d6f71d5fcb62ec4865605893e59fdc2805cb11be02"
+    },
+    "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837"
+  },
+  "sessions": 3,
+  "pairsPerSession": 30,
+  "method": "Nearest-rank p50/p95, B minus A. 2000 stratified paired percentile bootstrap draws, central 95% interval. A/A noise must stay strictly within the allowance in both directions.",
+  "inconclusive": 107,
+  "total": 216,
+  "counterDifferences": [],
+  "comparisons": [
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 0.5,
+      "delta": 0,
+      "interval": [
+        -0.30000000447034836,
+        0.4000000022351742
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        0.3999999985098839,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 4.300000000745058,
+      "b": 4.300000000745058,
+      "delta": 0,
+      "interval": [
+        -0.5000000037252903,
+        0.4000000022351742
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.19999999925494194,
+        0.29999999701976776,
+        0.30000000074505806
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 9.5,
+      "b": 8.799999997019768,
+      "delta": -0.7000000029802322,
+      "interval": [
+        -4.399999998509884,
+        2.7999999970197678
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.4000000022351742,
+        0,
+        -3.199999999254942
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.19999999925494,
+      "b": 33.30000000074506,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -0.4000000022351742,
+        0.7999999970197678
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.4000000022351742,
+        0.8999999947845936,
+        -1.5000000037252903
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 65.39999999850988,
+      "b": 50.19999999925494,
+      "delta": -15.199999999254942,
+      "interval": [
+        -19.600000001490116,
+        0.4000000022351742
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1.300000000745058,
+        -1.3000000044703484,
+        -18.49999999627471
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.09999999776482582,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        3.725290298461914e-9,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.29999999701976776,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.10000000521540642,
+        0.20000000298023224
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        0.19999999925494194,
+        0.19999999552965164
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 7.300000000745058,
+      "b": 7.5,
+      "delta": 0.19999999925494194,
+      "interval": [
+        -0.4000000022351742,
+        1
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        1,
+        -0.30000000074505806
+      ],
+      "medianPairedDifference": -0.19999999552965164,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 15.5,
+      "b": 20.5,
+      "delta": 5,
+      "interval": [
+        -2.600000001490116,
+        19.800000000745058
+      ],
+      "allowance": 0.775,
+      "sessionDeltas": [
+        -1.9000000022351742,
+        0.8999999985098839,
+        18.99999999627471
+      ],
+      "medianPairedDifference": -0.19999999552965164,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.30000000074506,
+      "b": 33.399999998509884,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.30000000074505806,
+        0.3999999985098839
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        0.30000000074505806,
+        0
+      ],
+      "medianPairedDifference": 0.20000000298023224,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 35.100000001490116,
+      "b": 35.400000002235174,
+      "delta": 0.30000000074505806,
+      "interval": [
+        -14.899999998509884,
+        15.400000002235174
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        -3.725290298461914e-9,
+        1.800000000745058
+      ],
+      "medianPairedDifference": 0.20000000298023224,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.09999999776482582,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        0.09999999776482582,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 8.700000002980232,
+      "b": 9.100000001490116,
+      "delta": 0.3999999985098839,
+      "interval": [
+        -0.5,
+        2.2000000029802322
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.3999999985098839,
+        -0.4999999962747097,
+        3.899999998509884
+      ],
+      "medianPairedDifference": 0.5000000037252903,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 29,
+      "b": 25.899999998509884,
+      "delta": -3.100000001490116,
+      "interval": [
+        -13.399999998509884,
+        14.799999997019768
+      ],
+      "allowance": 1.2949999999254942,
+      "sessionDeltas": [
+        8.100000001490116,
+        -7.599999997764826,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": 0.5000000037252903,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.400000002235174,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.3999999985098839,
+        0.3999999985098839
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.19999999925494194,
+        0.19999999925494194,
+        -0.30000000074505806
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 49.899999998509884,
+      "b": 52.100000001490116,
+      "delta": 2.2000000029802322,
+      "interval": [
+        -17.099999997764826,
+        16.600000001490116
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.5999999977648258,
+        -14.599999997764826,
+        -1.5
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.09999999776482582,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        3.725290298461914e-9,
+        -3.725290298461914e-9,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.19999999925494194,
+      "delta": -3.725290298461914e-9,
+      "interval": [
+        -0.10000000149011612,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        0,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.4000000022351742,
+      "b": 1.5,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.10000000149011612,
+        0.29999999701976776
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.19999999925494194,
+        0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 3.725290298461914e-9,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 3.7999999970197678,
+      "b": 8.199999999254942,
+      "delta": 4.400000002235174,
+      "interval": [
+        -3,
+        8.400000002235174
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.6000000014901161,
+        0,
+        5.399999998509884
+      ],
+      "medianPairedDifference": 3.725290298461914e-9,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.30000000074506,
+      "b": 33.600000001490116,
+      "delta": 0.30000000074505806,
+      "interval": [
+        -0.10000000521540642,
+        0.4000000022351742
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        0.3999999985098839,
+        0.19999999925494194
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 35,
+      "b": 34.79999999701977,
+      "delta": -0.20000000298023224,
+      "interval": [
+        -0.8000000007450581,
+        29.599999997764826
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        -0.6000000014901161,
+        29.399999998509884
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.09999999776482582,
+        0,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.30000000074505806,
+      "b": 0.30000000074505806,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 1,
+      "delta": 0.5,
+      "interval": [
+        0.10000000149011612,
+        1
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.4000000022351742,
+        -0.10000000149011612,
+        0.5999999977648258
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.29999999701977,
+      "b": 33.099999997764826,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -0.5,
+        0.19999999925494194
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        0,
+        -0.29999999701976776
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 35,
+      "b": 34.69999999925494,
+      "delta": -0.30000000074505806,
+      "interval": [
+        -0.9000000022351742,
+        1.199999999254942
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.09999999776482582,
+        -0.8999999985098839,
+        1.199999999254942
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.7000000029802322,
+      "b": 0.5,
+      "delta": -0.20000000298023224,
+      "interval": [
+        -1.5,
+        1.1000000014901161
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -1.5,
+        -0.4000000022351742,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 35,
+      "b": 35.599999997764826,
+      "delta": 0.5999999977648258,
+      "interval": [
+        -0.7000000029802322,
+        2.399999998509884
+      ],
+      "allowance": 1.75,
+      "sessionDeltas": [
+        2.099999997764826,
+        0,
+        1
+      ],
+      "medianPairedDifference": 0.8000000007450581,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 51.69999999925494,
+      "b": 47.599999997764826,
+      "delta": -4.100000001490116,
+      "interval": [
+        -21.199999999254942,
+        7.199999999254942
+      ],
+      "allowance": 2.3799999998882413,
+      "sessionDeltas": [
+        -3.5,
+        0.19999999552965164,
+        -20.399999998509884
+      ],
+      "medianPairedDifference": 0.8000000007450581,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 50.30000000074506,
+      "b": 50.29999999701977,
+      "delta": -3.725290298461914e-9,
+      "interval": [
+        -0.4000000022351742,
+        0.3999999985098839
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        -0.09999999776482582,
+        -0.6999999992549419
+      ],
+      "medianPairedDifference": -0.20000000298023224,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 84.09999999776483,
+      "b": 68.39999999850988,
+      "delta": -15.699999999254942,
+      "interval": [
+        -33.79999999701977,
+        4
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        4,
+        1.7999999970197678,
+        -33.79999999701977
+      ],
+      "medianPairedDifference": -0.20000000298023224,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 1.5999999977648258,
+      "b": 1.5,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.20000000298023224,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.20000000298023224,
+        0.10000000149011612,
+        0
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 3.399999998509884,
+      "b": 3.7000000029802322,
+      "delta": 0.30000000447034836,
+      "interval": [
+        -0.8999999985098839,
+        2
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        3.725290298461914e-9,
+        1.2999999970197678,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 5.700000002980232,
+      "b": 5.400000002235174,
+      "delta": -0.30000000074505806,
+      "interval": [
+        -0.9000000022351742,
+        0.30000000074505806
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.5999999977648258,
+        -0.5,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": -0.20000000298023224,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 10.399999998509884,
+      "b": 10.5,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -2.1999999955296516,
+        4.200000002980232
+      ],
+      "allowance": 0.5199999999254942,
+      "sessionDeltas": [
+        2.699999999254942,
+        -1.8999999985098839,
+        0.6000000014901161
+      ],
+      "medianPairedDifference": -0.20000000298023224,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.69999999925494,
+      "delta": 0.19999999925494194,
+      "interval": [
+        -0.3999999985098839,
+        0.6000000014901161
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.09999999776482582,
+        0,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 52.20000000298023,
+      "b": 78,
+      "delta": 25.799999997019768,
+      "interval": [
+        3.399999998509884,
+        34.899999998509884
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        32.69999999925494,
+        1.0999999977648258,
+        9.099999997764826
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.3999999985098839,
+      "b": 0.30000000074505806,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.09999999776482582,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        -3.725290298461914e-9,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 1.5,
+      "b": 1.300000000745058,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -1.7999999970197678,
+        0.20000000298023224
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -1.6000000014901161,
+        -1.3999999985098839,
+        0.20000000298023224
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 6.900000002235174,
+      "b": 6.899999998509884,
+      "delta": -3.725290298461914e-9,
+      "interval": [
+        -0.5000000037252903,
+        0.5999999977648258
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.30000000074505806,
+        -0.5,
+        0.3999999985098839
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 21.100000001490116,
+      "b": 19.899999998509884,
+      "delta": -1.2000000029802322,
+      "interval": [
+        -11.199999999254942,
+        9.300000000745058
+      ],
+      "allowance": 0.9949999999254943,
+      "sessionDeltas": [
+        4.100000005215406,
+        1.0999999977648258,
+        -3.7999999970197678
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.30000000074506,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -0.5,
+        3.725290298461914e-9
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        -0.10000000149011612,
+        -0.5
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 46.69999999925494,
+      "b": 45.5,
+      "delta": -1.199999999254942,
+      "interval": [
+        -14.5,
+        16.300000000745058
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.5000000037252903,
+        13.699999995529652,
+        -10.099999997764826
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 1.1000000014901161,
+      "b": 1,
+      "delta": -0.10000000149011612,
+      "interval": [
+        -0.30000000074505806,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.30000000074505806,
+        -0.10000000149011612,
+        0
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 4.5,
+      "b": 3.5,
+      "delta": -1,
+      "interval": [
+        -4.900000002235174,
+        0.6000000014901161
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.5,
+        -1.4000000022351742,
+        0
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 9,
+      "b": 9.299999997019768,
+      "delta": 0.29999999701976776,
+      "interval": [
+        -0.6999999992549419,
+        1.2000000029802322
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.6999999992549419,
+        0,
+        3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 22.699999999254942,
+      "b": 18.600000001490116,
+      "delta": -4.099999997764826,
+      "interval": [
+        -12.899999998509884,
+        3.600000001490116
+      ],
+      "allowance": 0.9300000000745059,
+      "sessionDeltas": [
+        -11.899999998509884,
+        0.8000000007450581,
+        1.4000000022351742
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.20000000298023,
+      "b": 33.30000000074506,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.20000000298023224,
+        0.20000000298023224
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.09999999776482582,
+        0.5,
+        -0.20000000298023224
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 50.399999998509884,
+      "b": 39.5,
+      "delta": -10.899999998509884,
+      "interval": [
+        -16.5,
+        15.199999999254942
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -19.599999997764826,
+        15.400000002235174,
+        4.699999999254942
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.09999999776482582,
+      "delta": -3.725290298461914e-9,
+      "interval": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        -3.725290298461914e-9,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.30000000074505806,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.30000000074505806,
+        0.19999999925494194
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.30000000074505806,
+        0.19999999552965164,
+        3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.3999999985098839,
+      "b": 1.3999999985098839,
+      "delta": 0,
+      "interval": [
+        -0.19999999925494194,
+        0.19999999925494194
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        -0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 4.199999999254942,
+      "b": 2.800000000745058,
+      "delta": -1.3999999985098839,
+      "interval": [
+        -3.399999998509884,
+        2.800000000745058
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -2.100000001490116,
+        1.699999999254942,
+        -0.6000000014901161
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.399999998509884,
+      "delta": 0,
+      "interval": [
+        -0.29999999701976776,
+        0.29999999701976776
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.20000000298023224,
+        -0.19999999552965164,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 35,
+      "b": 39.599999997764826,
+      "delta": 4.599999997764826,
+      "interval": [
+        -1.5,
+        36.69999999925494
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        37.599999997764826,
+        2.4999999962747097,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.09999999776482582,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.10000000149011612,
+        0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        0.09999999776482582,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.30000000074505806,
+      "b": 0.30000000074505806,
+      "delta": 0,
+      "interval": [
+        0,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        3.725290298461914e-9,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 1.199999999254942,
+      "b": 0.6999999992549419,
+      "delta": -0.5,
+      "interval": [
+        -1.4999999962747097,
+        1
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -1.1000000014901161,
+        -0.5,
+        0.9000000022351742
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.30000000074506,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.30000000074505806,
+        0.29999999701976776
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.19999999925494194,
+        0.09999999776482582,
+        -0.20000000298023224
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.599999997764826,
+      "b": 34.599999997764826,
+      "delta": 0,
+      "interval": [
+        -0.4000000022351742,
+        0.6999999992549419
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.5,
+        -0.5,
+        0
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        0,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 1.300000000745058,
+      "delta": 0.8000000007450581,
+      "interval": [
+        0,
+        1.2999999970197678
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.29999999701976776,
+        0.9000000022351742,
+        0.4000000022351742
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 34.099999997764826,
+      "b": 35.099999997764826,
+      "delta": 1,
+      "interval": [
+        -1,
+        2.600000001490116
+      ],
+      "allowance": 1.7049999998882415,
+      "sessionDeltas": [
+        0.19999999925494194,
+        0.30000000074505806,
+        0.8000000007450581
+      ],
+      "medianPairedDifference": 0.5,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 57.29999999701977,
+      "b": 46.899999998509884,
+      "delta": -10.399999998509884,
+      "interval": [
+        -33.19999999925494,
+        17.199999999254942
+      ],
+      "allowance": 2.3449999999254945,
+      "sessionDeltas": [
+        17.199999999254942,
+        -11.799999997019768,
+        -19.100000001490116
+      ],
+      "medianPairedDifference": 0.5,
+      "inconclusive": true
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 50.19999999925494,
+      "b": 50.30000000074506,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -0.19999999925494194,
+        0.4000000022351742
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.10000000149011612,
+        0.6000000014901161,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 10000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 83.20000000298023,
+      "b": 69.69999999925494,
+      "delta": -13.50000000372529,
+      "interval": [
+        -43.400000002235174,
+        20.100000001490116
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        14.199999999254942,
+        -1.5,
+        -15.700000002980232
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        0,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.09999999776482582,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.30000000074505806,
+      "b": 0.30000000074505806,
+      "delta": 0,
+      "interval": [
+        -0.10000000149011612,
+        0.20000000298023224
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.19999999925494194,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 3.800000000745058,
+      "b": 4.099999997764826,
+      "delta": 0.29999999701976776,
+      "interval": [
+        -0.19999999552965164,
+        0.7000000029802322
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.3999999985098839,
+        0.19999999925494194,
+        0.30000000074505806
+      ],
+      "medianPairedDifference": 0.19999999552965164,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 8.100000001490116,
+      "b": 8.799999997019768,
+      "delta": 0.6999999955296516,
+      "interval": [
+        -2.2999999970197678,
+        2.5999999940395355
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.19999999925494194,
+        2.800000000745058,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": 0.19999999552965164,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.399999998509884,
+      "delta": -0.10000000149011612,
+      "interval": [
+        -0.6000000014901161,
+        0.3999999985098839
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.3999999985098839,
+        0.29999999701976776,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 55.5,
+      "b": 55.80000000074506,
+      "delta": 0.30000000074505806,
+      "interval": [
+        -15.199999999254942,
+        25.699999999254942
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        16.799999997019768,
+        -1.0000000037252903,
+        -15.700000002980232
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        3.725290298461914e-9,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.30000000074505806,
+      "b": 0.20000000298023224,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.10000000149011612,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 6.900000002235174,
+      "b": 7,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.5999999977648258,
+        0.6999999992549419
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        1.4000000022351742,
+        -2.400000002235174,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 15.699999999254942,
+      "b": 14.5,
+      "delta": -1.199999999254942,
+      "interval": [
+        -5.199999999254942,
+        4.4000000059604645
+      ],
+      "allowance": 0.7250000000000001,
+      "sessionDeltas": [
+        4.899999994784594,
+        -3.900000002235174,
+        -1.6000000014901161
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.100000001490116,
+      "delta": -0.29999999701976776,
+      "interval": [
+        -0.4000000022351742,
+        0.10000000149011612
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.5,
+        -0.10000000149011612,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 38,
+      "b": 34.899999998509884,
+      "delta": -3.100000001490116,
+      "interval": [
+        -7,
+        11.299999997019768
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        7.199999999254942,
+        0.30000000447034836,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.09999999776482582,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 7.800000000745058,
+      "b": 7.599999997764826,
+      "delta": -0.20000000298023224,
+      "interval": [
+        -1,
+        0.3999999985098839
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.30000000074505806,
+        -1.5,
+        -0.30000000074505806
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 15.799999997019768,
+      "b": 23,
+      "delta": 7.200000002980232,
+      "interval": [
+        -0.3999999985098839,
+        22.600000005215406
+      ],
+      "allowance": 0.7899999998509885,
+      "sessionDeltas": [
+        17.100000001490116,
+        2.4999999962747097,
+        7.600000001490116
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.30000000074506,
+      "b": 33.399999998509884,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.29999999701976776,
+        0.3999999985098839
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.19999999925494194,
+        0.09999999776482582,
+        -0.30000000074505806
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 37.899999998509884,
+      "b": 50.79999999701977,
+      "delta": 12.899999998509884,
+      "interval": [
+        -14.399999998509884,
+        31.900000002235174
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        31.900000002235174,
+        -0.5999999977648258,
+        0.7999999970197678
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.10000000149011612,
+      "b": 0.10000000149011612,
+      "delta": 0,
+      "interval": [
+        0,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        3.725290298461914e-9,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.20000000298023224,
+      "delta": 0,
+      "interval": [
+        -0.10000000149011612,
+        0.8999999985098839
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.9000000022351742,
+        0,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.3999999985098839,
+      "b": 1.3999999985098839,
+      "delta": 0,
+      "interval": [
+        -0.10000000149011612,
+        0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 2.5,
+      "b": 3.300000000745058,
+      "delta": 0.8000000007450581,
+      "interval": [
+        -2.800000000745058,
+        3.100000001490116
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        1.5,
+        -3.100000001490116,
+        -0.30000000074505806
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.30000000074506,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -0.4000000022351742,
+        0.19999999925494194
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.30000000074505806,
+        0,
+        -0.30000000074505806
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.600000001490116,
+      "b": 34.400000002235174,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -1.3999999985098839,
+        0.7999999970197678
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.8000000007450581,
+        0.09999999403953552,
+        0.6999999955296516
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0.09999999776482582,
+      "delta": 0.09999999776482582,
+      "interval": [
+        0,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.30000000074505806,
+      "b": 0.30000000074505806,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.09999999403953552,
+        0,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 0.6000000014901161,
+      "b": 0.6000000014901161,
+      "delta": 0,
+      "interval": [
+        -0.30000000447034836,
+        0.5
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.6000000014901161,
+        -0.10000000149011612,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.400000002235174,
+      "b": 33.30000000074506,
+      "delta": -0.10000000149011612,
+      "interval": [
+        -0.30000000074505806,
+        0.19999999925494194
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        -0.10000000149011612,
+        0.19999999552965164
+      ],
+      "medianPairedDifference": 3.725290298461914e-9,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.5,
+      "b": 35.5,
+      "delta": 1,
+      "interval": [
+        -0.20000000298023224,
+        5.100000001490116
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1.1000000014901161,
+        -0.20000000298023224,
+        5.300000000745058
+      ],
+      "medianPairedDifference": 3.725290298461914e-9,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        0,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        3.725290298461914e-9,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 0.5,
+      "delta": 0,
+      "interval": [
+        -0.30000000074505806,
+        0.3999999985098839
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        3.725290298461914e-9,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 34.30000000074506,
+      "b": 35.600000001490116,
+      "delta": 1.300000000745058,
+      "interval": [
+        0.09999999776482582,
+        2.599999997764826
+      ],
+      "allowance": 1.715000000037253,
+      "sessionDeltas": [
+        3.099999997764826,
+        1.199999999254942,
+        -0.8000000007450581
+      ],
+      "medianPairedDifference": 1.5999999977648258,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 49.100000001490116,
+      "b": 49.100000001490116,
+      "delta": 0,
+      "interval": [
+        -5.5,
+        8.200000002980232
+      ],
+      "allowance": 2.455000000074506,
+      "sessionDeltas": [
+        10.799999997019768,
+        1.199999999254942,
+        -8.800000000745058
+      ],
+      "medianPairedDifference": 1.5999999977648258,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 50.100000001490116,
+      "b": 50.30000000074506,
+      "delta": 0.19999999925494194,
+      "interval": [
+        -0.19999999925494194,
+        0.6000000014901161
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1,
+        -0.19999999925494194,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 83,
+      "b": 67.60000000149012,
+      "delta": -15.399999998509884,
+      "interval": [
+        -21.800000000745058,
+        0.5
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.8000000007450581,
+        0.4000000022351742,
+        -22.100000005215406
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 4.800000000745058,
+      "b": 5.299999997019768,
+      "delta": 0.4999999962747097,
+      "interval": [
+        -0.19999999925494194,
+        1.0999999977648258
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.3999999985098839,
+        1.300000000745058,
+        0.4000000022351742
+      ],
+      "medianPairedDifference": 0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 14.699999999254942,
+      "b": 17.899999998509884,
+      "delta": 3.199999999254942,
+      "interval": [
+        -5.100000001490116,
+        19.49999999627471
+      ],
+      "allowance": 0.7349999999627471,
+      "sessionDeltas": [
+        5.399999998509884,
+        3.300000000745058,
+        8.599999997764826
+      ],
+      "medianPairedDifference": 0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 9.099999997764826,
+      "b": 9.199999999254942,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -0.8999999985098839,
+        1.300000000745058
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.20000000298023224,
+        1.0999999977648258,
+        0.3999999985098839
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 24.200000002980232,
+      "b": 29,
+      "delta": 4.799999997019768,
+      "interval": [
+        -8.699999999254942,
+        25.49999999627471
+      ],
+      "allowance": 1.2100000001490117,
+      "sessionDeltas": [
+        8.599999997764826,
+        5.399999998509884,
+        13.5
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 36.69999999925494,
+      "b": 36.69999999925494,
+      "delta": 0,
+      "interval": [
+        -6.900000002235174,
+        9.399999998509884
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -4,
+        0.6000000014901161,
+        1.300000000745058
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 92.5,
+      "b": 83,
+      "delta": -9.5,
+      "interval": [
+        -30.800000000745058,
+        21.099999997764826
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        4.599999997764826,
+        0.6000000014901161,
+        -0.5
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.8999999985098839,
+      "b": 0.8999999985098839,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 4,
+      "b": 4.100000001490116,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -4.399999998509884,
+        4.099999997764826
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        1.8000000044703484,
+        -2.600000001490116,
+        -2.300000000745058
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 8.199999999254942,
+      "b": 8.100000001490116,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -1.3999999985098839,
+        0.5999999977648258
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.10000000149011612,
+        3.725290298461914e-9,
+        -1.5
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 24.5,
+      "b": 20.199999999254942,
+      "delta": -4.300000000745058,
+      "interval": [
+        -41.29999999701977,
+        6
+      ],
+      "allowance": 1.0099999999627471,
+      "sessionDeltas": [
+        -8.49999999627471,
+        6.899999998509884,
+        -15.100000001490116
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.400000002235174,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.4000000022351742,
+        0.10000000149011612
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.4999999962747097,
+        3.725290298461914e-9,
+        -0.20000000298023224
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 65.10000000149012,
+      "b": 36.19999999925494,
+      "delta": -28.900000002235174,
+      "interval": [
+        -64.69999999925494,
+        11.400000002235174
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -36.80000000074506,
+        14.800000000745058,
+        -47.70000000298023
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 4.699999999254942,
+      "b": 4.5,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -0.8999999985098839,
+        0.30000000074505806
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.30000000447034836,
+        -0.6999999992549419,
+        0
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 19,
+      "b": 11.600000001490116,
+      "delta": -7.399999998509884,
+      "interval": [
+        -28.300000000745058,
+        2.399999998509884
+      ],
+      "allowance": 0.5800000000745058,
+      "sessionDeltas": [
+        -23.800000000745058,
+        -6.400000002235174,
+        3.300000000745058
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 15,
+      "b": 13.900000002235174,
+      "delta": -1.0999999977648258,
+      "interval": [
+        -2.599999997764826,
+        1.300000000745058
+      ],
+      "allowance": 0.6950000001117588,
+      "sessionDeltas": [
+        -1.7999999970197678,
+        -1.1999999955296516,
+        -0.4999999962747097
+      ],
+      "medianPairedDifference": -0.30000000447034836,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 44.600000001490116,
+      "b": 29.099999997764826,
+      "delta": -15.50000000372529,
+      "interval": [
+        -50.19999999925494,
+        -1.199999999254942
+      ],
+      "allowance": 1.4549999998882415,
+      "sessionDeltas": [
+        -23.400000002235174,
+        -13.399999998509884,
+        -22.400000002235174
+      ],
+      "medianPairedDifference": -0.30000000447034836,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.19999999925494,
+      "b": 33.400000002235174,
+      "delta": 0.20000000298023224,
+      "interval": [
+        -0.19999999925494194,
+        0.5
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.10000000149011612,
+        0.19999999552965164,
+        0.4999999962747097
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 67.60000000149012,
+      "b": 50.100000001490116,
+      "delta": -17.5,
+      "interval": [
+        -56.79999999701977,
+        -1.199999999254942
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -28.900000002235174,
+        -31.699999999254942,
+        -17.5
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.10000000149011612,
+      "delta": 3.725290298461914e-9,
+      "interval": [
+        0,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.30000000074505806,
+      "delta": 0.10000000149011612,
+      "interval": [
+        0,
+        0.30000000074505806
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.19999999925494194,
+        -3.725290298461914e-9,
+        0.29999999701976776
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 1.300000000745058,
+      "b": 1.300000000745058,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 5.699999999254942,
+      "b": 6.199999999254942,
+      "delta": 0.5,
+      "interval": [
+        -7.300000000745058,
+        9.200000002980232
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -8.700000002980232,
+        -0.7000000029802322,
+        9.600000001490116
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.30000000074506,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -0.3999999985098839,
+        0.10000000149011612
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        3.725290298461914e-9,
+        -0.3999999985098839
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.69999999925494,
+      "b": 35.399999998509884,
+      "delta": 0.6999999992549419,
+      "interval": [
+        -13.5,
+        14.200000002980232
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.6999999992549419,
+        -3.725290298461914e-9,
+        14.100000001490116
+      ],
+      "medianPairedDifference": -0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.10000000149011612,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.19999999925494194,
+        0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        0,
+        3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.29999999701976776,
+      "b": 0.30000000074505806,
+      "delta": 3.725290298461914e-9,
+      "interval": [
+        -3.725290298461914e-9,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.09999999776482582,
+        0,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 0.5999999977648258,
+      "b": 0.5,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.8999999985098839,
+        0.19999999925494194
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.8000000007450581,
+        3.725290298461914e-9,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.19999999925494,
+      "b": 33.399999998509884,
+      "delta": 0.19999999925494194,
+      "interval": [
+        -0.10000000149011612,
+        0.5
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        0.30000000074505806,
+        0.19999999925494194
+      ],
+      "medianPairedDifference": 0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.30000000074506,
+      "b": 34.600000001490116,
+      "delta": 0.30000000074505806,
+      "interval": [
+        -0.8999999985098839,
+        5
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.7000000029802322,
+        0.19999999925494194,
+        5
+      ],
+      "medianPairedDifference": 0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        0,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.5,
+      "b": 0.6999999992549419,
+      "delta": 0.19999999925494194,
+      "interval": [
+        -0.10000000149011612,
+        0.9000000022351742
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.19999999925494194,
+        -0.10000000149011612,
+        0.5999999977648258
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 34.30000000074506,
+      "b": 36.20000000298023,
+      "delta": 1.9000000022351742,
+      "interval": [
+        -0.8000000044703484,
+        3.399999998509884
+      ],
+      "allowance": 1.715000000037253,
+      "sessionDeltas": [
+        2.0000000037252903,
+        0.5,
+        2.099999997764826
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 68.89999999850988,
+      "b": 64.80000000074506,
+      "delta": -4.099999997764826,
+      "interval": [
+        -41.899999998509884,
+        11.800000000745058
+      ],
+      "allowance": 3.240000000037253,
+      "sessionDeltas": [
+        -13.699999999254942,
+        11.800000004470348,
+        -20.100000001490116
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 50.30000000074506,
+      "b": 50.80000000074506,
+      "delta": 0.5,
+      "interval": [
+        -0.09999999776482582,
+        1.9000000022351742
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.4999999962747097,
+        -0.10000000149011612,
+        0.8999999985098839
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": false
+    },
+    {
+      "rows": 30000,
+      "columns": 12,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 95.69999999925494,
+      "b": 86.69999999925494,
+      "delta": -9,
+      "interval": [
+        -45.5,
+        14.399999998509884
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -14.099999997764826,
+        2.2000000029802322,
+        -16.800000000745058
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.3999999985098839,
+      "b": 0.3999999985098839,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.9000000022351742,
+      "b": 1.2000000029802322,
+      "delta": 0.30000000074505806,
+      "interval": [
+        -0.4000000022351742,
+        1.2000000029802322
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.30000000074505806,
+        0.9999999962747097,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 5.400000002235174,
+      "b": 4.800000000745058,
+      "delta": -0.6000000014901161,
+      "interval": [
+        -1.0999999977648258,
+        0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        -0.09999999776482582,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": 0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 13.899999998509884,
+      "b": 11.900000002235174,
+      "delta": -1.9999999962747097,
+      "interval": [
+        -8.800000000745058,
+        2.399999998509884
+      ],
+      "allowance": 0.5950000001117587,
+      "sessionDeltas": [
+        -2.199999999254942,
+        -0.6000000014901161,
+        -6.099999997764826
+      ],
+      "medianPairedDifference": 0.10000000149011612,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 35.599999997764826,
+      "delta": 2.099999997764826,
+      "interval": [
+        0.20000000298023224,
+        6.200000002980232
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1.699999999254942,
+        1.4000000022351742,
+        2.7999999970197678
+      ],
+      "medianPairedDifference": 0.20000000298023224,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 70.90000000223517,
+      "b": 65.60000000149012,
+      "delta": -5.300000000745058,
+      "interval": [
+        -39.100000005215406,
+        58.00000000372529
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        15.600000001490116,
+        -6.900000002235174,
+        -17.50000000372529
+      ],
+      "medianPairedDifference": 0.20000000298023224,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.30000000074505806,
+      "b": 0.29999999701976776,
+      "delta": -3.725290298461914e-9,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.9000000022351742,
+      "b": 0.6999999992549419,
+      "delta": -0.20000000298023224,
+      "interval": [
+        -0.6999999992549419,
+        0.5
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.10000000149011612,
+        -0.5000000037252903
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 9.699999999254942,
+      "b": 9.600000001490116,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -1.5,
+        0.5
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.8999999985098839,
+        -0.6999999992549419,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": -0.29999999701976776,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 26.5,
+      "b": 27.199999999254942,
+      "delta": 0.6999999992549419,
+      "interval": [
+        -12,
+        13.699999999254942
+      ],
+      "allowance": 1.3250000000000002,
+      "sessionDeltas": [
+        -7,
+        6.5,
+        1.3999999985098839
+      ],
+      "medianPairedDifference": -0.29999999701976776,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.29999999701977,
+      "b": 33.30000000074506,
+      "delta": 3.725290298461914e-9,
+      "interval": [
+        -0.3999999985098839,
+        0.30000000074505806
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        0.29999999701976776,
+        0
+      ],
+      "medianPairedDifference": -0.20000000298023224,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 39.100000001490116,
+      "b": 46,
+      "delta": 6.899999998509884,
+      "interval": [
+        -14.199999999254942,
+        14.100000001490116
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -4.600000001490116,
+        2.4999999962747097,
+        -0.6999999992549419
+      ],
+      "medianPairedDifference": -0.20000000298023224,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.09999999776482582,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        3.725290298461914e-9,
+        0.09999999776482582,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.20000000298023224,
+      "delta": 3.725290298461914e-9,
+      "interval": [
+        -0.09999999776482582,
+        0.4000000022351742
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.20000000298023224,
+        -0.09999999776482582,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 10.5,
+      "b": 10.300000000745058,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -1.199999999254942,
+        1.1999999955296516
+      ],
+      "allowance": 0.5150000000372529,
+      "sessionDeltas": [
+        0.10000000149011612,
+        0.19999999552965164,
+        0.5999999977648258
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 30.199999999254942,
+      "b": 34.099999997764826,
+      "delta": 3.899999998509884,
+      "interval": [
+        -14.400000002235174,
+        20.900000002235174
+      ],
+      "allowance": 1.5099999999627471,
+      "sessionDeltas": [
+        -3.100000001490116,
+        6.100000001490116,
+        2.600000001490116
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.5,
+      "b": 33.30000000074506,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -0.5,
+        0.19999999925494194
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        -0.3999999985098839,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": -0.3999999985098839,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 51.69999999925494,
+      "b": 56.70000000298023,
+      "delta": 5.00000000372529,
+      "interval": [
+        -31.300000000745058,
+        16.50000000372529
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -16.699999999254942,
+        -1,
+        6.800000004470348
+      ],
+      "medianPairedDifference": -0.3999999985098839,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.09999999776482582,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        3.725290298461914e-9
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.20000000298023224,
+      "delta": 3.725290298461914e-9,
+      "interval": [
+        -0.3999999985098839,
+        0.30000000074505806
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.20000000298023224,
+        3.725290298461914e-9,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 2.5,
+      "b": 2.600000001490116,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -0.30000000074505806,
+        0.5
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.10000000149011612,
+        0.7999999970197678,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 6.300000000745058,
+      "b": 11.199999999254942,
+      "delta": 4.899999998509884,
+      "interval": [
+        -0.19999999552965164,
+        11.699999999254942
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        3.900000002235174,
+        3.800000000745058,
+        14
+      ],
+      "medianPairedDifference": -3.725290298461914e-9,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.400000002235174,
+      "b": 33.19999999925494,
+      "delta": -0.20000000298023224,
+      "interval": [
+        -0.5000000037252903,
+        0
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.20000000298023224,
+        -0.19999999925494194,
+        -0.5000000037252903
+      ],
+      "medianPairedDifference": -0.29999999701976776,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 36.69999999925494,
+      "b": 36.400000002235174,
+      "delta": -0.29999999701976776,
+      "interval": [
+        -63.99999999627471,
+        26.699999999254942
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.19999999925494194,
+        0.5,
+        -41.19999999925494
+      ],
+      "medianPairedDifference": -0.29999999701976776,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.3999999985098839
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.3999999985098839,
+        0.09999999776482582,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.30000000074505806,
+      "b": 0.30000000074505806,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.10000000149011612,
+        0,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 1.6000000014901161,
+      "b": 1.199999999254942,
+      "delta": -0.4000000022351742,
+      "interval": [
+        -1.5,
+        1.4000000022351742
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.5,
+        -0.3999999985098839,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.30000000074506,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.3999999985098839,
+        0.20000000298023224
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        -0.30000000074505806,
+        0.10000000149011612
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.80000000074506,
+      "b": 34.900000002235174,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -6.099999997764826,
+        1.300000000745058
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1.0999999977648258,
+        -6.599999997764826,
+        0.6999999992549419
+      ],
+      "medianPairedDifference": -0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        -0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 1,
+      "b": 0.6000000014901161,
+      "delta": -0.3999999985098839,
+      "interval": [
+        -1.2999999970197678,
+        0.30000000074505806
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.3999999985098839,
+        0.19999999925494194,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": -0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 38.600000001490116,
+      "b": 39.69999999925494,
+      "delta": 1.0999999977648258,
+      "interval": [
+        -2.7000000029802322,
+        2.900000002235174
+      ],
+      "allowance": 1.930000000074506,
+      "sessionDeltas": [
+        1,
+        1.2000000029802322,
+        1.0000000037252903
+      ],
+      "medianPairedDifference": 0.3999999985098839,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 59.899999998509884,
+      "b": 70.80000000074506,
+      "delta": 10.900000002235174,
+      "interval": [
+        -8.900000002235174,
+        24.50000000372529
+      ],
+      "allowance": 2.9949999999254944,
+      "sessionDeltas": [
+        -6.200000002980232,
+        32.100000001490116,
+        9.600000001490116
+      ],
+      "medianPairedDifference": 0.3999999985098839,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 53.19999999925494,
+      "b": 51.599999997764826,
+      "delta": -1.6000000014901161,
+      "interval": [
+        -15.300000000745058,
+        14.099999997764826
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1.8999999985098839,
+        -2.400000002235174,
+        -1.300000000745058
+      ],
+      "medianPairedDifference": -0.09999999403953552,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": false,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 83.80000000074506,
+      "b": 100.40000000223517,
+      "delta": 16.600000001490116,
+      "interval": [
+        -17.299999997019768,
+        31.799999997019768
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -14.5,
+        22.100000005215406,
+        -16.99999999627471
+      ],
+      "medianPairedDifference": -0.09999999403953552,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 27.899999998509884,
+      "b": 28.5,
+      "delta": 0.6000000014901161,
+      "interval": [
+        -0.5,
+        1.9999999962747097
+      ],
+      "allowance": 1.3949999999254943,
+      "sessionDeltas": [
+        -0.4999999962747097,
+        1.9999999962747097,
+        0.7000000029802322
+      ],
+      "medianPairedDifference": 0.9000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 41.5,
+      "b": 44.79999999701977,
+      "delta": 3.2999999970197678,
+      "interval": [
+        -10.900000002235174,
+        8.100000001490116
+      ],
+      "allowance": 2.075,
+      "sessionDeltas": [
+        1.1000000052154064,
+        -6.300000000745058,
+        1.800000000745058
+      ],
+      "medianPairedDifference": 0.9000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 32.100000001490116,
+      "b": 33.19999999925494,
+      "delta": 1.0999999977648258,
+      "interval": [
+        -0.30000000074505806,
+        2.300000000745058
+      ],
+      "allowance": 1.605000000074506,
+      "sessionDeltas": [
+        0.7999999970197678,
+        2.300000000745058,
+        0.7999999970197678
+      ],
+      "medianPairedDifference": 0.8000000007450581,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 46.600000001490116,
+      "b": 48.899999998509884,
+      "delta": 2.2999999970197678,
+      "interval": [
+        -10.799999997019768,
+        7.600000001490116
+      ],
+      "allowance": 2.330000000074506,
+      "sessionDeltas": [
+        1.9000000022351742,
+        -5.899999998509884,
+        0.3999999985098839
+      ],
+      "medianPairedDifference": 0.8000000007450581,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 66.30000000074506,
+      "b": 66.20000000298023,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.6000000014901161,
+        0.5999999977648258
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -0.30000000074505806,
+        1.2000000029802322,
+        -0.5
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "mount",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 89,
+      "b": 99,
+      "delta": 10,
+      "interval": [
+        -16.399999998509884,
+        17.900000002235174
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        6.400000002235174,
+        -1.7000000029802322,
+        10.100000001490116
+      ],
+      "medianPairedDifference": 0.19999999925494194,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 3.300000000745058,
+      "b": 3,
+      "delta": -0.30000000074505806,
+      "interval": [
+        -0.6000000014901161,
+        -0.10000000149011612
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.19999999925494194,
+        -0.10000000149011612,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 7.600000001490116,
+      "b": 8.300000000745058,
+      "delta": 0.6999999992549419,
+      "interval": [
+        -3.800000000745058,
+        7.800000000745058
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -7.900000002235174,
+        7.400000002235174,
+        -1.199999999254942
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 10.800000000745058,
+      "b": 10.199999999254942,
+      "delta": -0.6000000014901161,
+      "interval": [
+        -1.300000000745058,
+        -0.10000000149011612
+      ],
+      "allowance": 0.5099999999627471,
+      "sessionDeltas": [
+        -1.1000000014901161,
+        0.19999999925494194,
+        -1
+      ],
+      "medianPairedDifference": -0.5999999977648258,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 20.100000001490116,
+      "b": 23.899999998509884,
+      "delta": 3.7999999970197678,
+      "interval": [
+        -7.099999997764826,
+        13.799999997019768
+      ],
+      "allowance": 1.0050000000745059,
+      "sessionDeltas": [
+        7.700000002980232,
+        6.199999999254942,
+        3.400000002235174
+      ],
+      "medianPairedDifference": -0.5999999977648258,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.30000000074506,
+      "b": 33.30000000074506,
+      "delta": 0,
+      "interval": [
+        -0.19999999925494194,
+        0.3999999985098839
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.30000000074505806,
+        3.725290298461914e-9,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "dataSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.69999999925494,
+      "b": 36.19999999925494,
+      "delta": 1.5,
+      "interval": [
+        -14.399999998509884,
+        16.200000002980232
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1.3000000044703484,
+        2.699999999254942,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": 0.10000000149011612,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 24.100000001490116,
+      "b": 24.399999998509884,
+      "delta": 0.29999999701976776,
+      "interval": [
+        -1.199999999254942,
+        1.699999999254942
+      ],
+      "allowance": 1.2050000000745058,
+      "sessionDeltas": [
+        0.8000000007450581,
+        -0.19999999925494194,
+        0.19999999925494194
+      ],
+      "medianPairedDifference": 0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 39.69999999925494,
+      "b": 39.69999999925494,
+      "delta": 0,
+      "interval": [
+        -5.900000002235174,
+        6.899999998509884
+      ],
+      "allowance": 1.9849999999627472,
+      "sessionDeltas": [
+        -2.1999999955296516,
+        2.2000000029802322,
+        6.899999998509884
+      ],
+      "medianPairedDifference": 0.09999999776482582,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 33.80000000074506,
+      "b": 34.600000001490116,
+      "delta": 0.8000000007450581,
+      "interval": [
+        -2.399999998509884,
+        3.099999997764826
+      ],
+      "allowance": 1.690000000037253,
+      "sessionDeltas": [
+        3.300000000745058,
+        -0.5,
+        1.3999999985098839
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 59.399999998509884,
+      "b": 57.599999997764826,
+      "delta": -1.800000000745058,
+      "interval": [
+        -14.199999999254942,
+        11.100000001490116
+      ],
+      "allowance": 2.8799999998882413,
+      "sessionDeltas": [
+        -9.299999997019768,
+        2.300000000745058,
+        15.599999997764826
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 50,
+      "b": 50.399999998509884,
+      "delta": 0.3999999985098839,
+      "interval": [
+        -0.10000000149011612,
+        0.8000000007450581
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.4000000022351742,
+        0.19999999552965164,
+        0.3999999985098839
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "configSync",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 82.89999999850988,
+      "b": 67.69999999925494,
+      "delta": -15.199999999254942,
+      "interval": [
+        -25.799999997019768,
+        10.399999998509884
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        -5.899999998509884,
+        -16.599999997764826,
+        -0.7000000029802322
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.09999999776482582,
+      "b": 0.09999999776482582,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.20000000298023224,
+      "b": 0.19999999925494194,
+      "delta": -3.725290298461914e-9,
+      "interval": [
+        -0.30000000074505806,
+        0.5
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        -0.10000000149011612,
+        0.20000000298023224
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 2.600000001490116,
+      "b": 2.5,
+      "delta": -0.10000000149011612,
+      "interval": [
+        -0.5,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -0.09999999776482582,
+        -0.20000000298023224,
+        -0.09999999776482582
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 7.300000000745058,
+      "b": 5.699999999254942,
+      "delta": -1.6000000014901161,
+      "interval": [
+        -4.899999998509884,
+        2.099999997764826
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -6.400000002235174,
+        2.599999997764826,
+        -2.7000000029802322
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.29999999701977,
+      "b": 33.19999999925494,
+      "delta": -0.09999999776482582,
+      "interval": [
+        -0.30000000074505806,
+        0.19999999925494194
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.09999999776482582,
+        0,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": 0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "selectionChange",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 35,
+      "b": 35.30000000074506,
+      "delta": 0.30000000074505806,
+      "interval": [
+        -0.3999999985098839,
+        5.49999999627471
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        1,
+        0.6000000014901161,
+        0.6000000014901161
+      ],
+      "medianPairedDifference": 0.09999999776482582,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0,
+      "b": 0.09999999776482582,
+      "delta": 0.09999999776482582,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -0.19999999925494194,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        -3.725290298461914e-9,
+        0.09999999776482582,
+        -0.19999999925494194
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 0.3999999985098839,
+      "b": 0.3999999985098839,
+      "delta": 0,
+      "interval": [
+        -0.09999999776482582,
+        0.09999999776482582
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.09999999776482582,
+        -0.09999999776482582,
+        0
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 1.199999999254942,
+      "b": 1.7000000029802322,
+      "delta": 0.5000000037252903,
+      "interval": [
+        -0.30000000074505806,
+        2.699999999254942
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.8000000007450581,
+        2.699999999254942,
+        -0.30000000074505806
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 33.399999998509884,
+      "b": 33.5,
+      "delta": 0.10000000149011612,
+      "interval": [
+        -0.10000000149011612,
+        0.30000000074505806
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0,
+        -0.19999999925494194,
+        0.30000000074505806
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "refresh",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 34.70000000298023,
+      "b": 35.100000001490116,
+      "delta": 0.3999999985098839,
+      "interval": [
+        -19.199999999254942,
+        2.3999999947845936
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.6000000014901161,
+        -1.6999999955296516,
+        -0.10000000149011612
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.5,
+      "a": 0.19999999925494194,
+      "b": 0.19999999925494194,
+      "delta": 0,
+      "interval": [
+        -3.725290298461914e-9,
+        0
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0,
+        -3.725290298461914e-9,
+        -3.725290298461914e-9
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "js",
+      "quantile": 0.95,
+      "a": 1,
+      "b": 0.8000000007450581,
+      "delta": -0.19999999925494194,
+      "interval": [
+        -1.6000000014901161,
+        0.30000000074505806
+      ],
+      "allowance": 0.5,
+      "sessionDeltas": [
+        0.19999999925494194,
+        -1.0999999977648258,
+        0.30000000074505806
+      ],
+      "medianPairedDifference": 0,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.5,
+      "a": 35.899999998509884,
+      "b": 36.5,
+      "delta": 0.6000000014901161,
+      "interval": [
+        -0.7000000029802322,
+        1.9000000022351742
+      ],
+      "allowance": 1.7949999999254942,
+      "sessionDeltas": [
+        -0.3999999985098839,
+        1.6000000014901161,
+        0.6000000014901161
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "rendered",
+      "quantile": 0.95,
+      "a": 48,
+      "b": 61.900000002235174,
+      "delta": 13.900000002235174,
+      "interval": [
+        3.5,
+        21.600000001490116
+      ],
+      "allowance": 2.4000000000000004,
+      "sessionDeltas": [
+        19.099999997764826,
+        15.799999997019768,
+        3.599999997764826
+      ],
+      "medianPairedDifference": 0.4000000022351742,
+      "inconclusive": true
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.5,
+      "a": 50.5,
+      "b": 50.5,
+      "delta": 0,
+      "interval": [
+        -0.8000000007450581,
+        0.4999999962747097
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        0.30000000074505806,
+        15.100000001490116,
+        -0.7000000029802322
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": false
+    },
+    {
+      "rows": 100000,
+      "columns": 120,
+      "keyed": true,
+      "operation": "scroll",
+      "phase": "usableProxy",
+      "quantile": 0.95,
+      "a": 75.69999999925494,
+      "b": 84.5,
+      "delta": 8.800000000745058,
+      "interval": [
+        -1.7999999970197678,
+        28.599999997764826
+      ],
+      "allowance": 16.666666666666668,
+      "sessionDeltas": [
+        18.299999997019768,
+        25.199999999254942,
+        0.8999999985098839
+      ],
+      "medianPairedDifference": -0.30000000074505806,
+      "inconclusive": true
+    }
+  ]
+}
