@@ -1,0 +1,650 @@
+{
+  "mode": "qualify",
+  "artifacts": {
+    "baseline": {
+      "sha": "2ab7ee2b952f3e3c664b288ecad5912fc0739ad6",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": null,
+      "sha256": "070915e55968b48f107ff7d6f71d5fcb62ec4865605893e59fdc2805cb11be02",
+      "minified": 123598,
+      "gzip": 31477,
+      "brotli": 27438
+    },
+    "candidate": {
+      "sha": "fb13417c73c2f7bdf64c55496c992d341dbaa676",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": null,
+      "sha256": "992c34b979dc92ed640dc7cc622bcfa50ca6fece4efd440bea94a597b8c137df",
+      "minified": 162445,
+      "gzip": 43484,
+      "brotli": 37964
+    }
+  },
+  "protocol": {
+    "sessions": 3,
+    "pairs": 30,
+    "warmups": 8,
+    "order": "AB/BA alternating with session/workload crossover",
+    "cold": "fresh document and no-store module in the same browser process",
+    "warm": "preloaded realm with cached rows"
+  },
+  "cases": [
+    {
+      "workload": "warm",
+      "comparison": "A/A",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.19999999972060323,
+      "b": 0.19999999972060323,
+      "difference": 0,
+      "deltas": [
+        -0.09999999962747097,
+        4.656612873077393e-10,
+        0.09999999962747097
+      ],
+      "interval": [
+        -0.09999999962747097,
+        0.09999999962747097
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/A",
+      "phase": "js",
+      "q": 0.95,
+      "a": 0.3000000002793968,
+      "b": 0.3000000002793968,
+      "difference": 0,
+      "deltas": [
+        4.656612873077393e-10,
+        0,
+        0.09999999962747097
+      ],
+      "interval": [
+        -0.09999999962747097,
+        0.19999999972060323
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/A",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 13.600000000093132,
+      "b": 13.600000000093132,
+      "difference": 0,
+      "deltas": [
+        -1.099999999627471,
+        1.599999999627471,
+        0.09999999962747097
+      ],
+      "interval": [
+        -1.2999999998137355,
+        1.6000000000931323
+      ],
+      "allowance": 0.6800000000046567,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/A",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 25.899999999906868,
+      "b": 29,
+      "difference": 3.1000000000931323,
+      "deltas": [
+        -9.899999999906868,
+        16.699999999720603,
+        10.699999999720603
+      ],
+      "interval": [
+        -9.899999999906868,
+        17.300000000279397
+      ],
+      "allowance": 1.2949999999953434,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/A",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 33.5,
+      "b": 33.60000000009313,
+      "difference": 0.10000000009313226,
+      "deltas": [
+        0.2999999998137355,
+        0.5,
+        0.4999999995343387
+      ],
+      "interval": [
+        -0.19999999972060323,
+        0.7000000001862645
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/A",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 48.90000000037253,
+      "b": 48.5,
+      "difference": -0.40000000037252903,
+      "deltas": [
+        -14.599999999627471,
+        11.999999999534339,
+        13.5
+      ],
+      "interval": [
+        -14.599999999627471,
+        13.5
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/B",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.19999999972060323,
+      "b": 0.19999999972060323,
+      "difference": 0,
+      "deltas": [
+        -0.09999999962747097,
+        0,
+        0.09999999962747097
+      ],
+      "interval": [
+        -0.09999999962747097,
+        0.10000000009313226
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/B",
+      "phase": "js",
+      "q": 0.95,
+      "a": 0.3000000002793968,
+      "b": 0.3000000002793968,
+      "difference": 0,
+      "deltas": [
+        0,
+        0.09999999962747097,
+        -4.656612873077393e-10
+      ],
+      "interval": [
+        -0.10000000009313226,
+        0.10000000009313226
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/B",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 13.600000000093132,
+      "b": 13.200000000186265,
+      "difference": -0.39999999990686774,
+      "deltas": [
+        0.6000000005587935,
+        0.9999999995343387,
+        -1.3000000002793968
+      ],
+      "interval": [
+        -1.7000000001862645,
+        1.3999999999068677
+      ],
+      "allowance": 0.6800000000046567,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/B",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 25.899999999906868,
+      "b": 24.699999999720603,
+      "difference": -1.2000000001862645,
+      "deltas": [
+        -10.699999999720603,
+        7.2999999998137355,
+        -2.2000000001862645
+      ],
+      "interval": [
+        -13.199999999720603,
+        8.600000000093132
+      ],
+      "allowance": 1.2949999999953434,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/B",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 33.5,
+      "b": 33.60000000009313,
+      "difference": 0.10000000009313226,
+      "deltas": [
+        0.19999999972060323,
+        0.19999999972060323,
+        0.10000000009313226
+      ],
+      "interval": [
+        -0.2999999998137355,
+        0.6000000000931323
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "warm",
+      "comparison": "A/B",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 48.90000000037253,
+      "b": 48.89999999990687,
+      "difference": -4.656612873077393e-10,
+      "deltas": [
+        -10.999999999534339,
+        14.199999999720603,
+        0.19999999972060323
+      ],
+      "interval": [
+        -13.899999999906868,
+        14.300000000279397
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.7999999998137355,
+      "b": 0.7999999998137355,
+      "difference": 0,
+      "deltas": [
+        -0.10000000009313226,
+        -0.09999999962747097,
+        0.09999999962747097
+      ],
+      "interval": [
+        -0.10000000009313226,
+        0.10000000009313226
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "js",
+      "q": 0.95,
+      "a": 1.2000000001862645,
+      "b": 1.2999999998137355,
+      "difference": 0.09999999962747097,
+      "deltas": [
+        0.19999999972060323,
+        0.10000000009313226,
+        0.3000000002793968
+      ],
+      "interval": [
+        -0.10000000055879354,
+        0.3000000002793968
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 16.699999999720603,
+      "b": 16.5,
+      "difference": -0.19999999972060323,
+      "deltas": [
+        -0.09999999962747097,
+        -0.10000000009313226,
+        -0.2999999998137355
+      ],
+      "interval": [
+        -1.2000000001862645,
+        2
+      ],
+      "allowance": 0.8250000000000001,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 26.700000000186265,
+      "b": 36.3000000002794,
+      "difference": 9.600000000093132,
+      "deltas": [
+        -0.39999999990686774,
+        12.399999999906868,
+        3.7999999998137355
+      ],
+      "interval": [
+        -2.1999999997206032,
+        14.800000000279397
+      ],
+      "allowance": 1.3350000000093134,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 34.200000000186265,
+      "b": 33.1999999997206,
+      "difference": -1.0000000004656613,
+      "deltas": [
+        -1,
+        1.0000000004656613,
+        -1.1000000000931323
+      ],
+      "interval": [
+        -3.099999999627471,
+        3.0000000004656613
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 54.5,
+      "b": 66,
+      "difference": 11.5,
+      "deltas": [
+        12.200000000186265,
+        9,
+        19.799999999813735
+      ],
+      "interval": [
+        -1.6000000000931323,
+        26.5
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "moduleReady",
+      "q": 0.5,
+      "a": 8.299999999813735,
+      "b": 8.100000000093132,
+      "difference": -0.19999999972060323,
+      "deltas": [
+        0,
+        0.39999999990686774,
+        -0.2999999998137355
+      ],
+      "interval": [
+        -0.5,
+        0.6000000000931323
+      ],
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/A",
+      "phase": "moduleReady",
+      "q": 0.95,
+      "a": 14.400000000372529,
+      "b": 19.200000000186265,
+      "difference": 4.7999999998137355,
+      "deltas": [
+        2.8000000002793968,
+        7.2999999998137355,
+        -2.5
+      ],
+      "interval": [
+        -4.100000000093132,
+        9.700000000186265
+      ],
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.7999999998137355,
+      "b": 0.7999999998137355,
+      "difference": 0,
+      "deltas": [
+        -0.09999999962747097,
+        -0.09999999962747097,
+        0
+      ],
+      "interval": [
+        -0.19999999972060323,
+        0.10000000009313226
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "js",
+      "q": 0.95,
+      "a": 1.2000000001862645,
+      "b": 1.400000000372529,
+      "difference": 0.20000000018626451,
+      "deltas": [
+        0.39999999990686774,
+        0.39999999990686774,
+        0.20000000018626451
+      ],
+      "interval": [
+        -0.09999999962747097,
+        1.5
+      ],
+      "allowance": 0.5,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 16.699999999720603,
+      "b": 17.5,
+      "difference": 0.8000000002793968,
+      "deltas": [
+        2.3999999999068677,
+        -4.656612873077393e-10,
+        1
+      ],
+      "interval": [
+        -0.39999999990686774,
+        2.7000000001862645
+      ],
+      "allowance": 0.8349999999860303,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 26.700000000186265,
+      "b": 37.8000000002794,
+      "difference": 11.100000000093132,
+      "deltas": [
+        30.100000000093132,
+        11,
+        2.099999999627471
+      ],
+      "interval": [
+        -2.7000000001862645,
+        30.899999999906868
+      ],
+      "allowance": 1.3350000000093134,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 34.200000000186265,
+      "b": 33.8000000002794,
+      "difference": -0.39999999990686774,
+      "deltas": [
+        1.2000000006519258,
+        1.5000000004656613,
+        0.10000000009313226
+      ],
+      "interval": [
+        -2.099999999627471,
+        2
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "PASS"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 54.5,
+      "b": 70,
+      "difference": 15.5,
+      "deltas": [
+        27.600000000093132,
+        14,
+        -4.5
+      ],
+      "interval": [
+        -11.800000000279397,
+        32.39999999990687
+      ],
+      "allowance": 16.666666666666668,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "INCONCLUSIVE"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "moduleReady",
+      "q": 0.5,
+      "a": 8.299999999813735,
+      "b": 9.599999999627471,
+      "difference": 1.2999999998137355,
+      "deltas": [
+        2.200000000651926,
+        0.7999999998137355,
+        1.5
+      ],
+      "interval": [
+        0.6000000000931323,
+        2.900000000372529
+      ],
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "A/B",
+      "phase": "moduleReady",
+      "q": 0.95,
+      "a": 14.400000000372529,
+      "b": 23.5,
+      "difference": 9.099999999627471,
+      "deltas": [
+        8.300000000279397,
+        8.5,
+        -3.6000000000931323
+      ],
+      "interval": [
+        -3.6000000000931323,
+        11.800000000279397
+      ],
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    }
+  ],
+  "traced": []
+}

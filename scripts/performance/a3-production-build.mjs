@@ -13,12 +13,12 @@ const saved=readFileSync(sourcePath)
 const previous=execFileSync('git',['show',referenceSha+':'+relative],{cwd:root})
 // The isolated pre-A3 module predates B1's internal targeted-source lookup.
 // Keep its legacy lookup behavior for that entry point; A3 measures config
-// reconciliation, not targeted refresh. Candidate bytes remain untouched.
+// reconciliation, not targeted refresh or editing. Candidate bytes remain untouched.
 const legacyEntry='    indexForKey,'
 const previousText=previous.toString('utf8')
 if(previousText.split(legacyEntry).length!==2)throw new Error('Unexpected A3 baseline lookup export')
 const compatiblePrevious=Buffer.from(previousText.replace(legacyEntry,
-  '    indexForKey, currentIndexForKey: indexForKey,'))
+  '    indexForKey, currentIndexForKey: indexForKey, getUniqueSourceRow: (_key: GridRowKey): unknown => undefined,'))
 const directory=resolve(root,'.private/a3/variants')
 function build(name,bytes){
   writeFileSync(sourcePath,bytes)

@@ -197,6 +197,15 @@ export function createSelectionCoordination(state: GridState) {
     canSelect: (index: number) => Number.isInteger(index) && index >= 0 && index < state.data.length &&
       (state.config.selection.rowKey === undefined || keyAt(index) !== null),
     indexForKey, currentIndexForKey,
+    getUniqueSourceRow(key: GridRowKey): unknown {
+      const index = sourceIndexes.get(key)
+      const property = state.config.selection.rowKey
+      if (property === undefined || sourceSelectableCount !== state.originalData.length) return undefined
+      if (index === undefined) return null
+      if (index < 0) return undefined
+      const row = state.originalData[index]
+      return readKey(row, property) === key ? row : undefined
+    },
     getSelectableRowCount: () => state.config.selection.rowKey === undefined ? state.data.length : displayedSelectableCount,
     getSnapshot: () => current,
     subscribe(listener: (detail: SelectionChangeDetail) => void) {

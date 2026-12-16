@@ -1,0 +1,77 @@
+{
+  "browser": "156.0.8078.4",
+  "cases": [
+    {
+      "name": "opted-out renderer parity, F2, cancel and exactly one attached input",
+      "counts": [
+        {
+          "renders": 72,
+          "capability": false,
+          "mounted": false
+        },
+        {
+          "renders": 72,
+          "capability": true,
+          "mounted": false
+        }
+      ],
+      "targetedRendererCalls": 0
+    },
+    {
+      "name": "double-click and Enter use explicit adoption with frozen source rows"
+    },
+    {
+      "name": "IME, Tab and Shift+Tab with trusted keyboard"
+    },
+    {
+      "name": "both virtual axes suspend and dispose with explicit resume and no writes"
+    },
+    {
+      "name": "external focus wins over delayed authoritative settlement"
+    },
+    {
+      "name": "A to B to A scope changes retire editor, token, command and focus generations"
+    },
+    {
+      "name": "forward Tab at the last editable cell hands focus to the next control"
+    },
+    {
+      "name": "Tab resolves the keyed neighbor after sorted adoption, including offscreen focus"
+    },
+    {
+      "name": "filtered adoption restores the previously captured keyed neighbor when the edited row disappears"
+    },
+    {
+      "name": "repeated editing disposal and scope invalidation",
+      "cycles": 1000,
+      "retiredScopes": 10,
+      "targetedRendererCalls": 0,
+      "retained": 0
+    },
+    {
+      "name": "E2 validation remains accessible after suspension and resumes with the raw input"
+    },
+    {
+      "name": "E2 numbers, date and cross-field validation gate persistence"
+    },
+    {
+      "name": "E2 native checkbox and typed select preserve false, zero and null"
+    },
+    {
+      "name": "E2 conditional eligibility and geometry with light, dark, fixed and variable rows",
+      "geometries": [
+        {
+          "theme": "light",
+          "height": 36,
+          "editorHeight": 34
+        },
+        {
+          "theme": "dark",
+          "height": 56,
+          "editorHeight": 54
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

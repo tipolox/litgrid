@@ -24,6 +24,10 @@ import type {
   GridPaginationState,
   GridSelection,
   GridRowKey,
+  GridEditPublication,
+  GridEditingApi,
+  GridEditingEvent,
+  GridEditingOptions,
   GridRefreshOptions,
   GridRefreshRange,
   SelectionChangeDetail,
@@ -44,6 +48,7 @@ import { syncGridInputs } from './gridBindings'
       #grid
       (selection-change)="handleSelectionChange($event)"
       (query-change)="handleQueryChange($event)"
+      (grid-editing-change)="handleEditingChange($event)"
       (column-state-change)="handleColumnStateChange($event)"
       (column-reorder)="handleColumnReorder($event)"
       (column-visibility-change)="handleColumnVisibilityChange($event)"
@@ -57,6 +62,14 @@ import { syncGridInputs } from './gridBindings'
   schemas: [CUSTOM_ELEMENTS_SCHEMA]
 })
 export class DataGridComponent implements AfterViewInit, OnChanges {
+  @Input() editing?: GridEditingOptions
+  @Input() editingPublication?: GridEditPublication
+  @Output() readonly editingChange = new EventEmitter<GridEditingEvent>()
+
+  getEditing(): GridEditingApi | null { return this.gridElement?.getEditing?.() ?? null }
+  handleEditingChange(event: Event): void {
+    if (event.target === this.gridElement) this.editingChange.emit((event as CustomEvent<GridEditingEvent>).detail)
+  }
   @Input() externalState?: GridExternalState
   @Output() readonly queryChange: EventEmitter<GridQueryChangeDetail> = new EventEmitter<GridQueryChangeDetail>()
 

@@ -1,0 +1,2611 @@
+{
+  "mode": "diagnose",
+  "artifacts": {
+    "baseline": {
+      "sha": "2ab7ee2b952f3e3c664b288ecad5912fc0739ad6",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": null,
+      "sha256": "070915e55968b48f107ff7d6f71d5fcb62ec4865605893e59fdc2805cb11be02",
+      "minified": 123598,
+      "gzip": 31477,
+      "brotli": 27438
+    },
+    "candidate": {
+      "sha": "ca2fa44bd74e6c19f7704f41a088313a4d989f39",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": null,
+      "sha256": "9bc1c6413e75ce347d13f655cd8a8b8d22aedc9768bdfc50435ef2d354211a4f",
+      "minified": 162000,
+      "gzip": 43271,
+      "brotli": 37726
+    },
+    "pre-r1": {
+      "sha": "beb8e3287b88bcec834d89e75df0776976a2ca62",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": null,
+      "sha256": "2e971d7b0e7807eb96eb19838bc64904c851e5ba3874172e501488d0f298b8fb",
+      "minified": 158654,
+      "gzip": 42132,
+      "brotli": 36769
+    },
+    "without-rules": {
+      "sha": "ca2fa44bd74e6c19f7704f41a088313a4d989f39",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": "without-rules",
+      "sha256": "f02ee6a8fd160b55e42277354b343b166a8f2b102a574e07b3594263d5f162ee",
+      "minified": 160857,
+      "gzip": 42984,
+      "brotli": 37521
+    },
+    "without-host": {
+      "sha": "ca2fa44bd74e6c19f7704f41a088313a4d989f39",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": "without-host",
+      "sha256": "c03c95489939cc584ee22e5e89b16d9e4aa98c18f27c93af3d66a7dbf0431924",
+      "minified": 131885,
+      "gzip": 33894,
+      "brotli": 29451
+    },
+    "without-fields": {
+      "sha": "ca2fa44bd74e6c19f7704f41a088313a4d989f39",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": "without-fields",
+      "sha256": "e6932c62a8abc17bf32445336528c6f2a7b2604c1f084d03af5716d8a6553ba6",
+      "minified": 161885,
+      "gzip": 43245,
+      "brotli": 37640
+    },
+    "core-clock": {
+      "sha": "ca2fa44bd74e6c19f7704f41a088313a4d989f39",
+      "lockfile": "78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837",
+      "ablation": "core-clock",
+      "sha256": "865728199c905d20bf80a83a0c754cd6df4d4c8a7a067d70617a19e03b945a30",
+      "minified": 162062,
+      "gzip": 43303,
+      "brotli": 37707
+    }
+  },
+  "protocol": {
+    "sessions": 2,
+    "blocks": 4,
+    "trace": "one separate trace burst per variant"
+  },
+  "cases": [
+    {
+      "workload": "warm",
+      "comparison": "candidate",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.20000000018626451,
+      "b": 0.20000000018626451,
+      "difference": 0,
+      "deltas": [
+        0,
+        0
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "candidate",
+      "phase": "js",
+      "q": 0.95,
+      "a": 0.3000000002793968,
+      "b": 0.5,
+      "difference": 0.19999999972060323,
+      "deltas": [
+        0.20000000018626451,
+        -4.656612873077393e-10
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "candidate",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 14.899999999906868,
+      "b": 16.799999999813735,
+      "difference": 1.8999999999068677,
+      "deltas": [
+        -4.399999999906868,
+        4.399999999906868
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "candidate",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 34.39999999990687,
+      "b": 42.39999999990687,
+      "difference": 8,
+      "deltas": [
+        8,
+        12.100000000093132
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "candidate",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 33,
+      "b": 33.89999999990687,
+      "difference": 0.8999999999068677,
+      "deltas": [
+        0.8999999999068677,
+        0.8000000002793968
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "candidate",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 50.1999999997206,
+      "b": 67.20000000018626,
+      "difference": 17.00000000046566,
+      "deltas": [
+        17.00000000046566,
+        17.700000000186265
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "pre-r1",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.20000000018626451,
+      "b": 0.19999999972060323,
+      "difference": -4.656612873077393e-10,
+      "deltas": [
+        -4.656612873077393e-10,
+        -4.656612873077393e-10
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "pre-r1",
+      "phase": "js",
+      "q": 0.95,
+      "a": 0.3000000002793968,
+      "b": 0.2999999998137355,
+      "difference": -4.656612873077393e-10,
+      "deltas": [
+        0,
+        -4.656612873077393e-10
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "pre-r1",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 14.899999999906868,
+      "b": 16.299999999813735,
+      "difference": 1.3999999999068677,
+      "deltas": [
+        -1,
+        3.8000000002793968
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "pre-r1",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 34.39999999990687,
+      "b": 22.700000000186265,
+      "difference": -11.699999999720603,
+      "deltas": [
+        -11.699999999720603,
+        0
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "pre-r1",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 33,
+      "b": 33.89999999990687,
+      "difference": 0.8999999999068677,
+      "deltas": [
+        0.8999999999068677,
+        0.5
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "pre-r1",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 50.1999999997206,
+      "b": 34.60000000009313,
+      "difference": -15.599999999627471,
+      "deltas": [
+        -15.699999999720603,
+        0.10000000009313226
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-rules",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.20000000018626451,
+      "b": 0.20000000018626451,
+      "difference": 0,
+      "deltas": [
+        0,
+        0
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-rules",
+      "phase": "js",
+      "q": 0.95,
+      "a": 0.3000000002793968,
+      "b": 0.3000000002793968,
+      "difference": 0,
+      "deltas": [
+        0,
+        0
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-rules",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 14.899999999906868,
+      "b": 15.799999999813735,
+      "difference": 0.8999999999068677,
+      "deltas": [
+        -1.5,
+        3.1000000000931323
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-rules",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 34.39999999990687,
+      "b": 57.10000000009313,
+      "difference": 22.700000000186265,
+      "deltas": [
+        1.8000000002793968,
+        36.200000000186265
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-rules",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 33,
+      "b": 33.60000000009313,
+      "difference": 0.6000000000931323,
+      "deltas": [
+        1.5,
+        0.10000000009313226
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-rules",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 50.1999999997206,
+      "b": 70.20000000018626,
+      "difference": 20.00000000046566,
+      "deltas": [
+        0.7000000001862645,
+        35.700000000186265
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-host",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.20000000018626451,
+      "b": 0.2999999998137355,
+      "difference": 0.09999999962747097,
+      "deltas": [
+        0.09999999962747097,
+        0
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-host",
+      "phase": "js",
+      "q": 0.95,
+      "a": 0.3000000002793968,
+      "b": 0.6000000000931323,
+      "difference": 0.2999999998137355,
+      "deltas": [
+        0.20000000018626451,
+        0.2999999998137355
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-host",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 14.899999999906868,
+      "b": 17.100000000093132,
+      "difference": 2.2000000001862645,
+      "deltas": [
+        0.5,
+        4.7000000001862645
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-host",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 34.39999999990687,
+      "b": 55,
+      "difference": 20.600000000093132,
+      "deltas": [
+        20.600000000093132,
+        -1.5
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-host",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 33,
+      "b": 33.6999999997206,
+      "difference": 0.6999999997206032,
+      "deltas": [
+        1.2000000001862645,
+        -0.09999999962747097
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-host",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 50.1999999997206,
+      "b": 82.79999999981374,
+      "difference": 32.60000000009313,
+      "deltas": [
+        32.60000000009313,
+        -0.6000000000931323
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-fields",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.20000000018626451,
+      "b": 0.20000000018626451,
+      "difference": 0,
+      "deltas": [
+        0,
+        0.09999999962747097
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-fields",
+      "phase": "js",
+      "q": 0.95,
+      "a": 0.3000000002793968,
+      "b": 0.39999999990686774,
+      "difference": 0.09999999962747097,
+      "deltas": [
+        -0.09999999962747097,
+        0.09999999962747097
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-fields",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 14.899999999906868,
+      "b": 14.899999999906868,
+      "difference": 0,
+      "deltas": [
+        -2.3999999999068677,
+        0
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-fields",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 34.39999999990687,
+      "b": 20.799999999813735,
+      "difference": -13.600000000093132,
+      "deltas": [
+        -15.899999999906868,
+        -0.10000000009313226
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-fields",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 33,
+      "b": 33.1999999997206,
+      "difference": 0.19999999972060323,
+      "deltas": [
+        -1,
+        0.8000000002793968
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "warm",
+      "comparison": "without-fields",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 50.1999999997206,
+      "b": 34.10000000009313,
+      "difference": -16.09999999962747,
+      "deltas": [
+        -16.59999999962747,
+        -0.39999999990686774
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.8999999999068677,
+      "b": 1.1000000000931323,
+      "difference": 0.20000000018626451,
+      "deltas": [
+        0,
+        0.4999999995343387
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "js",
+      "q": 0.95,
+      "a": 6.5,
+      "b": 3.7999999998137355,
+      "difference": -2.7000000001862645,
+      "deltas": [
+        -2.7000000001862645,
+        0.6000000000931323
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 21.399999999906868,
+      "b": 24.100000000093132,
+      "difference": 2.7000000001862645,
+      "deltas": [
+        -2.6000000000931323,
+        12.799999999813735
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 36.6999999997206,
+      "b": 43.5,
+      "difference": 6.800000000279397,
+      "deltas": [
+        6.800000000279397,
+        7.5
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 42.10000000009313,
+      "b": 51.89999999990687,
+      "difference": 9.799999999813735,
+      "deltas": [
+        6.399999999906868,
+        23.699999999720603
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 63.6999999997206,
+      "b": 76.3000000002794,
+      "difference": 12.600000000558794,
+      "deltas": [
+        12.600000000558794,
+        13.799999999348074
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "moduleReady",
+      "q": 0.5,
+      "a": 10.600000000093132,
+      "b": 13,
+      "difference": 2.3999999999068677,
+      "deltas": [
+        -1.7999999998137355,
+        3.3000000002793968
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "candidate",
+      "phase": "moduleReady",
+      "q": 0.95,
+      "a": 15.699999999720603,
+      "b": 23.899999999906868,
+      "difference": 8.200000000186265,
+      "deltas": [
+        8.200000000186265,
+        4.499999999534339
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.8999999999068677,
+      "b": 1.2000000001862645,
+      "difference": 0.3000000002793968,
+      "deltas": [
+        0.20000000018626451,
+        0.4999999995343387
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "js",
+      "q": 0.95,
+      "a": 6.5,
+      "b": 2.3999999999068677,
+      "difference": -4.100000000093132,
+      "deltas": [
+        -4.100000000093132,
+        0.39999999990686774
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 21.399999999906868,
+      "b": 28.899999999906868,
+      "difference": 7.5,
+      "deltas": [
+        3.7999999998137355,
+        9.600000000093132
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 36.6999999997206,
+      "b": 49.3000000002794,
+      "difference": 12.600000000558794,
+      "deltas": [
+        12.600000000558794,
+        5.600000000093132
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 42.10000000009313,
+      "b": 49.5,
+      "difference": 7.399999999906868,
+      "deltas": [
+        1.9999999995343387,
+        11.699999999720603
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 63.6999999997206,
+      "b": 74.59999999962747,
+      "difference": 10.899999999906868,
+      "deltas": [
+        5.400000000372529,
+        19.699999999254942
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "moduleReady",
+      "q": 0.5,
+      "a": 10.600000000093132,
+      "b": 12.899999999906868,
+      "difference": 2.2999999998137355,
+      "deltas": [
+        0.4999999995343387,
+        6.100000000093132
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "pre-r1",
+      "phase": "moduleReady",
+      "q": 0.95,
+      "a": 15.699999999720603,
+      "b": 34.200000000186265,
+      "difference": 18.50000000046566,
+      "deltas": [
+        18.50000000046566,
+        8.199999999720603
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.8999999999068677,
+      "b": 1,
+      "difference": 0.10000000009313226,
+      "deltas": [
+        0,
+        0.19999999972060323
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "js",
+      "q": 0.95,
+      "a": 6.5,
+      "b": 1.5,
+      "difference": -5,
+      "deltas": [
+        -5.2000000001862645,
+        0.5
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 21.399999999906868,
+      "b": 21,
+      "difference": -0.39999999990686774,
+      "deltas": [
+        -1.2999999998137355,
+        1.7000000001862645
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 36.6999999997206,
+      "b": 32.39999999990687,
+      "difference": -4.2999999998137355,
+      "deltas": [
+        -4.2999999998137355,
+        4.5
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 42.10000000009313,
+      "b": 40.8000000002794,
+      "difference": -1.2999999998137355,
+      "deltas": [
+        -3.3000000002793968,
+        1.7000000001862645
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 63.6999999997206,
+      "b": 68.29999999981374,
+      "difference": 4.600000000093132,
+      "deltas": [
+        -5,
+        13.399999999441206
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "moduleReady",
+      "q": 0.5,
+      "a": 10.600000000093132,
+      "b": 10.300000000279397,
+      "difference": -0.2999999998137355,
+      "deltas": [
+        -1.1000000000931323,
+        0.6000000005587935
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-rules",
+      "phase": "moduleReady",
+      "q": 0.95,
+      "a": 15.699999999720603,
+      "b": 20.5,
+      "difference": 4.800000000279397,
+      "deltas": [
+        4.800000000279397,
+        6.499999999534339
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.8999999999068677,
+      "b": 1,
+      "difference": 0.10000000009313226,
+      "deltas": [
+        0.2999999998137355,
+        0.2999999998137355
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "js",
+      "q": 0.95,
+      "a": 6.5,
+      "b": 2.3999999999068677,
+      "difference": -4.100000000093132,
+      "deltas": [
+        -4.100000000093132,
+        0.20000000018626451
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 21.399999999906868,
+      "b": 23.799999999813735,
+      "difference": 2.3999999999068677,
+      "deltas": [
+        4,
+        -0.19999999972060323
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 36.6999999997206,
+      "b": 30.800000000279397,
+      "difference": -5.8999999994412065,
+      "deltas": [
+        -5.8999999994412065,
+        -0.8000000002793968
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 42.10000000009313,
+      "b": 52.8000000002794,
+      "difference": 10.700000000186265,
+      "deltas": [
+        10.700000000186265,
+        1.2000000001862645
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 63.6999999997206,
+      "b": 70.09999999962747,
+      "difference": 6.399999999906868,
+      "deltas": [
+        -7.7999999998137355,
+        15.199999999254942
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "moduleReady",
+      "q": 0.5,
+      "a": 10.600000000093132,
+      "b": 10.299999999813735,
+      "difference": -0.3000000002793968,
+      "deltas": [
+        1.3999999999068677,
+        -0.2999999998137355
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-host",
+      "phase": "moduleReady",
+      "q": 0.95,
+      "a": 15.699999999720603,
+      "b": 15.800000000279397,
+      "difference": 0.10000000055879354,
+      "deltas": [
+        0.10000000055879354,
+        -2.0000000004656613
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "js",
+      "q": 0.5,
+      "a": 0.8999999999068677,
+      "b": 0.8999999999068677,
+      "difference": 0,
+      "deltas": [
+        -0.10000000009313226,
+        0.09999999962747097
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "js",
+      "q": 0.95,
+      "a": 6.5,
+      "b": 1.2000000001862645,
+      "difference": -5.2999999998137355,
+      "deltas": [
+        -5.2999999998137355,
+        0.09999999962747097
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "rendered",
+      "q": 0.5,
+      "a": 21.399999999906868,
+      "b": 25.100000000093132,
+      "difference": 3.7000000001862645,
+      "deltas": [
+        3.7000000001862645,
+        5.400000000372529
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": true,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "rendered",
+      "q": 0.95,
+      "a": 36.6999999997206,
+      "b": 34,
+      "difference": -2.6999999997206032,
+      "deltas": [
+        -8.199999999720603,
+        6.399999999906868
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "usable",
+      "q": 0.5,
+      "a": 42.10000000009313,
+      "b": 48.700000000186265,
+      "difference": 6.600000000093132,
+      "deltas": [
+        6.600000000093132,
+        8
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "usable",
+      "q": 0.95,
+      "a": 63.6999999997206,
+      "b": 63.1999999997206,
+      "difference": -0.5,
+      "deltas": [
+        -12.799999999813735,
+        8.299999999348074
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "moduleReady",
+      "q": 0.5,
+      "a": 10.600000000093132,
+      "b": 13.5,
+      "difference": 2.8999999999068677,
+      "deltas": [
+        2.2000000001862645,
+        3.8000000002793968
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    },
+    {
+      "workload": "cold",
+      "comparison": "without-fields",
+      "phase": "moduleReady",
+      "q": 0.95,
+      "a": 15.699999999720603,
+      "b": 19.700000000186265,
+      "difference": 4.000000000465661,
+      "deltas": [
+        2.200000000651926,
+        7.399999999906868
+      ],
+      "interval": null,
+      "allowance": null,
+      "rendererAndMountedParity": true,
+      "primary": false,
+      "outcome": "diagnostic"
+    }
+  ],
+  "traced": [
+    {
+      "label": "baseline",
+      "workload": "warm",
+      "moduleReady": 0.09999999962747097,
+      "rendered": 29.299999999813735,
+      "usable": 47,
+      "phases": {
+        "construction": 1.3999999999068677,
+        "configuration": 1.8000000002793968,
+        "adopt": 0.2999999998137355,
+        "shadowAndStyles": 0.19999999972060323,
+        "connect": 0.8999999999068677,
+        "render": 0.39999999990686774,
+        "updateScrollbarWidth": 18.90000000037253,
+        "firstUpdated": 7.2000000001862645,
+        "updated": 11.700000000186265,
+        "scheduleUpdate": 28.100000000093132
+      },
+      "resource": {
+        "request": 31.40000000037253,
+        "responseStart": 32.60000000009313,
+        "responseEnd": 33.5,
+        "encodedBytes": 123598,
+        "decodedBytes": 123598
+      },
+      "rendererCount": 208,
+      "mounted": 176,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.010265,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.007676,
+        "JSHeapUsedSize": 961276,
+        "Nodes": 3201,
+        "TaskDuration": 0.056133
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 8,
+          "ms": 1.5649999999999997
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.03
+        },
+        "V8.CompileIgnition": {
+          "count": 8,
+          "ms": 0.089
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 8,
+          "ms": 0.033
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.005
+        },
+        "FunctionCall": {
+          "count": 8,
+          "ms": 1.9449999999999998
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 7.976
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 8.171
+        },
+        "PrePaint": {
+          "count": 3,
+          "ms": 2.549
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 6.905
+        }
+      }
+    },
+    {
+      "label": "baseline",
+      "workload": "cold",
+      "moduleReady": 14.200000000186265,
+      "rendered": 28.100000000093132,
+      "usable": 49.700000000186265,
+      "phases": {
+        "registration": 0.20000000018626451,
+        "construction": 1.2000000001862645,
+        "configuration": 0.2999999998137355,
+        "adopt": 0.20000000018626451,
+        "shadowAndStyles": 1.1000000000931323,
+        "connect": 1.5,
+        "render": 0.39999999990686774,
+        "updateScrollbarWidth": 11.300000000279397,
+        "firstUpdated": 2.6000000000931323,
+        "updated": 8.800000000279397,
+        "scheduleUpdate": 26.90000000037253
+      },
+      "resource": {
+        "request": 51.5,
+        "responseStart": 52.5,
+        "responseEnd": 53.200000000186265,
+        "encodedBytes": 123598,
+        "decodedBytes": 123598
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.006776,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.004422,
+        "JSHeapUsedSize": 1715036,
+        "Nodes": 3313,
+        "TaskDuration": 0.04649
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 10,
+          "ms": 0.526
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.032
+        },
+        "V8.CompileIgnition": {
+          "count": 13,
+          "ms": 0.39800000000000013
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 13,
+          "ms": 0.20700000000000005
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.005
+        },
+        "BackgroundCompileTask::Run": {
+          "count": 1,
+          "ms": 5.383
+        },
+        "V8.CompileCodeBackground": {
+          "count": 1,
+          "ms": 0.526
+        },
+        "V8.CompileStreamedModule": {
+          "count": 1,
+          "ms": 0.059
+        },
+        "FunctionCall": {
+          "count": 13,
+          "ms": 2.7349999999999994
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 4.443
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 6.667
+        },
+        "PrePaint": {
+          "count": 2,
+          "ms": 1.6700000000000002
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 3.294
+        }
+      }
+    },
+    {
+      "label": "candidate",
+      "workload": "warm",
+      "moduleReady": 0.10000000009313226,
+      "rendered": 21,
+      "usable": 40.799999999813735,
+      "phases": {
+        "construction": 0.5,
+        "configuration": 0.2999999998137355,
+        "adopt": 0.10000000009313226,
+        "shadowAndStyles": 0,
+        "connect": 0.599999999627471,
+        "render": 0.39999999990686774,
+        "updateScrollbarWidth": 10.600000000093132,
+        "firstUpdated": 3.5,
+        "updated": 7.100000000093132,
+        "scheduleUpdate": 20.200000000186265
+      },
+      "resource": {
+        "request": 14.699999999720603,
+        "responseStart": 16.799999999813735,
+        "responseEnd": 17.5,
+        "encodedBytes": 162000,
+        "decodedBytes": 162000
+      },
+      "rendererCount": 208,
+      "mounted": 176,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.007084,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.003371,
+        "JSHeapUsedSize": 926536,
+        "Nodes": 3201,
+        "TaskDuration": 0.034543000000000004
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.087
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.029
+        },
+        "V8.CompileIgnition": {
+          "count": 1,
+          "ms": 0.007
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 1,
+          "ms": 0.009
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.004
+        },
+        "FunctionCall": {
+          "count": 8,
+          "ms": 0.7390000000000001
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 3.373
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 7.001000000000001
+        },
+        "PrePaint": {
+          "count": 3,
+          "ms": 2.175
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 5.189
+        }
+      }
+    },
+    {
+      "label": "candidate",
+      "workload": "cold",
+      "moduleReady": 14.399999999906868,
+      "rendered": 24.799999999813735,
+      "usable": 44.799999999813735,
+      "phases": {
+        "registration": 0.10000000009313226,
+        "construction": 0.7000000001862645,
+        "configuration": 0.2999999998137355,
+        "adopt": 0.10000000009313226,
+        "shadowAndStyles": 1,
+        "connect": 1.1000000000931323,
+        "render": 0.5,
+        "updateScrollbarWidth": 10,
+        "firstUpdated": 3.1999999997206032,
+        "updated": 6.899999999906868,
+        "scheduleUpdate": 22.799999999813735
+      },
+      "resource": {
+        "request": 45.39999999990687,
+        "responseStart": 46.1999999997206,
+        "responseEnd": 46.799999999813735,
+        "encodedBytes": 162000,
+        "decodedBytes": 162000
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.00571,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.004242,
+        "JSHeapUsedSize": 1723016,
+        "Nodes": 3313,
+        "TaskDuration": 0.040847999999999995
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.072
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.034
+        },
+        "V8.CompileIgnition": {
+          "count": 4,
+          "ms": 0.5800000000000001
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 4,
+          "ms": 0.40700000000000003
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.006
+        },
+        "BackgroundCompileTask::Run": {
+          "count": 1,
+          "ms": 9.307
+        },
+        "V8.CompileCodeBackground": {
+          "count": 1,
+          "ms": 1.047
+        },
+        "V8.CompileStreamedModule": {
+          "count": 1,
+          "ms": 0.055
+        },
+        "FunctionCall": {
+          "count": 13,
+          "ms": 2.145
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 4.252
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 5.622
+        },
+        "PrePaint": {
+          "count": 2,
+          "ms": 1.465
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 3.781
+        }
+      }
+    },
+    {
+      "label": "pre-r1",
+      "workload": "warm",
+      "moduleReady": 0,
+      "rendered": 18.199999999720603,
+      "usable": 31.59999999962747,
+      "phases": {
+        "construction": 0.39999999990686774,
+        "configuration": 0.19999999972060323,
+        "adopt": 0.09999999962747097,
+        "shadowAndStyles": 0,
+        "connect": 0.40000000037252903,
+        "render": 0.10000000009313226,
+        "updateScrollbarWidth": 10.299999999813735,
+        "firstUpdated": 3.1000000000931323,
+        "updated": 7.2999999998137355,
+        "scheduleUpdate": 17.699999999720603
+      },
+      "resource": {
+        "request": 16.200000000186265,
+        "responseStart": 17.399999999906868,
+        "responseEnd": 18.200000000186265,
+        "encodedBytes": 158654,
+        "decodedBytes": 158654
+      },
+      "rendererCount": 208,
+      "mounted": 176,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.006781,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.003368,
+        "JSHeapUsedSize": 1015464,
+        "Nodes": 3201,
+        "TaskDuration": 0.028919999999999998
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.279
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.218
+        },
+        "V8.CompileIgnition": {
+          "count": 1,
+          "ms": 0.105
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 1,
+          "ms": 0.012
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.005
+        },
+        "FunctionCall": {
+          "count": 8,
+          "ms": 0.554
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 3.348
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 6.704000000000001
+        },
+        "PrePaint": {
+          "count": 3,
+          "ms": 2.088
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 4.409
+        }
+      }
+    },
+    {
+      "label": "pre-r1",
+      "workload": "cold",
+      "moduleReady": 9.600000000093132,
+      "rendered": 18.300000000279397,
+      "usable": 32,
+      "phases": {
+        "registration": 0.10000000009313226,
+        "construction": 0.6999999997206032,
+        "configuration": 0.10000000009313226,
+        "adopt": 0,
+        "shadowAndStyles": 0.6000000000931323,
+        "connect": 0.7000000001862645,
+        "render": 0.19999999972060323,
+        "updateScrollbarWidth": 6.600000000093132,
+        "firstUpdated": 2.3000000002793968,
+        "updated": 4.399999999906868,
+        "scheduleUpdate": 16.600000000093132
+      },
+      "resource": {
+        "request": 27.399999999906868,
+        "responseStart": 28.399999999906868,
+        "responseEnd": 28.899999999906868,
+        "encodedBytes": 158654,
+        "decodedBytes": 158654
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.003839,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.002624,
+        "JSHeapUsedSize": 1741652,
+        "Nodes": 3313,
+        "TaskDuration": 0.030113
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.059
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.027
+        },
+        "V8.CompileIgnition": {
+          "count": 4,
+          "ms": 0.196
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 4,
+          "ms": 0.133
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.006
+        },
+        "BackgroundCompileTask::Run": {
+          "count": 1,
+          "ms": 5.191
+        },
+        "V8.CompileCodeBackground": {
+          "count": 1,
+          "ms": 0.349
+        },
+        "V8.CompileStreamedModule": {
+          "count": 1,
+          "ms": 0.05
+        },
+        "FunctionCall": {
+          "count": 13,
+          "ms": 1.5319999999999994
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 2.644
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 3.7820000000000005
+        },
+        "PrePaint": {
+          "count": 2,
+          "ms": 1.244
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 2.8249999999999997
+        }
+      }
+    },
+    {
+      "label": "without-rules",
+      "workload": "warm",
+      "moduleReady": 0,
+      "rendered": 16.899999999906868,
+      "usable": 32.8000000002794,
+      "phases": {
+        "construction": 0.5,
+        "configuration": 0.2999999998137355,
+        "adopt": 0.20000000018626451,
+        "shadowAndStyles": 0.10000000009313226,
+        "connect": 0.39999999990686774,
+        "render": 0.3000000002793968,
+        "updateScrollbarWidth": 7.899999999906868,
+        "firstUpdated": 2.5,
+        "updated": 5.399999999906868,
+        "scheduleUpdate": 16.199999999720603
+      },
+      "resource": {
+        "request": 12.5,
+        "responseStart": 15.5,
+        "responseEnd": 16.100000000093132,
+        "encodedBytes": 160857,
+        "decodedBytes": 160857
+      },
+      "rendererCount": 208,
+      "mounted": 176,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.00491,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.002907,
+        "JSHeapUsedSize": 926476,
+        "Nodes": 3201,
+        "TaskDuration": 0.025251
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.099
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.03
+        },
+        "V8.CompileIgnition": {
+          "count": 1,
+          "ms": 0.008
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 1,
+          "ms": 0.01
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.006
+        },
+        "FunctionCall": {
+          "count": 8,
+          "ms": 0.565
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 2.911
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 4.849
+        },
+        "PrePaint": {
+          "count": 3,
+          "ms": 1.3860000000000001
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 3.145
+        }
+      }
+    },
+    {
+      "label": "without-rules",
+      "workload": "cold",
+      "moduleReady": 8.899999999906868,
+      "rendered": 17.100000000093132,
+      "usable": 41.60000000009313,
+      "phases": {
+        "registration": 0.20000000018626451,
+        "construction": 0.7999999998137355,
+        "configuration": 0.3000000002793968,
+        "adopt": 0.10000000009313226,
+        "shadowAndStyles": 0.7999999998137355,
+        "connect": 1.099999999627471,
+        "render": 0.10000000009313226,
+        "updateScrollbarWidth": 7.2000000001862645,
+        "firstUpdated": 1.7000000001862645,
+        "updated": 5.600000000093132,
+        "scheduleUpdate": 16.300000000745058
+      },
+      "resource": {
+        "request": 47.89999999990687,
+        "responseStart": 48.799999999813735,
+        "responseEnd": 49.299999999813735,
+        "encodedBytes": 160857,
+        "decodedBytes": 160857
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.004459,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.002739,
+        "JSHeapUsedSize": 1715004,
+        "Nodes": 3313,
+        "TaskDuration": 0.030625000000000003
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.075
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.035
+        },
+        "V8.CompileIgnition": {
+          "count": 4,
+          "ms": 0.19100000000000003
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 4,
+          "ms": 0.138
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.004
+        },
+        "BackgroundCompileTask::Run": {
+          "count": 1,
+          "ms": 4.582
+        },
+        "V8.CompileCodeBackground": {
+          "count": 1,
+          "ms": 0.345
+        },
+        "V8.CompileStreamedModule": {
+          "count": 1,
+          "ms": 0.059
+        },
+        "FunctionCall": {
+          "count": 13,
+          "ms": 1.8589999999999998
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 2.75
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 4.3839999999999995
+        },
+        "PrePaint": {
+          "count": 2,
+          "ms": 1.591
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 3.345
+        }
+      }
+    },
+    {
+      "label": "without-host",
+      "workload": "warm",
+      "moduleReady": 0,
+      "rendered": 14.199999999720603,
+      "usable": 33.10000000009313,
+      "phases": {
+        "construction": 0.5,
+        "configuration": 0.10000000009313226,
+        "adopt": 0.10000000009313226,
+        "shadowAndStyles": 0.10000000009313226,
+        "connect": 0.2999999998137355,
+        "render": 0.19999999972060323,
+        "updateScrollbarWidth": 7.400000000372529,
+        "firstUpdated": 2.2000000001862645,
+        "updated": 5.2999999998137355,
+        "scheduleUpdate": 13.799999999813735
+      },
+      "resource": {
+        "request": 17.399999999906868,
+        "responseStart": 19.100000000093132,
+        "responseEnd": 19.899999999906868,
+        "encodedBytes": 131885,
+        "decodedBytes": 131885
+      },
+      "rendererCount": 208,
+      "mounted": 176,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.004253,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.003053,
+        "JSHeapUsedSize": 940560,
+        "Nodes": 3201,
+        "TaskDuration": 0.021419
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.092
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.031
+        },
+        "V8.CompileIgnition": {
+          "count": 1,
+          "ms": 0.007
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 1,
+          "ms": 0.011
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.003
+        },
+        "FunctionCall": {
+          "count": 8,
+          "ms": 0.35000000000000003
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 3.0620000000000003
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 4.193
+        },
+        "PrePaint": {
+          "count": 3,
+          "ms": 1.119
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 2.5530000000000004
+        }
+      }
+    },
+    {
+      "label": "without-host",
+      "workload": "cold",
+      "moduleReady": 10.299999999813735,
+      "rendered": 21.200000000186265,
+      "usable": 41.700000000186265,
+      "phases": {
+        "registration": 0.20000000018626451,
+        "construction": 0.8000000002793968,
+        "configuration": 0.19999999972060323,
+        "adopt": 0.10000000009313226,
+        "shadowAndStyles": 0.5,
+        "connect": 0.6000000000931323,
+        "render": 0.8000000002793968,
+        "updateScrollbarWidth": 10.200000000186265,
+        "firstUpdated": 2.6000000000931323,
+        "updated": 7.600000000093132,
+        "scheduleUpdate": 24.100000000093132
+      },
+      "resource": {
+        "request": 38.60000000009313,
+        "responseStart": 39.40000000037253,
+        "responseEnd": 40,
+        "encodedBytes": 131885,
+        "decodedBytes": 131885
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.00606,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.003939,
+        "JSHeapUsedSize": 1718000,
+        "Nodes": 3313,
+        "TaskDuration": 0.039458
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.091
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.046
+        },
+        "V8.CompileIgnition": {
+          "count": 4,
+          "ms": 0.18200000000000002
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 4,
+          "ms": 0.157
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.004
+        },
+        "BackgroundCompileTask::Run": {
+          "count": 1,
+          "ms": 5.09
+        },
+        "V8.CompileCodeBackground": {
+          "count": 1,
+          "ms": 0.348
+        },
+        "V8.CompileStreamedModule": {
+          "count": 1,
+          "ms": 0.06
+        },
+        "FunctionCall": {
+          "count": 13,
+          "ms": 1.7329999999999994
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 3.955
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 5.912
+        },
+        "PrePaint": {
+          "count": 2,
+          "ms": 1.329
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 4.21
+        }
+      }
+    },
+    {
+      "label": "without-fields",
+      "workload": "warm",
+      "moduleReady": 0,
+      "rendered": 14.5,
+      "usable": 33.10000000009313,
+      "phases": {
+        "construction": 0.5,
+        "configuration": 0.10000000009313226,
+        "adopt": 0.20000000018626451,
+        "shadowAndStyles": 0.09999999962747097,
+        "connect": 0.2999999998137355,
+        "render": 0.40000000037252903,
+        "updateScrollbarWidth": 7.7999999998137355,
+        "firstUpdated": 2,
+        "updated": 5.7999999998137355,
+        "scheduleUpdate": 14
+      },
+      "resource": {
+        "request": 16.699999999720603,
+        "responseStart": 17.899999999906868,
+        "responseEnd": 18.5,
+        "encodedBytes": 161885,
+        "decodedBytes": 161885
+      },
+      "rendererCount": 208,
+      "mounted": 176,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.004209,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.003578,
+        "JSHeapUsedSize": -2460608,
+        "Nodes": 3201,
+        "TaskDuration": 0.035836
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.072
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.024
+        },
+        "V8.CompileIgnition": {
+          "count": 1,
+          "ms": 0.006
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 1,
+          "ms": 0.008
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.003
+        },
+        "FunctionCall": {
+          "count": 8,
+          "ms": 0.41800000000000004
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 3.588
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 4.144
+        },
+        "PrePaint": {
+          "count": 3,
+          "ms": 1.464
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 3.728
+        },
+        "V8.GC_HEAP_EXTERNAL_PROLOGUE": {
+          "count": 1,
+          "ms": 0.007
+        },
+        "MinorGC": {
+          "count": 1,
+          "ms": 13.127
+        },
+        "V8.GC_HEAP_PROLOGUE": {
+          "count": 1,
+          "ms": 0.001
+        },
+        "V8.GCScavenger": {
+          "count": 1,
+          "ms": 11.46
+        },
+        "V8.GC_HEAP_ENSURE_SWEEPING_COMPLETED": {
+          "count": 1,
+          "ms": 5.195
+        },
+        "V8.GC_MC_COMPLETE_SWEEPING": {
+          "count": 1,
+          "ms": 4.578
+        },
+        "V8.GC_MC_SWEEP": {
+          "count": 1,
+          "ms": 0.008
+        },
+        "V8.GC_TIME_TO_SAFEPOINT": {
+          "count": 1,
+          "ms": 0.007
+        },
+        "V8.GC_SCAVENGER": {
+          "count": 1,
+          "ms": 4.99
+        },
+        "V8.GC_HEAP_PROLOGUE_SAFEPOINT": {
+          "count": 1,
+          "ms": 0.002
+        },
+        "V8.GC_SCAVENGER_SCAVENGE": {
+          "count": 1,
+          "ms": 4.934
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_IDENTIFY": {
+          "count": 1,
+          "ms": 0.634
+        },
+        "V8.GC_SCAVENGER_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL": {
+          "count": 1,
+          "ms": 0.58
+        },
+        "V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_COMPUTE_WEAKNESS_PARALLEL": {
+          "count": 2,
+          "ms": 1.117
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_COLLECT_OLD_TO_NEW_PAGES": {
+          "count": 1,
+          "ms": 0.023
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE": {
+          "count": 1,
+          "ms": 3.024
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_ROOTS": {
+          "count": 1,
+          "ms": 0.423
+        },
+        "V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL": {
+          "count": 10,
+          "ms": 12.465
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_PARALLEL": {
+          "count": 3,
+          "ms": 2.282
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS": {
+          "count": 1,
+          "ms": 0.62
+        },
+        "V8.GC_SCAVENGER_TRACED_HANDLES_RESET_PARALLEL": {
+          "count": 1,
+          "ms": 0.544
+        },
+        "V8.GC_SCAVENGER_BACKGROUND_TRACED_HANDLES_RESET_PARALLEL": {
+          "count": 2,
+          "ms": 1.0790000000000002
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_FINALIZE": {
+          "count": 1,
+          "ms": 0.069
+        },
+        "V8.GC_SCAVENGER_SCAVENGE_RESTORE_AND_QUARANTINE_PINNED": {
+          "count": 1,
+          "ms": 0.008
+        },
+        "V8.GC_SCAVENGER_FREE_REMEMBERED_SET": {
+          "count": 1,
+          "ms": 0.004
+        },
+        "V8.GC_SCAVENGER_RESIZE_NEW_SPACE": {
+          "count": 1,
+          "ms": 0.003
+        },
+        "V8.GC_HEAP_EPILOGUE_SAFEPOINT": {
+          "count": 1,
+          "ms": 0.006
+        },
+        "V8.GC_HEAP_EPILOGUE": {
+          "count": 1,
+          "ms": 0.005
+        },
+        "V8.GC_HEAP_DUMP_STATISTICS": {
+          "count": 1,
+          "ms": 0.003
+        },
+        "V8.GC_HEAP_EXTERNAL_EPILOGUE": {
+          "count": 1,
+          "ms": 0.004
+        }
+      }
+    },
+    {
+      "label": "without-fields",
+      "workload": "cold",
+      "moduleReady": 12.5,
+      "rendered": 23.600000000093132,
+      "usable": 40.799999999813735,
+      "phases": {
+        "registration": 0.10000000009313226,
+        "construction": 0.7999999998137355,
+        "configuration": 0.2999999998137355,
+        "adopt": 0,
+        "shadowAndStyles": 0.7000000001862645,
+        "connect": 0.8000000002793968,
+        "render": 0.39999999990686774,
+        "updateScrollbarWidth": 8.300000000279397,
+        "firstUpdated": 3.1000000000931323,
+        "updated": 5.2000000001862645,
+        "scheduleUpdate": 20.40000000037253
+      },
+      "resource": {
+        "request": 36.799999999813735,
+        "responseStart": 37.89999999990687,
+        "responseEnd": 38.5,
+        "encodedBytes": 161885,
+        "decodedBytes": 161885
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {
+        "LayoutCount": 3,
+        "LayoutDuration": 0.004871,
+        "RecalcStyleCount": 3,
+        "RecalcStyleDuration": 0.003159,
+        "JSHeapUsedSize": 1717412,
+        "Nodes": 3313,
+        "TaskDuration": 0.037347000000000005
+      },
+      "totals": {
+        "V8.CompileCode": {
+          "count": 1,
+          "ms": 0.081
+        },
+        "V8.Compile": {
+          "count": 1,
+          "ms": 0.036
+        },
+        "V8.CompileIgnition": {
+          "count": 4,
+          "ms": 0.257
+        },
+        "V8.CompileIgnitionFinalization": {
+          "count": 4,
+          "ms": 0.18000000000000002
+        },
+        "V8.CompileScript": {
+          "count": 1,
+          "ms": 0.007
+        },
+        "BackgroundCompileTask::Run": {
+          "count": 1,
+          "ms": 6.512
+        },
+        "V8.CompileCodeBackground": {
+          "count": 1,
+          "ms": 0.457
+        },
+        "V8.CompileStreamedModule": {
+          "count": 1,
+          "ms": 0.062
+        },
+        "FunctionCall": {
+          "count": 13,
+          "ms": 1.8399999999999994
+        },
+        "UpdateLayoutTree": {
+          "count": 3,
+          "ms": 3.1719999999999997
+        },
+        "Layout": {
+          "count": 3,
+          "ms": 4.8
+        },
+        "PrePaint": {
+          "count": 2,
+          "ms": 1.8399999999999999
+        },
+        "Paint": {
+          "count": 4,
+          "ms": 3.9730000000000003
+        }
+      }
+    },
+    {
+      "label": "baseline",
+      "workload": "fresh-process",
+      "moduleReady": 11.5,
+      "launch": 480.74029999999766,
+      "rendered": 69.1999999997206,
+      "usable": 88.39999999990687,
+      "phases": {
+        "registration": 0.5,
+        "construction": 1.6999999997206032,
+        "configuration": 1,
+        "adopt": 0.7000000001862645,
+        "shadowAndStyles": 0.900000000372529,
+        "connect": 1.1000000000931323,
+        "render": 1.8999999999068677,
+        "updateScrollbarWidth": 46.90000000037253,
+        "firstUpdated": 39.5,
+        "updated": 7.8999999994412065,
+        "scheduleUpdate": 67.79999999981374
+      },
+      "resource": {
+        "request": 34.8000000002794,
+        "responseStart": 35.39999999990687,
+        "responseEnd": 36,
+        "encodedBytes": 123598,
+        "decodedBytes": 123598
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {},
+      "totals": {}
+    },
+    {
+      "label": "candidate",
+      "workload": "fresh-process",
+      "moduleReady": 14.100000000093132,
+      "launch": 745.7726000000002,
+      "rendered": 72.39999999990687,
+      "usable": 90.60000000009313,
+      "phases": {
+        "registration": 0.5,
+        "construction": 2.2999999998137355,
+        "configuration": 1.1000000000931323,
+        "adopt": 0.6000000000931323,
+        "shadowAndStyles": 0.7999999998137355,
+        "connect": 0.7999999998137355,
+        "render": 1.8000000002793968,
+        "updateScrollbarWidth": 48.99999999953434,
+        "firstUpdated": 41.5,
+        "updated": 7.7999999998137355,
+        "scheduleUpdate": 67.29999999981374
+      },
+      "resource": {
+        "request": 34.700000000186265,
+        "responseStart": 35.5,
+        "responseEnd": 36.200000000186265,
+        "encodedBytes": 162000,
+        "decodedBytes": 162000
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {},
+      "totals": {}
+    },
+    {
+      "label": "pre-r1",
+      "workload": "fresh-process",
+      "moduleReady": 16.09999999962747,
+      "launch": 406.2399000000005,
+      "rendered": 83.1999999997206,
+      "usable": 103.5,
+      "phases": {
+        "registration": 0.40000000037252903,
+        "construction": 1.400000000372529,
+        "configuration": 0.8999999999068677,
+        "adopt": 0.39999999990686774,
+        "shadowAndStyles": 0.7999999998137355,
+        "connect": 1,
+        "render": 1.6999999997206032,
+        "updateScrollbarWidth": 55.8000000002794,
+        "firstUpdated": 49.89999999990687,
+        "updated": 6.2999999998137355,
+        "scheduleUpdate": 78.29999999981374
+      },
+      "resource": {
+        "request": 74.5,
+        "responseStart": 75.5,
+        "responseEnd": 76.39999999990687,
+        "encodedBytes": 158654,
+        "decodedBytes": 158654
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {},
+      "totals": {}
+    },
+    {
+      "label": "core-clock",
+      "workload": "cold",
+      "moduleReady": 11.5,
+      "rendered": 43.8000000002794,
+      "usable": 61.10000000009313,
+      "phases": {
+        "registration": 0.6000000000931323,
+        "construction": 2.8000000002793968,
+        "coreInitialization": 0.6999999997206032,
+        "configuration": 1.599999999627471,
+        "adopt": 2.6000000000931323,
+        "shadowAndStyles": 5.199999999720603,
+        "connect": 6,
+        "render": 2.3999999994412065,
+        "updateScrollbarWidth": 9.600000000093132,
+        "firstUpdated": 3.3000000002793968,
+        "updated": 6.7999999998137355,
+        "scheduleUpdate": 32.5
+      },
+      "resource": {
+        "request": 24.40000000037253,
+        "responseStart": 25.300000000279397,
+        "responseEnd": 25.800000000279397,
+        "encodedBytes": 162062,
+        "decodedBytes": 162062
+      },
+      "rendererCount": 32,
+      "mounted": 32,
+      "changes": {},
+      "totals": {}
+    }
+  ]
+}

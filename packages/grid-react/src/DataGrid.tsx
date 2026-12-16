@@ -12,6 +12,10 @@ import type {
   GridPaginationState,
   GridSelection,
   GridRowKey,
+  GridEditPublication,
+  GridEditingApi,
+  GridEditingEvent,
+  GridEditingOptions,
   GridRefreshOptions,
   GridRefreshRange,
   SelectionChangeDetail,
@@ -32,6 +36,9 @@ import {
 import { syncGridInputs } from './gridBindings.js'
 
 export type DataGridProps = {
+  editing?: GridEditingOptions
+  editingPublication?: GridEditPublication
+  onEditingChange?: (event: GridEditingEvent) => void
   externalState?: GridExternalState
   onQueryChange?: (detail: GridQueryChangeDetail) => void
   data: unknown[]
@@ -107,6 +114,7 @@ export type DataGridRef = {
 
 /** Capabilities guaranteed by a mounted LitGrid instance. */
 export type DataGridRuntimeRef = DataGridRef & {
+  getEditing?: () => GridEditingApi | null
   refreshData(): boolean
   refreshRow(key: GridRowKey, options?: GridRefreshOptions): boolean
   refreshRows(keys: readonly GridRowKey[], options?: GridRefreshOptions): number
@@ -120,6 +128,9 @@ const GRID_UNAVAILABLE_MESSAGE = 'LitGrid is not available before the React comp
 export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid(
   {
     data,
+    editing,
+    editingPublication,
+    onEditingChange,
     externalState,
     onQueryChange,
     columns = [],
@@ -155,6 +166,7 @@ export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid
   useImperativeHandle<DataGridRef, DataGridRuntimeRef>(
     forwardedRef,
     () => ({
+      getEditing: () => gridRef.current?.getEditing?.() ?? null,
       setExternalState: (state: GridExternalState) => requireGridElement().setExternalState!(state),
       getQuery: () => requireGridElement().getQuery!(),
       refreshQuery: () => requireGridElement().refreshQuery!(),
@@ -218,6 +230,17 @@ export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid
 
   // Subscribe before input synchronization, which can synchronously clear selection.
   const selectionCallback = useRef(onSelectionChange)
+  const editingCallback = useRef(onEditingChange)
+  useLayoutEffect(() => { editingCallback.current = onEditingChange }, [onEditingChange])
+  useEffect(() => {
+    const grid = gridRef.current
+    if (!grid || !onEditingChange) return
+    const handler = (event: Event) => {
+      if (event.target === grid) editingCallback.current?.((event as CustomEvent<GridEditingEvent>).detail)
+    }
+    grid.addEventListener('grid-editing-change', handler)
+    return () => grid.removeEventListener('grid-editing-change', handler)
+  }, [!!onEditingChange])
   const queryCallback = useRef(onQueryChange)
   useLayoutEffect(() => { queryCallback.current = onQueryChange }, [onQueryChange])
   useEffect(() => {
@@ -249,6 +272,8 @@ export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid
     try {
       syncGridInputs(grid, {
         externalState,
+        editing,
+        editingPublication,
         data,
         columns,
         config,
@@ -275,6 +300,8 @@ export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid
     }
   }, [
     externalState,
+    editing,
+    editingPublication,
     data,
     columns,
     config,

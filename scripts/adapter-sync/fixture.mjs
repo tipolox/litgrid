@@ -61,6 +61,50 @@ async function mount(initial) {
   return { get grid() { return grid }, update, destroy }
 }
 
+window.checkEditingIntegration = async () => {
+  const initial = Object.freeze([Object.freeze({ id: 0, name: 'initial' })])
+  const columns = [{ key: 'name', edit: { editable: true } }]
+  const config = { selection: { rowKey: 'id', scopeKey: 'a' } }
+  const observed = []
+  const editing = { mode: 'inline', onCommit(request) {
+    observed.push(request)
+    return { status: 'accepted', canonical: [{ address: request.changes[0].address, value: 'submitted' }] }
+  } }
+  const props = { data: initial, columns, config, editing }
+  const mounted = await mount(props)
+  try {
+    const { grid } = mounted
+    const first = grid.getEditing()
+    const address = { rowKey: 0, columnKey: 'name' }
+    if (!first?.beginEdit(address)) throw Error('Adapter failed to enable the controller')
+    const input = grid.shadowRoot.querySelector('.inline-editor input')
+    input.value = 'submitted'
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    const receipt = await first.commitEdit()
+    const token = observed[0].publicationToken
+    const canonical = Object.freeze([Object.freeze({ id: 0, name: 'submitted' })])
+    const descriptor = Object.freeze({ kind: 'local', data: canonical, token })
+    const independent = [{ id: 0, name: 'unpaired authoritative data' }]
+    await mounted.update({ ...props, data: independent, editingPublication: descriptor })
+    const unpaired = first.getState().phase === 'awaiting-publication' && grid.shadowRoot.textContent.includes('unpaired authoritative data')
+    await mounted.update({ ...props, data: canonical, editingPublication: descriptor })
+    const paired = first.getState().phase === 'idle' && grid.shadowRoot.textContent.includes('submitted')
+    const secondStarted = first.beginEdit(address)
+    const second = grid.shadowRoot.querySelector('.inline-editor input')
+    second.value = 'submitted again'
+    second.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await first.commitEdit()
+    const tenant = { selection: { rowKey: 'id', scopeKey: 'b' } }
+    await mounted.update({ ...props, config: tenant, data: canonical,
+      editingPublication: { kind: 'local', data: canonical, token: observed[1].publicationToken } })
+    const staleRejected = grid.getEditing() === null && first.beginEdit(address) === false
+    await mounted.update({ ...props, config: tenant, data: [{ id: 0, name: 'tenant b' }] })
+    const recovered = grid.getEditing() !== first && grid.shadowRoot.textContent.includes('tenant b')
+    const checks = { unpaired, paired, secondStarted, staleRejected, recovered, awaitedPublication: receipt.status === 'awaiting-publication' }
+    return { passed: Object.values(checks).every(Boolean), checks }
+  } finally { mounted.destroy() }
+}
+
 window.runA1 = async ({ count, samples }) => {
   let data = Array.from({ length: count }, (_, id) => ({ id, name: `Person ${id}`, role: 'Engineer' }))
   let columns = [{ key: 'id', width: 100 }, { key: 'name', width: 160 }, { key: 'role', width: 160 }, ...Array.from({ length: 117 }, (_, id) => ({ key: `c${id}`, width: 100, accessor: row => row.id + id }))]
