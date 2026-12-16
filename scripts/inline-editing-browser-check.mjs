@@ -182,6 +182,47 @@ async function run(page) {
   check('A to B to A scope changes retire editor, token, command and focus generations')
 
   await makeGrid(page, 'success')
+  await page.evaluate(() => {
+    const state = window.scenario
+    const { grid } = state
+    state.options = { ...grid.editing, scopeKey: 'A' }
+    grid.editing = state.options
+    grid.data = state.rows
+    state.stale = grid.getEditing()
+    grid.editing = { ...state.options, scopeKey: 'B' }
+    grid.editing = undefined
+    grid.editing = { ...state.options, scopeKey: 'B' }
+    if (grid.getEditing()) throw Error('Re-enabling B unlocked A authority')
+    if (!grid.refreshData() || grid.getEditing()) throw Error('Refreshing A unlocked B')
+  })
+  await focus(page, 0, 1)
+  await page.keyboard.press('F2')
+  assert.equal(await input.count(), 0)
+  const resumedScope = await page.evaluate(async () => {
+    const { grid, options, stale } = window.scenario
+    const address = { rowKey: 0, columnKey: 'name' }
+    grid.selectRowByKey(1)
+    let during = false
+    grid.addEventListener('selection-change', () => {
+      grid.editing = undefined
+      grid.editing = { ...options, scopeKey: 'B' }
+      during = !grid.getEditing() && !stale.beginEdit(address)
+    }, { once: true })
+    grid.data = [{ id: 0, name: 'interrupted B data' }]
+    const blocked = !grid.getEditing()
+    grid.data = [{ id: 0, name: 'fresh B data' }]
+    await grid.updateComplete
+    return { during, blocked, stale: stale.beginEdit(address), available: !!grid.getEditing() }
+  })
+  assert.deepEqual(resumedScope, { during: true, blocked: true, stale: false, available: true })
+  await focus(page, 0, 1)
+  await page.keyboard.press('F2')
+  assert.equal(await input.inputValue(), 'fresh B data')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.evaluate(() => window.scenario.saves), 0)
+  check('Scope authority survives disable and re-enable, including synchronous adoption', resumedScope)
+
+  await makeGrid(page, 'success')
   await page.evaluate(async () => {
     const { grid } = window.scenario
     grid.columns = [{ key: 'name', edit: { editable: true } }]

@@ -3698,7 +3698,8 @@ var DataGrid = class DataGrid extends i$3 {
 		if (next?.mode !== "inline" || typeof next.onCommit !== "function") {
 			if (!state?.options) return;
 			state.options = void 0;
-			if (!state.adopting) this.editingState = void 0;
+			if (state.adopting) state.needsData = true;
+			this.releaseDisabledEditingState(state);
 			this.retireEditing(state);
 			return;
 		}
@@ -3733,7 +3734,11 @@ var DataGrid = class DataGrid extends i$3 {
 		previous?.dispose();
 	}
 	finishEditingAdoption(state) {
-		if (--state.adopting === 0 && !state.options && this.editingState === state) this.editingState = void 0;
+		state.adopting--;
+		this.releaseDisabledEditingState(state);
+	}
+	releaseDisabledEditingState(state) {
+		if (!state.options && !state.adopting && !state.needsData && this.editingState === state) this.editingState = void 0;
 	}
 	columnForEdit(key) {
 		if (key === this.engine.getConfig().selection.rowKey) return void 0;
@@ -6131,7 +6136,7 @@ var DataGrid = class DataGrid extends i$3 {
 	set data(value) {
 		this.adoptLocalData(value);
 	}
-	adoptLocalData(value, publication) {
+	adoptLocalData(value, publication, refresh = false) {
 		const editing = this.editingState;
 		if (this.engine.getConfig().queryMode === "external" || publication && editing?.adopting) return false;
 		this.clearQuickSearchDebounce();
@@ -6147,7 +6152,8 @@ var DataGrid = class DataGrid extends i$3 {
 				this.finishEditingAdoption(editing);
 			}
 			if (this.editingState !== editing || adoption !== editing.adoption || boundary !== editing.boundary) return false;
-			editing.needsData = false;
+			if (!refresh) editing.needsData = false;
+			this.releaseDisabledEditingState(editing);
 		} else this.engine.setData(value ?? []);
 		this.lastAdoptedLocalData = value ?? [];
 		this.reconcileInferredColumnState(inferred);
@@ -6161,7 +6167,7 @@ var DataGrid = class DataGrid extends i$3 {
 	/** Explicit same-source local synchronization, including sort/filter and identity. */
 	refreshData() {
 		if (this.engine.getConfig().queryMode === "external") return false;
-		this.data = this.lastAdoptedLocalData;
+		this.adoptLocalData(this.lastAdoptedLocalData, void 0, true);
 		return true;
 	}
 	refreshMode(options) {

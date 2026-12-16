@@ -118,7 +118,9 @@ export class DataGrid extends LitElement {
     if (next?.mode !== 'inline' || typeof next.onCommit !== 'function') {
       if (!state?.options) return
       state.options = undefined
-      if (!state.adopting) this.editingState = undefined
+      // An adoption started before retirement cannot unlock a re-enabled scope.
+      if (state.adopting) state.needsData = true
+      this.releaseDisabledEditingState(state)
       this.retireEditing(state)
       return
     }
@@ -147,7 +149,12 @@ export class DataGrid extends LitElement {
   }
 
   private finishEditingAdoption(state: EditingState) {
-    if (--state.adopting === 0 && !state.options && this.editingState === state) this.editingState = undefined
+    state.adopting--
+    this.releaseDisabledEditingState(state)
+  }
+
+  private releaseDisabledEditingState(state: EditingState) {
+    if (!state.options && !state.adopting && !state.needsData && this.editingState === state) this.editingState = undefined
   }
 
   private columnForEdit(key: string): EditingColumn | undefined {
@@ -3036,7 +3043,7 @@ export class DataGrid extends LitElement {
     this.adoptLocalData(value)
   }
 
-  private adoptLocalData(value: unknown[], publication?: GridEditPublication): boolean {
+  private adoptLocalData(value: unknown[], publication?: GridEditPublication, refresh = false): boolean {
     const editing = this.editingState
     if (this.engine.getConfig().queryMode === 'external' || publication && editing?.adopting) return false
     this.clearQuickSearchDebounce()
@@ -3050,7 +3057,9 @@ export class DataGrid extends LitElement {
       editing.adopting++
       try { this.engine.setData(value ?? []) } finally { this.finishEditingAdoption(editing) }
       if (this.editingState !== editing || adoption !== editing.adoption || boundary !== editing.boundary) return false
-      editing.needsData = false
+      // Recalculating the saved source cannot establish authority for a new scope.
+      if (!refresh) editing.needsData = false
+      this.releaseDisabledEditingState(editing)
     } else this.engine.setData(value ?? [])
     // Update the source reference only after successful Core adoption.
     this.lastAdoptedLocalData = value ?? []
@@ -3067,7 +3076,7 @@ export class DataGrid extends LitElement {
   /** Explicit same-source local synchronization, including sort/filter and identity. */
   refreshData(): boolean {
     if (this.engine.getConfig().queryMode === 'external') return false
-    this.data = this.lastAdoptedLocalData
+    this.adoptLocalData(this.lastAdoptedLocalData, undefined, true)
     return true
   }
 
