@@ -88,7 +88,7 @@ function snapshotter() {
   let remaining = maxSnapshotEntries
   let characters = maxSnapshotCharacters
   const open = new Set<object>()
-  return function copy(input: unknown, depth = 0): GridValidationValue {
+  function copy(input: unknown, depth = 0): GridValidationValue {
     if (--remaining < 0 || depth > maxSnapshotDepth) throw TypeError('Snapshot limit')
     if (typeof input === 'string' && (characters -= input.length) < 0) throw TypeError('Snapshot text limit')
     if (input === undefined || isEditScalar(input)) return input
@@ -118,6 +118,38 @@ function snapshotter() {
       return Object.freeze(result)
     } finally { open.delete(input) }
   }
+  return { copy, size: () => ({ entries: maxSnapshotEntries - remaining, characters: maxSnapshotCharacters - characters }) }
+}
+
+export type ValidatorProjection = Pick<GridEditValidators<GridEditValidationContext>, 'columns' | 'project'>
+export type RetainedDependencies = Readonly<{
+  columns: readonly string[]
+  revisions: readonly unknown[]
+  project?: ValidatorProjection['project']
+  values: ReadonlyMap<string, GridValidationValue>
+  fields?: GridValidationValue
+  entries: number
+  characters: number
+}>
+
+export function captureDependencies(rules: ValidatorProjection, row: unknown, read: (key: string) => unknown,
+  revision: (key: string) => unknown): RetainedDependencies {
+  const snapshot = snapshotter()
+  if ((rules.columns?.length ?? 0) > maxSnapshotEntries) throw TypeError('Too many validation dependencies')
+  const columns = (rules.columns ?? empty).slice()
+  const values = new Map<string, GridValidationValue>()
+  for (const key of columns) if (!values.has(key)) {
+    snapshot.copy(key)
+    values.set(key, snapshot.copy(read(key)))
+  }
+  const fields = rules.project ? snapshot.copy(rules.project(row)) : undefined
+  return { columns, revisions: columns.map(revision), project: rules.project, values, fields, ...snapshot.size() }
+}
+
+export function matchesDependencies(rules: ValidatorProjection, retained: RetainedDependencies, revision: (key: string) => unknown) {
+  const columns = rules.columns ?? empty
+  return rules.project === retained.project && retained.columns.length === columns.length &&
+    columns.every((key, index) => key === retained.columns[index] && Object.is(revision(key), retained.revisions[index]))
 }
 
 type Validation = {
@@ -131,6 +163,8 @@ type Validation = {
   rowRules?: GridEditValidators<GridEditValidationContext>
   hasColumn(key: string): boolean
   read(key: string): unknown
+  readStaged?(key: string): GridSelectValue | undefined
+  retained?(rules: ValidatorProjection, target: GridEditTarget): RetainedDependencies | undefined
   current?(): boolean
 }
 
@@ -148,14 +182,24 @@ export function validateEdit(input: Validation): readonly GridEditIssue[] {
     if (!rules?.sync?.length) return
     if (input.current?.() === false) return
     try {
-      const snapshot = snapshotter()
+      const retained = input.retained?.(rules, target)
+      if (input.retained && (rules.columns?.length || rules.project) && !retained) {
+        issues.push(editingIssue(target, 'dependency-unavailable', 'Load this row again to validate its changes.', 'rule'))
+        return
+      }
+      const { copy: snapshot } = snapshotter()
       const values = new Map<string, GridValidationValue>()
       if (target.kind === 'cell') values.set(input.address.columnKey, snapshot(input.proposed))
       for (const key of rules.columns ?? empty) {
         if (typeof key !== 'string' || !input.hasColumn(key)) throw TypeError('Unknown validation dependency')
-        if (!values.has(key)) values.set(key, snapshot(key === input.address.columnKey ? input.proposed : input.read(key)))
+        if (values.has(key)) continue
+        if (key === input.address.columnKey) values.set(key, snapshot(input.proposed))
+        else if (retained) {
+          const staged = input.readStaged?.(key)
+          values.set(key, snapshot(staged !== undefined ? staged : retained.values.get(key)))
+        } else values.set(key, snapshot(input.read(key)))
       }
-      const fields = rules.project ? snapshot(rules.project(input.row)) : undefined
+      const fields = rules.project ? snapshot(retained ? retained.fields : rules.project(input.row)) : undefined
       const getValue = (key: string) => {
         if (!values.has(key)) throw TypeError('Undeclared validation dependency')
         return values.get(key)

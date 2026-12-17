@@ -102,9 +102,9 @@ export function syncGridInputs(grid: DataGridElement, inputs: AngularGridInputs)
   for (const [key, value] of Object.entries(values)) {
     if (!previous || !Object.is(previous.values[key], value)) Reflect.set(grid, key, value)
   }
-  const tagged = syncGridEditing(grid, inputs.editing, inputs.editingPublication, inputs.data, external)
+  const tagged = syncGridEditing(grid, inputs.editing, inputs.editingPublication, inputs.data, external, inputs.externalState)
   if (external) {
-    if (inputs.externalState && (!previous || previous.externalState !== inputs.externalState || !sameValues(previous.resetValues, resetValues))) {
+    if (!tagged && inputs.externalState && (!previous || previous.externalState !== inputs.externalState || !sameValues(previous.resetValues, resetValues))) {
       grid.externalState = inputs.externalState
     }
   } else {

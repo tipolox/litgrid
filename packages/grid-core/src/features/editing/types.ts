@@ -1,4 +1,5 @@
 import type { GridRowKey } from '../../model/GridState.js'
+import type { GridExternalState } from '../../model/GridQuery.js'
 
 export type GridEditAddress = Readonly<{ rowKey: GridRowKey; columnKey: string }>
 export type GridEditReason = 'api' | 'double-click' | 'keyboard'
@@ -72,7 +73,8 @@ export type GridEditValueOptions<TRow = unknown> = Readonly<{
 }>
 export type GridEditPublicationToken = Readonly<{ transactionId: string; attemptId: string }>
 export type GridEditLocalPublication = Readonly<{ kind: 'local'; token: GridEditPublicationToken; data: unknown[] }>
-export type GridEditPublication = GridEditLocalPublication
+export type GridEditExternalPublication = Readonly<{ kind: 'external'; token: GridEditPublicationToken; state: GridExternalState }>
+export type GridEditPublication = GridEditLocalPublication | GridEditExternalPublication
 export type GridEditPersistRequest = Readonly<{
   mode: GridEditMode
   scopeKey?: GridRowKey
@@ -97,11 +99,12 @@ export type GridEditIndeterminate = Readonly<{
   issues?: readonly GridEditIssue[]
 }>
 export type GridEditPersistenceOutcome = GridEditAccepted | GridEditRejected | GridEditIndeterminate
+export type GridEditRecoveryOutcome = GridEditPersistenceOutcome | Readonly<{ status: 'partial-reconciled' }>
 export type GridEditRecoveryState = Readonly<{
   transactionId: string
   attemptId: string
   phase: 'awaiting-publication' | 'recovery' | 'abandoned'
-  outcome: 'accepted' | 'indeterminate' | 'rejected'
+  outcome: 'accepted' | 'indeterminate' | 'rejected' | 'partial-reconciled'
   receipt?: GridEditAccepted
   cause?: 'publication-delayed' | 'publication-mismatch' | 'reload-failed'
     | 'row-missing' | 'schema-changed' | 'invalid-receipt' | GridEditIndeterminate['reason']
@@ -109,14 +112,15 @@ export type GridEditRecoveryState = Readonly<{
   reconciling: boolean
 }>
 export type GridEditReconcileRequest = GridEditPersistRequest & Readonly<{ recovery: GridEditRecoveryState }>
-export type GridEditRecoveryCommand = Readonly<{ transactionId: string; action: 'reconcile' | 'abandon' }>
+export type GridEditRecoveryCommand = Readonly<{ transactionId: string; action: 'reconcile' | 'abandon' | 'retry' }>
 export type GridEditingOptions<TRow = unknown> = Readonly<{
   mode: GridEditMode
   scopeKey?: GridRowKey
   rowVersion?: GridEditCallback<TRow, [GridEditRow<TRow>], GridRowKey | undefined>
   rowValidators?: GridEditValidators<GridEditValidationContext, TRow>
   onCommit: (request: GridEditPersistRequest) => GridEditPersistenceOutcome | Promise<GridEditPersistenceOutcome>
-  onReconcile?: (request: GridEditReconcileRequest) => GridEditPersistenceOutcome | void | Promise<GridEditPersistenceOutcome | void>
+  onReconcile?: (request: GridEditReconcileRequest) => GridEditRecoveryOutcome | void | Promise<GridEditRecoveryOutcome | void>
+  allowIdempotentRetry?: boolean
 }>
 export type GridEditCommitResult = Readonly<
   | { status: 'staged' | 'no-changes' | 'unavailable' }

@@ -787,6 +787,85 @@ async function batchEditing(page) {
     { targetedRendererCalls: after - baseline, ...persisted })
 }
 
+async function externalBatchEditing(page) {
+  await page.evaluate(async () => {
+    const { syncGridEditing } = await import('/packages/grid-web/dist/index.js')
+    const grid = document.createElement('yc-grid')
+    grid.style.width = '420px'
+    grid.columns = [{ key: 'name', header: 'Name', edit: { editable: true } }]
+    const config = scopeKey => ({ queryMode: 'external', selection: { rowKey: 'id', scopeKey }, pagination: { pageSize: 2 } })
+    grid.config = config('a')
+    const state = (rows, status) => ({ ...grid.getQuery(), rows, total: { kind: 'unknown', hasMore: true }, ...status })
+    const s = window.scenario = { grid, state, config, syncGridEditing, writes: [] }
+    const options = scopeKey => ({ mode: 'batch', scopeKey,
+      onCommit(request) { s.writes.push(request); return new Promise(resolve => { s.accept = resolve }) }
+    })
+    s.options = options
+    grid.editing = options()
+    document.querySelector('main').replaceChildren(grid)
+    if (grid.getEditing()) throw Error('External editing enabled without an explicit scope')
+    grid.editing = options('a')
+    grid.externalState = state([{ id: 1, name: 'Alpha' }])
+    s.api = grid.getEditing()
+    if (!s.api?.beginBatch()) throw Error('External batch failed to open')
+    await grid.updateComplete
+  })
+  await focus(page, 0, 0)
+  await page.keyboard.press('F2')
+  const input = page.locator('yc-grid .inline-editor input')
+  await input.fill('Alpha staged')
+  await page.keyboard.press('Enter')
+  await input.waitFor({ state: 'detached' })
+  const stages = await page.evaluate(async () => {
+    const { api, grid, state, writes } = window.scenario
+    grid.setPage(1)
+    grid.externalState = state([{ id: '1', name: 'Beta' }])
+    await grid.updateComplete
+    return { writes: writes.length, dirty: api.getState().dirtyCellCount, unknown: grid.getPagination().totalKnown === false }
+  })
+  assert.deepEqual(stages, { writes: 0, dirty: 1, unknown: true })
+  await page.getByRole('button', { name: 'Save batch' }).click()
+  const result = await page.evaluate(async () => {
+    const s = window.scenario
+    const { api, grid, state, options, syncGridEditing, writes } = s
+    const write = writes[0]
+    const token = write.publicationToken
+    const terminal = state([{ id: '1', name: 'Beta' }])
+    const paired = { kind: 'external', token, state: terminal }
+    const unpaired = syncGridEditing(grid, grid.editing, paired, [], true, { ...terminal })
+    grid.refreshQuery()
+    const loading = state([], { loading: true })
+    const loadingPaired = syncGridEditing(grid, grid.editing, { kind: 'external', token, state: loading }, [], true, loading)
+    const whileLoading = api.getState().phase
+    const fresh = state([{ id: '1', name: 'Beta' }])
+    const confirmed = syncGridEditing(grid, grid.editing, { kind: 'external', token, state: fresh }, [], true, fresh)
+    s.accept({ status: 'accepted', canonical: [{ address: write.changes[0].address, value: 'Alpha staged' }] })
+    await Promise.resolve()
+    const committed = api.getState().phase === 'idle'
+    grid.config = s.config('b')
+    grid.editing = options('b')
+    const oldResultBlocked = syncGridEditing(grid, grid.editing, { kind: 'external', token, state: fresh }, [], true, fresh) &&
+      !grid.externalState && !grid.getEditing()
+    grid.editing = undefined
+    grid.externalState = state([], { loading: true })
+    grid.editing = options('b')
+    const loadingKeepsScopeBlocked = !grid.getEditing()
+    grid.editing = undefined
+    grid.externalState = state([{ id: 1, name: 'Tenant B' }])
+    grid.editing = options('b')
+    const b = grid.getEditing()
+    grid.config = s.config('a')
+    grid.editing = options('a')
+    grid.externalState = state([{ id: 1, name: 'Tenant A again' }])
+    const retired = !api.beginBatch() && !b?.beginBatch() && !!grid.getEditing()?.beginBatch()
+    return { unpaired, loadingPaired, whileLoading, confirmed, committed, oldResultBlocked, loadingKeepsScopeBlocked, retired,
+      writes: writes.length, value: grid.externalState.rows[0].name }
+  })
+  assert.deepEqual(result, { unpaired: false, loadingPaired: true, whileLoading: 'saving', confirmed: true, committed: true,
+    oldResultBlocked: true, loadingKeepsScopeBlocked: true, retired: true, writes: 1, value: 'Tenant A again' })
+  check('External batches pair exact terminal input, retain unknown-total drafts and retire scope A to B to A', result)
+}
+
 await server.listen()
 let browser
 try {
@@ -799,7 +878,8 @@ try {
   page.on('pageerror', error => errors.push(error.stack))
   await page.goto('http://127.0.0.1:5230/inline-editing', { timeout: 60_000 })
   await page.waitForFunction(() => !!customElements.get('yc-grid'), { timeout: 30_000 })
-  if (process.argv.includes('--batch-only')) await batchEditing(page)
+  if (process.argv.includes('--external-batch-only')) await externalBatchEditing(page)
+  else if (process.argv.includes('--batch-only')) await batchEditing(page)
   else if (process.argv.includes('--navigation-benchmark')) await sparseNavigation(page)
   else if (process.argv.includes('--native-only')) await verifyBuiltInEditors(page)
   else {
@@ -810,6 +890,7 @@ try {
       await optionalEditingStyles(page)
     }
     if (process.argv.includes('--batch')) await batchEditing(page)
+    if (process.argv.includes('--external-batch')) await externalBatchEditing(page)
   }
   assert.deepEqual(errors, [])
 } catch (error) {

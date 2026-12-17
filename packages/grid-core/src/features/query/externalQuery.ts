@@ -89,6 +89,7 @@ export function createExternalQuery(state: GridState, replaceRows: (rows: unknow
     active: () => state.config.queryMode === 'external',
     getQuery: () => Object.freeze({ requestId, query }),
     getState: () => result,
+    isApplying: () => applying,
     subscribe(listener: (detail: GridQueryChangeDetail) => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     reset() {
       if (used) advance()

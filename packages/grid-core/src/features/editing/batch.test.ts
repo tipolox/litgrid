@@ -36,7 +36,11 @@ function fixture(overrides: Partial<GridEditingOptions> = {}, source: readonly R
     row, column: key => columns.get(key), schema: () => schema,
     read: (row, key) => Reflect.get(row as Row, key),
     displayed: address => shown.has(address.rowKey),
-    adopt: marker => { replace(marker.data as Row[], marker); return true },
+    adopt: marker => {
+      if (marker.kind !== 'local') return false
+      replace(marker.data as Row[], marker)
+      return true
+    },
     notify: event => notify(event)
   }, options)
   const stage = async (address: GridEditAddress, input: string) => {

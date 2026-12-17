@@ -403,6 +403,9 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     })
     for (const pending of state.recovery) {
       button(`Reconcile row ${pending.affectedRows[0]}`, () => { void controller.recover({ transactionId: pending.transactionId, action: 'reconcile' }) })
+      if (controller.canRetry(pending.transactionId)) {
+        button('Retry save', () => { void controller.recover({ transactionId: pending.transactionId, action: 'retry' }) })
+      }
       if (pending.phase !== 'abandoned') button('Abandon edit', () => { void controller.recover({ transactionId: pending.transactionId, action: 'abandon' }) })
     }
     if (ownsFocus) focus(actions.querySelector('button'))

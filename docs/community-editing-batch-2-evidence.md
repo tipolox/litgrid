@@ -4,7 +4,7 @@
 
 GitHub reported remote `main` at `7bbcb8fc369404cf00055b363d161cdc5e93a534` and both draft PR #74 and its branch `feat/community-editing-foundation` at `4e0dc15fdd97793cd1280271cec35bfa1d550bd1`. Verify, Candidate artifact qualification, A3 Verified Index Reuse Qualification, B1 Targeted Refresh Browser Qualification, and External Query Visual Regression each completed successfully at that head. The isolated `feat/community-editing-batch` worktree branches from that commit. The frozen pnpm lockfile has SHA-256 `78d5a294c6621bd24ae5017f10c02af5c5469ebda034740c48cc61f938154837`. [Parent PR](https://github.com/tipolox/litgrid/pull/74) · [Exact-head workflow runs](https://github.com/tipolox/litgrid/actions?query=sha%3A4e0dc15fdd97793cd1280271cec35bfa1d550bd1)
 
-The local baseline Vitest run passed 470 tests in 55 files with Node 22.22.3. Fork workers timed out starting `DataGrid.rowRefresh.test.ts` and `declarativeColumns.test.ts`. The exact-head GitHub Verify run remains the full-suite baseline.
+The local baseline Vitest run passed 470 tests in 55 files with Node 22.22.3. Fork workers timed out starting `DataGrid.rowRefresh.test.ts` and `declarativeColumns.test.ts`. Both files passed in an isolated thread-pool rerun with 31 further tests, bringing the local total to 501.
 
 ## E3 local batch
 
@@ -30,3 +30,9 @@ The Node 22.22.3 probe ran six samples each at 1,000 and 10,000 cells with clust
 | Tagged reconciliation | 5.03 ms | 10.77 ms |
 
 Final numerical qualification remains open for the dedicated reference machine, including mounted and usable latency, retained browser state, full model adoption, and exact v1.3.0 comparisons. The bounded local diagnostic retains the approved budgets. [Qualification plan](rfcs/e0-editing-implementation-plan.md#proposed-numerical-performance-gates)
+
+## E3 external batch
+
+The existing external query engine decides which result can adopt. The editing host associates proof with the accepted terminal result in the current scope and query generation. Core retains detached projected values for dirty unloaded rows with a shared limit of 65,536 snapshot entries and 262,144 UTF-16 code units. A row with an unloaded eligibility predicate, unsupported projection or missing required projection remains blocked until it reloads or its draft is removed. [Persistence contract](community-editing-persistence.md)
+
+The deterministic editing and query run passed 83 tests across six files. The differential fixture exercised unknown totals, stale and failed terminal inputs, publication before receipt, a superseding intent, canonical mismatch, unloaded participants, projection replacement, accepted reload failure, late dispatch completion, stale tokens and partial remediation. Chromium verified exact external input reference pairing, retained off-page changes and scope retirement A → B → A, including loading while editing was disabled. [Core external tests](../packages/grid-core/src/features/editing/external.test.ts) · [Chromium](performance/evidence/community-editing/batch-2-external-chromium.json)

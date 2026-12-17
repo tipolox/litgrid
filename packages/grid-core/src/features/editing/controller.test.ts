@@ -31,7 +31,11 @@ function fixture(overrides: Partial<GridEditingOptions> = {}) {
     schema: () => schema,
     read: (row, key) => Reflect.get(row as object, key),
     displayed: () => displayed,
-    adopt: publication => { replace(publication.data, publication); return true },
+    adopt: publication => {
+      if (publication.kind !== 'local') return false
+      replace(publication.data, publication)
+      return true
+    },
     notify(event) { changes.push(event); notify?.(event) }
   }, { mode: 'inline', ...overrides, onCommit })
   const marker = (next: unknown[]) => ({ kind: 'local', token: saved!.publicationToken, data: next } as const)
