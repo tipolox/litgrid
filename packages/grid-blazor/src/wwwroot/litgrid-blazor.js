@@ -1210,6 +1210,7 @@ function createExternalQuery(state, replaceRows) {
 			query
 		}),
 		getState: () => result,
+		isApplying: () => applying,
 		subscribe(listener) {
 			listeners.add(listener);
 			return () => {
@@ -1271,8 +1272,12 @@ function createExternalQuery(state, replaceRows) {
 //#region ../grid-core/dist/features/editing/source.js
 /** @internal Editing shares the validated source index without extending engine contracts. */
 var editingSourceRow = Symbol("editing source row");
+var editingExternalApply = Symbol("external query applying rows");
 function readGridEditingRow(engine, key) {
 	return engine[editingSourceRow]?.(key);
+}
+function isGridEditingExternalApply(engine) {
+	return engine[editingExternalApply]?.() ?? false;
 }
 //#endregion
 //#region ../grid-core/dist/core/createGridEngine.js
@@ -1340,6 +1345,7 @@ function createGridEngine(config = {}) {
 			return coordination.currentIndexForKey(key);
 		},
 		[editingSourceRow]: coordination.getUniqueSourceRow,
+		[editingExternalApply]: external.isApplying,
 		setConfig(config) {
 			const nextConfig = normalizeConfig(config);
 			const previousConfig = state.config;
@@ -1594,7 +1600,8 @@ var calendar = /^(\d{4})-(\d{2})-(\d{2})$/;
 var maxSnapshotDepth = 16;
 var maxSnapshotEntries = 2048;
 var maxSnapshotCharacters = 65536;
-var empty$1 = Object.freeze([]);
+var empty$2 = Object.freeze([]);
+var emptyValues = /* @__PURE__ */ new Map();
 function isEditScalar(value) {
 	return value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number" && Number.isFinite(value);
 }
@@ -1709,7 +1716,7 @@ function snapshotter() {
 	let remaining = maxSnapshotEntries;
 	let characters = maxSnapshotCharacters;
 	const open = /* @__PURE__ */ new Set();
-	return function copy(input, depth = 0) {
+	function copy(input, depth = 0) {
 		if (--remaining < 0 || depth > maxSnapshotDepth) throw TypeError("Snapshot limit");
 		if (typeof input === "string" && (characters -= input.length) < 0) throw TypeError("Snapshot text limit");
 		if (input === void 0 || isEditScalar(input)) return input;
@@ -1729,7 +1736,9 @@ function snapshotter() {
 			const prototype = Object.getPrototypeOf(input);
 			if (prototype !== null && prototype !== Object.prototype) throw TypeError("Unsupported snapshot record");
 			const result = Object.create(null);
-			for (const key of Reflect.ownKeys(input)) {
+			const keys = Reflect.ownKeys(input);
+			if (keys.length > remaining) throw TypeError("Snapshot limit");
+			for (const key of keys) {
 				const property = Object.getOwnPropertyDescriptor(input, key);
 				if (typeof key !== "string" || !property || !("value" in property) || (characters -= key.length) < 0) throw TypeError("Unsupported snapshot property");
 				result[key] = copy(property.value, depth + 1);
@@ -1738,75 +1747,529 @@ function snapshotter() {
 		} finally {
 			open.delete(input);
 		}
+	}
+	return {
+		copy,
+		size: () => ({
+			entries: maxSnapshotEntries - remaining,
+			characters: maxSnapshotCharacters - characters
+		})
+	};
+}
+function captureDependencies(rules, row, read, revision) {
+	const snapshot = snapshotter();
+	if ((rules.columns?.length ?? 0) > maxSnapshotEntries) throw TypeError("Too many validation dependencies");
+	const columns = (rules.columns ?? empty$2).slice();
+	const values = /* @__PURE__ */ new Map();
+	for (const key of columns) if (!values.has(key)) {
+		snapshot.copy(key);
+		values.set(key, snapshot.copy(read(key)));
+	}
+	const fields = rules.project ? snapshot.copy(rules.project(row)) : void 0;
+	return {
+		columns,
+		revisions: columns.map(revision),
+		project: rules.project,
+		values,
+		fields,
+		...snapshot.size()
+	};
+}
+function matchesDependencies(rules, retained, revision) {
+	const columns = rules.columns ?? empty$2;
+	return rules.project === retained.project && retained.columns.length === columns.length && columns.every((key, index) => key === retained.columns[index] && Object.is(revision(key), retained.revisions[index]));
+}
+var SingleDependency = class {
+	constructor(key, value) {
+		this.key = key;
+		this.value = value;
+		this.size = 1;
+	}
+	has(key) {
+		return this.key === key;
+	}
+	get(key) {
+		return this.has(key) ? this.value : void 0;
+	}
+	*keys() {
+		yield this.key;
+	}
+	*[Symbol.iterator]() {
+		yield [this.key, this.value];
+	}
+};
+function contextFor(rowKey, snapshot, extend) {
+	let undeclared = false;
+	return {
+		context: Object.freeze(extend({
+			rowKey,
+			fields: snapshot.fields,
+			getValue(key) {
+				if (typeof key === "string" && key === snapshot.ownColumn) return snapshot.proposed;
+				if (!snapshot.values.has(key)) {
+					undeclared = true;
+					throw TypeError("Undeclared validation dependency");
+				}
+				return snapshot.values.get(key);
+			}
+		})),
+		checked(result) {
+			if (undeclared) throw TypeError("Undeclared validation dependency");
+			return result;
+		}
+	};
+}
+function extendContext(address, originalValue, proposedValue) {
+	return (common) => address ? {
+		...common,
+		address,
+		originalValue,
+		proposedValue
+	} : common;
+}
+function validationFailure(target) {
+	return editingIssue(target, "validation-failed", "This value could not be validated.", "validator");
+}
+function validationFeedback(result, target, rowKey, hasColumn) {
+	if (result === void 0) return empty$2;
+	if (!Array.isArray(result) || result.length > maxSnapshotEntries) throw TypeError("Invalid validation result");
+	const issues = [];
+	let textLength = 0;
+	for (const item of result) {
+		const code = item && Object.getOwnPropertyDescriptor(item, "code")?.value;
+		const message = item && Object.getOwnPropertyDescriptor(item, "message")?.value;
+		const column = item && Object.getOwnPropertyDescriptor(item, "columnKey");
+		const columnKey = column?.value;
+		if (typeof code !== "string" || !code.trim() || typeof message !== "string" || !message.trim() || (textLength += code.length + message.length) > maxSnapshotCharacters || column && !("value" in column) || columnKey !== void 0 && (typeof columnKey !== "string" || !hasColumn(columnKey))) throw TypeError("Invalid validation message");
+		const affected = columnKey === void 0 ? target : {
+			kind: "cell",
+			address: Object.freeze({
+				rowKey,
+				columnKey
+			})
+		};
+		issues.push(editingIssue(affected, code, message, "validator"));
+	}
+	return Object.freeze(issues);
+}
+function prepareAsync(target, rowKey, snapshot, validators, extend, size) {
+	const rules = validators.slice();
+	return {
+		target,
+		rowKey,
+		snapshot,
+		rules,
+		size,
+		launch(index, signal) {
+			const captured = contextFor(rowKey, snapshot, extend);
+			return Promise.resolve(rules[index](captured.context, signal)).then(captured.checked);
+		}
 	};
 }
 function validateEdit(input) {
-	const cellTarget = {
+	const cellTarget = Object.freeze({
 		kind: "cell",
 		address: input.address
-	};
+	});
 	if (input.rules) {
 		const message = builtInRules(input.editor, input.rules, input.proposed);
 		if (message) return Object.freeze([editingIssue(cellTarget, message.code, message.message, "rule")]);
 	}
-	if (!input.cell?.sync?.length && !input.rowRules?.sync?.length) return empty$1;
+	if (!input.cell?.sync?.length && !input.rowRules?.sync?.length && !(input.prepare && (input.cell?.async?.length || input.rowRules?.async?.length))) return empty$2;
 	const issues = [];
-	function run(rules, target, context) {
-		if (!rules?.sync?.length) return;
+	let plans;
+	function run(rules, target) {
+		const asyncRules = input.prepare ? rules?.async : void 0;
+		if (!rules?.sync?.length && !asyncRules?.length) return;
 		if (input.current?.() === false) return;
 		try {
-			const snapshot = snapshotter();
-			const values = /* @__PURE__ */ new Map();
-			if (target.kind === "cell") values.set(input.address.columnKey, snapshot(input.proposed));
-			for (const key of rules.columns ?? empty$1) {
-				if (typeof key !== "string" || !input.hasColumn(key)) throw TypeError("Unknown validation dependency");
-				if (!values.has(key)) values.set(key, snapshot(key === input.address.columnKey ? input.proposed : input.read(key)));
+			if (asyncRules && asyncRules.length > 32) throw TypeError("Too many asynchronous validation rules");
+			if ((rules.columns?.length ?? 0) > maxSnapshotEntries) throw TypeError("Too many validation dependencies");
+			const retained = input.retained?.(rules, target);
+			if (input.retained && (rules.columns?.length || rules.project) && !retained) {
+				issues.push(editingIssue(target, "dependency-unavailable", "Load this row again to validate its changes.", "rule"));
+				return;
 			}
-			const fields = rules.project ? snapshot(rules.project(input.row)) : void 0;
-			const getValue = (key) => {
-				if (!values.has(key)) throw TypeError("Undeclared validation dependency");
-				return values.get(key);
+			const { copy: snapshot, size } = snapshotter();
+			const ownColumn = target.kind === "cell" ? input.address.columnKey : void 0;
+			let values;
+			let single;
+			for (const key of rules.columns ?? empty$2) {
+				if (typeof key !== "string" || !input.hasColumn(key)) throw TypeError("Unknown validation dependency");
+				if (ownColumn === key || values?.has(key) || single?.has(key)) continue;
+				const staged = retained ? input.readStaged?.(key) : void 0;
+				const value = snapshot(key === input.address.columnKey ? input.proposed : retained ? staged !== void 0 ? staged : retained.values.get(key) : input.read(key));
+				if (values) values.set(key, value);
+				else if (single) {
+					values = new Map(single);
+					values.set(key, value);
+				} else single = new SingleDependency(key, value);
+			}
+			const fields = rules.project ? snapshot(retained ? retained.fields : rules.project(input.row)) : void 0;
+			const original = target.kind === "cell" ? snapshot(input.original) : void 0;
+			const proposed = target.kind === "cell" ? snapshot(input.proposed) : void 0;
+			const address = target.kind === "cell" ? target.address : void 0;
+			const rowKey = input.address.rowKey;
+			const detached = {
+				values: values ?? single ?? emptyValues,
+				fields,
+				original,
+				proposed,
+				ownColumn
 			};
-			const captured = Object.freeze(context({
-				rowKey: input.address.rowKey,
-				getValue,
-				fields
-			}));
-			for (const validator of rules.sync) {
+			const extend = extendContext(address, original, proposed);
+			for (const validator of rules.sync ?? empty$2) {
 				if (input.current?.() === false) return;
-				const result = validator(captured);
-				if (result === void 0) continue;
-				if (!Array.isArray(result) || result.length > maxSnapshotEntries) {
-					if (result instanceof Promise) result.catch(() => {});
-					throw TypeError("Invalid validation result");
-				}
-				for (const item of result) {
-					if (!item || typeof item.code !== "string" || !item.code.trim() || typeof item.message !== "string" || !item.message.trim() || item.columnKey !== void 0 && (typeof item.columnKey !== "string" || !input.hasColumn(item.columnKey))) throw TypeError("Invalid validation message");
-					const affected = item.columnKey === void 0 ? target : {
-						kind: "cell",
-						address: Object.freeze({
-							rowKey: input.address.rowKey,
-							columnKey: item.columnKey
-						})
-					};
-					issues.push(editingIssue(affected, item.code, item.message, "validator"));
-				}
+				const captured = contextFor(rowKey, detached, extend);
+				const result = validator(captured.context);
+				if (result && typeof result === "object" && !Array.isArray(result)) Promise.resolve(result).catch(() => {});
+				for (const issue of validationFeedback(captured.checked(result), target, rowKey, input.hasColumn)) issues.push(issue);
+			}
+			if (asyncRules?.length) {
+				const { entries, characters } = size();
+				plans ??= [];
+				plans.push(prepareAsync(target, rowKey, detached, asyncRules, extend, entries * 48 + characters * 2));
 			}
 		} catch {
-			issues.push(editingIssue(target, "validation-failed", "This value could not be validated.", "validator"));
+			issues.push(validationFailure(target));
 		}
 	}
-	run(input.cell, cellTarget, (common) => ({
-		...common,
-		address: input.address,
-		originalValue: input.original,
-		proposedValue: input.proposed
-	}));
-	run(input.rowRules, {
+	run(input.cell, cellTarget);
+	run(input.rowRules, Object.freeze({
 		kind: "row",
 		rowKey: input.address.rowKey
-	}, (common) => common);
-	return Object.freeze(issues);
+	}));
+	if (issues.length) return Object.freeze(issues);
+	if (plans && input.current?.() !== false) for (const plan of plans) input.prepare?.(plan);
+	return empty$2;
+}
+//#endregion
+//#region ../grid-core/dist/features/editing/remoteDependencies.js
+var entryLimit = 65536;
+var characterLimit = 262144;
+/** Store declared dependencies for current dirty rows. Borrowed rows stay with the model. */
+function createRemoteDependencies() {
+	const rows = /* @__PURE__ */ new Map();
+	let entries = 0;
+	let characters = 0;
+	function replace(previous, next) {
+		entries -= previous?.entries ?? 0;
+		characters -= previous?.characters ?? 0;
+		if (next && entries + next.entries <= entryLimit && characters + next.characters <= characterLimit) {
+			entries += next.entries;
+			characters += next.characters;
+			return next;
+		}
+	}
+	return {
+		get: (key) => rows.get(key),
+		setRow(key, versionRule, version, validation) {
+			let row = rows.get(key);
+			if (!row) rows.set(key, row = {
+				version,
+				versionRule,
+				cells: /* @__PURE__ */ new Map()
+			});
+			row.version = version;
+			row.versionRule = versionRule;
+			row.validation = replace(row.validation, validation);
+		},
+		setCell(key, column, validation) {
+			const row = rows.get(key);
+			if (!row) return;
+			const next = replace(row.cells.get(column), validation);
+			if (next) row.cells.set(column, next);
+			else row.cells.delete(column);
+		},
+		delete(key, column, lastCell) {
+			const row = rows.get(key);
+			if (!row) return;
+			replace(row.cells.get(column));
+			row.cells.delete(column);
+			if (lastCell) {
+				replace(row.validation);
+				rows.delete(key);
+			}
+		},
+		clear() {
+			rows.clear();
+			entries = characters = 0;
+		}
+	};
+}
+//#endregion
+//#region ../grid-core/dist/features/editing/asyncValidation.js
+var snapshotBudget = 8 * 1024 * 1024;
+var feedbackBudget = 1048576;
+var empty$1 = Object.freeze([]);
+function equalValue(a, b) {
+	if (Object.is(a, b)) return true;
+	if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+	const keys = Object.keys(a);
+	return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && equalValue(a[key], b[key]));
+}
+function samePlan(a, b) {
+	const left = a.snapshot;
+	const right = b.snapshot;
+	if (!Object.is(left.original, right.original) || !Object.is(left.proposed, right.proposed) || a.rules.length !== b.rules.length || a.rules.some((rule, index) => rule !== b.rules[index]) || left.values.size !== right.values.size || !equalValue(left.fields, right.fields)) return false;
+	for (const [column, value] of left.values) if (!right.values.has(column) || !equalValue(value, right.values.get(column))) return false;
+	return true;
+}
+function columnOf(plan) {
+	return plan.target.kind === "cell" ? plan.target.address.columnKey : void 0;
+}
+function cellFor(row, column) {
+	return row?.first && columnOf(row.first.plan) === column ? row.first : row?.cells?.get(column);
+}
+function* rowEntries(row) {
+	if (row.row) yield row.row;
+	if (row.first) yield row.first;
+	if (row.cells) yield* row.cells.values();
+}
+function createAsyncValidation(pool, hasColumn, notify) {
+	const rows = /* @__PURE__ */ new Map();
+	let pending = 0;
+	let retained = 0;
+	let feedbackCharacters = 0;
+	let invalid = 0;
+	function remove(entry) {
+		if (!entry.active) return;
+		entry.active = false;
+		retained -= entry.plan.size;
+		feedbackCharacters -= entry.feedbackCharacters;
+		if (entry.issues.length) invalid--;
+		if (entry.pending) pending--;
+		const row = rows.get(entry.plan.rowKey);
+		const column = columnOf(entry.plan);
+		if (column === void 0) row.row = void 0;
+		else if (row.first === entry) {
+			const next = row.cells?.entries().next().value;
+			row.first = next?.[1];
+			if (next) row.cells?.delete(next[0]);
+		} else row.cells?.delete(column);
+		if (row.dependents) for (const key of entry.plan.snapshot.values.keys()) {
+			const entries = row.dependents.get(key);
+			entries?.delete(entry);
+			if (!entries?.size) row.dependents.delete(key);
+		}
+		if (!row.row && !row.first) rows.delete(entry.plan.rowKey);
+		entry.launch = void 0;
+		for (const job of entry.jobs) if (job) pool.cancel(job);
+		entry.jobs.length = 0;
+	}
+	function index(map, entry) {
+		const column = columnOf(entry.plan);
+		for (const dependency of entry.plan.snapshot.values.keys()) {
+			if (dependency === column) continue;
+			let entries = map.get(dependency);
+			if (!entries) map.set(dependency, entries = /* @__PURE__ */ new Set());
+			entries.add(entry);
+		}
+	}
+	function insert(entry, column) {
+		let row = rows.get(entry.plan.rowKey);
+		if (!row) rows.set(entry.plan.rowKey, row = {});
+		if (column === void 0) row.row = entry;
+		else if (!row.first) row.first = entry;
+		else (row.cells ??= /* @__PURE__ */ new Map()).set(column, entry);
+		if (row.dependents) index(row.dependents, entry);
+		else if ((row.cells?.size ?? 0) >= 3) {
+			row.dependents = /* @__PURE__ */ new Map();
+			for (const current of rowEntries(row)) index(row.dependents, current);
+		}
+		retained += entry.plan.size;
+		pending++;
+	}
+	function start(entry, index, signal) {
+		return entry.active && entry.current() ? entry.launch?.(index, signal) : void 0;
+	}
+	function complete(entry, index, value, failed) {
+		if (!entry.active) return;
+		if (!entry.current()) {
+			remove(entry);
+			return;
+		}
+		const captured = entry.plan;
+		let feedback;
+		try {
+			feedback = failed ? [validationFailure(captured.target)] : validationFeedback(value, captured.target, captured.rowKey, hasColumn);
+		} catch {
+			feedback = [validationFailure(captured.target)];
+		}
+		if (!entry.active || !entry.current()) return;
+		const characters = feedback.reduce((sum, issue) => sum + issue.code.length + issue.message.length, 0);
+		if (feedbackCharacters + characters <= feedbackBudget) {
+			entry.feedbackCharacters += characters;
+			feedbackCharacters += characters;
+		} else {
+			feedback = entry.truncated ? empty$1 : [validationFailure(captured.target)];
+			entry.truncated = true;
+		}
+		if (feedback.length) if (entry.issues.length) entry.issues = Object.freeze([...entry.issues, ...feedback]);
+		else {
+			invalid++;
+			entry.issues = feedback;
+		}
+		entry.jobs[index] = void 0;
+		if (!--entry.pending) {
+			pending--;
+			entry.launch = void 0;
+			entry.jobs.length = 0;
+		}
+		notify(captured);
+	}
+	function apply(plan, current) {
+		const column = columnOf(plan);
+		const row = rows.get(plan.rowKey);
+		const previous = column === void 0 ? row?.row : cellFor(row, column);
+		if (previous && samePlan(previous.plan, plan)) {
+			previous.current = current;
+			return previous;
+		}
+		if (previous) remove(previous);
+		if (!current()) return void 0;
+		const capacity = () => editingIssue(plan.target, "validation-capacity", "Validation capacity was reached. Revert some changes and try again.", "validator");
+		if (retained + plan.size > snapshotBudget) return capacity();
+		const { launch, ...captured } = plan;
+		const entry = {
+			plan: captured,
+			current,
+			active: true,
+			pending: plan.rules.length,
+			issues: empty$1,
+			feedbackCharacters: 0,
+			launch,
+			jobs: new Array(plan.rules.length)
+		};
+		insert(entry, column);
+		for (let index = 0; index < plan.rules.length; index++) {
+			const job = pool.enqueue(entry, index, start, complete);
+			if (!job) {
+				remove(entry);
+				return capacity();
+			}
+			entry.jobs[index] = job;
+		}
+		return entry;
+	}
+	return {
+		apply,
+		pending: () => pending > 0,
+		invalid: () => invalid > 0,
+		has: (rowKey, columnKey) => {
+			const row = rows.get(rowKey);
+			return !!(columnKey === void 0 ? row?.row : cellFor(row, columnKey));
+		},
+		view(address) {
+			const row = rows.get(address.rowKey);
+			const cell = cellFor(row, address.columnKey);
+			const rowRules = row?.row;
+			const cellCurrent = cell?.current() ? cell : void 0;
+			const rowCurrent = rowRules?.current() ? rowRules : void 0;
+			const result = [...cellCurrent?.issues ?? empty$1, ...rowCurrent?.issues ?? empty$1];
+			return {
+				checked: !!(cellCurrent || rowCurrent),
+				pending: !!(cellCurrent?.pending || rowCurrent?.pending),
+				issues: result.length ? Object.freeze(result) : empty$1
+			};
+		},
+		invalidate(address, emptyRow = false) {
+			const row = rows.get(address.rowKey);
+			if (!row) return false;
+			const cell = cellFor(row, address.columnKey);
+			const dependents = row.dependents ? Array.from(row.dependents.get(address.columnKey) ?? []) : Array.from(rowEntries(row)).filter((entry) => entry.plan.snapshot.values.has(address.columnKey));
+			const rowRules = row.row;
+			if (cell) remove(cell);
+			for (const entry of dependents) remove(entry);
+			if (emptyRow && rowRules) remove(rowRules);
+			return !!(cell || dependents.length || emptyRow && rowRules);
+		},
+		clearCell(address, includeRow) {
+			const row = rows.get(address.rowKey);
+			const cell = cellFor(row, address.columnKey);
+			const rowRules = row?.row;
+			if (cell) remove(cell);
+			if (includeRow && rowRules) remove(rowRules);
+		},
+		clearRow(rowKey) {
+			const row = rows.get(rowKey)?.row;
+			if (row) remove(row);
+		},
+		clear() {
+			for (const row of rows.values()) for (const entry of Array.from(rowEntries(row))) remove(entry);
+		}
+	};
+}
+//#endregion
+//#region ../grid-core/dist/features/editing/validationPool.js
+var liveLimit = 8;
+var queuedLimit = 2e4;
+/** One pool per grid. Retired jobs keep their live slot until the callback settles. */
+function createGridValidationPool() {
+	const queued = /* @__PURE__ */ new Set();
+	let live = 0;
+	let scheduled = false;
+	function schedule() {
+		if (scheduled || live >= liveLimit || queued.size === 0) return;
+		scheduled = true;
+		queueMicrotask(drain);
+	}
+	function settle(job, result, failed) {
+		live--;
+		const complete = job.complete;
+		const target = job.target;
+		job.complete = void 0;
+		job.target = void 0;
+		job.abort = void 0;
+		try {
+			complete?.(target, job.index, result, failed);
+		} catch {} finally {
+			schedule();
+		}
+	}
+	function drain() {
+		scheduled = false;
+		while (live < liveLimit && queued.size) {
+			const job = queued.values().next().value;
+			queued.delete(job);
+			const start = job.start;
+			job.start = void 0;
+			const abort = job.abort = new AbortController();
+			live++;
+			try {
+				Promise.resolve(start(job.target, job.index, abort.signal)).then((value) => settle(job, value, false), (error) => settle(job, error, true));
+			} catch (error) {
+				settle(job, error, true);
+			}
+		}
+	}
+	return {
+		enqueue(target, index, start, complete) {
+			if (queued.size >= queuedLimit) return void 0;
+			const job = {
+				target,
+				index,
+				start,
+				complete
+			};
+			queued.add(job);
+			schedule();
+			return job;
+		},
+		cancel(job) {
+			queued.delete(job);
+			job.target = void 0;
+			job.start = void 0;
+			job.complete = void 0;
+			const abort = job.abort;
+			job.abort = void 0;
+			abort?.abort();
+		},
+		counts: () => ({
+			live,
+			queued: queued.size
+		})
+	};
 }
 //#endregion
 //#region ../grid-core/dist/features/editing/controller.js
@@ -1827,6 +2290,7 @@ var defaultClock = {
 	clear: (timer) => clearTimeout(timer)
 };
 var recoveryCapacity = 32;
+var batchCapacity = 1e4;
 var dispatchDeadline = 3e4;
 var publicationDeadline = 1e4;
 var nextGeneration = 0;
@@ -1843,20 +2307,22 @@ function sameList(a = empty, b = empty) {
 	return a === b || a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
 }
 function sameRowRules(a, b) {
-	return a?.project === b?.project && sameList(a?.columns, b?.columns) && sameList(a?.sync, b?.sync);
+	return a?.project === b?.project && sameList(a?.columns, b?.columns) && sameList(a?.sync, b?.sync) && sameList(a?.async, b?.async);
 }
 function captureOptions(options) {
-	const { mode, scopeKey, rowVersion, rowValidators, onCommit, onReconcile } = options;
+	const { mode, scopeKey, rowVersion, rowValidators, onCommit, onReconcile, allowIdempotentRetry } = options;
 	return {
 		mode,
 		scopeKey,
 		rowVersion,
 		onCommit,
 		onReconcile,
+		allowIdempotentRetry,
 		rowValidators: rowValidators && {
 			project: rowValidators.project,
 			columns: rowValidators.columns?.slice(),
-			sync: rowValidators.sync?.slice()
+			sync: rowValidators.sync?.slice(),
+			async: rowValidators.async?.slice()
 		}
 	};
 }
@@ -1864,8 +2330,13 @@ function createEditingController(host, options, clock = defaultClock) {
 	options = captureOptions(options);
 	const generation = ++nextGeneration;
 	const guarded = /* @__PURE__ */ new Map();
+	const retained = /* @__PURE__ */ new Map();
+	const remote = host.external ? createRemoteDependencies() : void 0;
+	const dependencyRevision = host.dependencyRevision ?? ((key) => host.column(key)?.revision);
 	const descriptors = /* @__PURE__ */ new WeakSet();
 	let active = null;
+	let batch;
+	let mode = options.mode;
 	let transaction;
 	let retry;
 	let live = true;
@@ -1874,6 +2345,11 @@ function createEditingController(host, options, clock = defaultClock) {
 	let validating = false;
 	let revision = 0;
 	let sequence = 0;
+	let guardedCells = 0;
+	let lastCheckedSchema = host.schema?.();
+	let validationGeneration = 0;
+	let validation;
+	let validationGuard;
 	const transact = (fallback, work) => {
 		if (!live || locked || host.blocked?.()) return fallback;
 		locked = true;
@@ -1886,13 +2362,141 @@ function createEditingController(host, options, clock = defaultClock) {
 	const emit = (event) => {
 		if (live) host.notify(event);
 	};
-	const signalChange = (type = "change") => emit({
+	const signalChange = (type = "change", address = active?.address) => emit({
 		type,
-		address: active?.address,
+		address,
 		state: getState()
 	});
-	const affectedKey = (tx) => tx.request.changes[0].address.rowKey;
-	const current = (tx) => live && (tx === transaction || guarded.get(affectedKey(tx)) === tx);
+	const current = (tx) => live && (tx === transaction || retained.get(tx.request.transactionId) === tx);
+	const draft = (address) => batch?.rows.get(address.rowKey)?.get(address.columnKey);
+	const hasColumn = (key) => host.hasColumn?.(key) ?? host.column(key) !== void 0;
+	const noValidation = Object.freeze({
+		checked: false,
+		pending: false,
+		issues: empty
+	});
+	const cellValidation = (address) => validation?.view(address) ?? noValidation;
+	function combinedIssues(address, immediate) {
+		const async = cellValidation(address).issues;
+		return !async.length ? immediate : !immediate.length ? async : Object.freeze([...immediate, ...async]);
+	}
+	function scheduleValidation(plans, unchanged) {
+		if (!plans.length) return noValidation;
+		if (!validation) validation = createAsyncValidation(host.validationPool?.() ?? createGridValidationPool(), hasColumn, (plan) => transact(void 0, () => emit({
+			type: "validation",
+			address: plan.target.kind === "cell" ? plan.target.address : void 0,
+			state: getState()
+		})));
+		const generation = validationGeneration;
+		const schema = host.schema?.();
+		if (validationGuard?.generation !== generation || validationGuard.schema !== schema) validationGuard = {
+			generation,
+			schema,
+			current: () => live && generation === validationGeneration && schema === host.schema?.()
+		};
+		const valid = validationGuard.current;
+		const issues = [];
+		let pending = false;
+		for (const plan of plans) {
+			if (!unchanged()) break;
+			const entry = validation.apply(plan, valid);
+			if (!entry) continue;
+			if ("code" in entry) issues.push(entry);
+			else {
+				pending ||= entry.pending > 0;
+				for (const issue of entry.issues) issues.push(issue);
+			}
+		}
+		return {
+			checked: true,
+			issues: issues.length ? Object.freeze(issues) : empty,
+			pending
+		};
+	}
+	function effectiveValue(rowKey, row, columnKey) {
+		const staged = batch?.rows.get(rowKey)?.get(columnKey);
+		return staged ? staged.proposed : host.read(row, columnKey);
+	}
+	function setDraft(address, next) {
+		if (!batch) return false;
+		let row = batch.rows.get(address.rowKey);
+		const previous = row?.get(address.columnKey);
+		if (previous?.conflict) batch.conflictCount--;
+		if (previous?.issues.length) batch.invalidCount--;
+		if (next) {
+			if (!row) batch.rows.set(address.rowKey, row = /* @__PURE__ */ new Map());
+			const indexed = {
+				...next,
+				index: previous?.index ?? batch.entries.length
+			};
+			row.set(address.columnKey, indexed);
+			batch.entries[indexed.index] = indexed;
+			if (next.conflict) batch.conflictCount++;
+			if (next.issues.length) batch.invalidCount++;
+		} else if (previous && row) {
+			row.delete(address.columnKey);
+			remote?.delete(address.rowKey, address.columnKey, !row.size);
+			if (!row.size) batch.rows.delete(address.rowKey);
+			const last = batch.entries.pop();
+			if (last !== previous) {
+				last.index = previous.index;
+				batch.entries[last.index] = last;
+			}
+			return validation?.invalidate(address, !row.size) ?? false;
+		}
+		return false;
+	}
+	function applyRequestedMode() {
+		if (!active && !batch && !transaction) mode = options.mode;
+	}
+	function resolveBatchConflict(address, action) {
+		const session = batch;
+		const staged = draft(address);
+		if (!session || !staged?.conflict || transaction) return false;
+		if (action === "discard") setDraft(address);
+		else if (action === "rebase") {
+			const observed = revision;
+			const config = options;
+			const schema = host.schema?.();
+			try {
+				const latest = resolve(staged.address, staged.proposed);
+				if (!latest?.eligible || !compatible(staged.column, latest.column)) return false;
+				const rowVersion = config.rowVersion?.(latest.row);
+				const diverges = !Object.is(staged.proposed, latest.original);
+				const rebased = {
+					...staged,
+					original: latest.original,
+					column: latest.column,
+					rowVersion,
+					conflict: void 0
+				};
+				const plans = [];
+				const unchanged = () => live && batch === session && observed === revision && config === options && schema === host.schema?.();
+				const issues = diverges ? checks(rebased, latest.column, staged.proposed, true, plans) : empty;
+				if (!unchanged()) return false;
+				if (diverges && remote) {
+					const validation = captureRemoteValidation(latest.row, latest.column.validators);
+					if (!captureRemoteRow(address.rowKey, latest.row, config, () => live && batch === session && observed === revision && config === options && schema === host.schema?.())) return false;
+					remote.setCell(address.rowKey, address.columnKey, validation);
+				}
+				setDraft(address, diverges ? {
+					...rebased,
+					issues
+				} : void 0);
+				if (diverges) {
+					validation?.invalidate(address);
+					if (!unchanged()) return false;
+					scheduleValidation(plans, unchanged);
+				}
+			} catch {
+				return false;
+			}
+		} else return false;
+		session.issues = empty;
+		if (active && sameEditAddress(active.address, staged.address)) end("cancelled");
+		else signalChange("change", staged.address);
+		return true;
+	}
 	function recovery(tx) {
 		return Object.freeze({
 			transactionId: tx.request.transactionId,
@@ -1901,7 +2505,7 @@ function createEditingController(host, options, clock = defaultClock) {
 			outcome: tx.outcome,
 			receipt: tx.receipt,
 			cause: tx.cause,
-			affectedRows: Object.freeze([affectedKey(tx)]),
+			affectedRows: tx.affectedRows,
 			reconciling: !!tx.reconciliation
 		});
 	}
@@ -1915,30 +2519,35 @@ function createEditingController(host, options, clock = defaultClock) {
 		};
 	}
 	function getState() {
-		if (!live || !active && !guarded.size) return idle;
+		if (!live || !active && !batch && !retained.size && mode === "inline") return idle;
 		const phase = transaction?.phase === "abandoned" ? "recovery" : transaction?.phase;
 		const dirty = active?.proposed !== void 0 ? 1 : 0;
 		return Object.freeze({
 			...idle,
+			mode,
+			requestedMode: options.mode === mode ? void 0 : options.mode,
+			batchOpen: !!batch,
 			active: active && Object.freeze({
 				address: active.address,
 				suspended: active.suspended
 			}),
-			phase: phase ?? (active?.conflict ? "conflicted" : active ? "editing" : "idle"),
-			dirtyCellCount: dirty,
-			dirtyRowCount: dirty,
-			issues: active?.issues ?? empty,
-			recovery: Object.freeze([...transaction && transaction.phase !== "saving" ? [recovery(transaction)] : [], ...Array.from(guarded.values(), recovery)])
+			phase: phase ?? (active?.conflict || batch?.conflictCount ? "conflicted" : active || batch ? "editing" : "idle"),
+			dirtyCellCount: batch?.entries.length ?? dirty,
+			dirtyRowCount: batch?.rows.size ?? dirty,
+			issues: active ? combinedIssues(active.address, active.issues) : batch?.issues ?? empty,
+			recovery: Object.freeze([...transaction && transaction.phase !== "saving" ? [recovery(transaction)] : [], ...Array.from(retained.values(), recovery)])
 		});
 	}
 	function change(editor, proposed) {
+		const state = cellValidation(editor.address);
+		const issues = combinedIssues(editor.address, editor.issues);
 		return Object.freeze({
 			address: editor.address,
 			originalValue: editor.original,
 			proposedValue: proposed,
 			originalRowVersion: editor.rowVersion,
-			validation: editor.issues.length ? "invalid" : "valid",
-			issues: editor.issues,
+			validation: issues.length ? "invalid" : state.pending ? "pending" : !state.checked && (editor.column.validators?.async?.length || options.rowValidators?.async?.length) ? "unchecked" : "valid",
+			issues,
 			conflict: editor.conflict
 		});
 	}
@@ -1953,26 +2562,31 @@ function createEditingController(host, options, clock = defaultClock) {
 			source
 		});
 	}
-	function rejectionIssues(result, address) {
+	function scopedServerIssues(tx, result) {
 		const reported = result.issues;
-		if (Array.isArray(reported)) {
-			const valid = [];
-			for (const item of reported) {
-				if (typeof item?.code !== "string" || typeof item.message !== "string" || !item.message.trim()) continue;
-				if (item.target?.kind === "cell" && item.target.address && sameEditAddress(address, item.target.address)) valid.push(issue(address, item.code, item.message, "server"));
-				else if (item.target?.kind === "row" && item.target.rowKey === address.rowKey) valid.push(Object.freeze({
-					target: Object.freeze({
-						kind: "row",
-						rowKey: address.rowKey
-					}),
-					code: item.code,
-					message: item.message,
-					source: "server"
-				}));
-			}
-			if (valid.length) return Object.freeze(valid);
+		if (!Array.isArray(reported) || reported.length > 2048) return empty;
+		const rows = new Set(tx.affectedRows);
+		const issues = [];
+		let characters = 0;
+		for (const item of reported) {
+			const code = item && Object.getOwnPropertyDescriptor(item, "code")?.value;
+			const message = item && Object.getOwnPropertyDescriptor(item, "message")?.value;
+			const target = item && Object.getOwnPropertyDescriptor(item, "target")?.value;
+			if (typeof code !== "string" || !code.trim() || typeof message !== "string" || !message.trim()) continue;
+			if ((characters += code.length + message.length) > 65536) return empty;
+			if (target?.kind === "cell" && target.address && rows.has(target.address.rowKey) && typeof target.address.columnKey === "string" && hasColumn(target.address.columnKey)) {
+				const address = Object.freeze({
+					rowKey: target.address.rowKey,
+					columnKey: target.address.columnKey
+				});
+				issues.push(issue(address, code, message, "server"));
+			} else if (target?.kind === "row" && rows.has(target.rowKey)) issues.push(editingIssue({
+				kind: "row",
+				rowKey: target.rowKey
+			}, code, message, "server"));
+			else if (target?.kind === "batch" && tx.request.mode === "batch") issues.push(editingIssue({ kind: "batch" }, code, message, "server"));
 		}
-		return Object.freeze([issue(address, "rejected", "The application rejected this edit.", "server")]);
+		return issues.length ? Object.freeze(issues) : empty;
 	}
 	function resolve(address, proposed, column = host.column(address.columnKey)) {
 		const row = host.row(address.rowKey);
@@ -1990,13 +2604,13 @@ function createEditingController(host, options, clock = defaultClock) {
 				address,
 				originalValue: original,
 				proposedValue: effective,
-				getValue: (key) => key === address.columnKey ? effective : host.read(row, key)
+				getValue: (key) => key === address.columnKey ? effective : effectiveValue(address.rowKey, row, key)
 			})) === true : column.editable === true
 		};
 	}
 	function start(address, reason) {
 		return transact(false, () => {
-			if (active || guarded.has(address.rowKey) || !host.displayed(address)) return false;
+			if (active || transaction || mode === "batch" && !batch || guarded.has(address.rowKey) || !host.displayed(address)) return false;
 			const stable = Object.freeze({
 				rowKey: address.rowKey,
 				columnKey: address.columnKey
@@ -2006,9 +2620,14 @@ function createEditingController(host, options, clock = defaultClock) {
 			const schema = host.schema?.();
 			const config = options;
 			try {
-				const value = resolve(stable);
+				const staged = draft(stable);
+				const value = resolve(stable, staged?.proposed);
 				if (!value?.eligible || !value.column.visible) return false;
-				next = {
+				next = staged ? {
+					...staged,
+					raw: staged.proposed,
+					suspended: false
+				} : {
 					address: stable,
 					column: value.column,
 					original: value.original,
@@ -2036,6 +2655,7 @@ function createEditingController(host, options, clock = defaultClock) {
 			active.raw = input;
 			active.proposed = void 0;
 			active.issues = empty;
+			if (!batch) validation?.clearCell(active.address, true);
 			signalChange();
 		});
 	}
@@ -2043,6 +2663,8 @@ function createEditingController(host, options, clock = defaultClock) {
 		const editor = active;
 		active = null;
 		retry = void 0;
+		if (editor && !batch) validation?.clearCell(editor.address, true);
+		applyRequestedMode();
 		if (editor) emit({
 			type: "end",
 			address: editor.address,
@@ -2059,6 +2681,16 @@ function createEditingController(host, options, clock = defaultClock) {
 		});
 		return true;
 	}
+	function closeBatch(action) {
+		batch = void 0;
+		remote?.clear();
+		validation?.clear();
+		end(action === "committed" ? "committed" : "cancelled");
+		emit({
+			type: "batch",
+			action
+		});
+	}
 	function recheck() {
 		if (!active) return;
 		const editor = active;
@@ -2072,14 +2704,18 @@ function createEditingController(host, options, clock = defaultClock) {
 			const column = host.column(editor.address.columnKey);
 			const row = host.row(editor.address.rowKey);
 			if (!compatible(editor.column, column)) reason = "schema-changed";
-			else if (!row) reason = "row-missing";
+			else if (!row && host.external) {
+				if (unchanged()) suspendEditor(editor);
+				return;
+			} else if (!row) reason = "row-missing";
 			else if (!transaction) {
 				const parsed = parseEditorValue(column, editor.raw);
 				const result = resolve(editor.address, parsed.ok ? parsed.value : void 0);
 				value = result?.original;
-				if (!result?.eligible) reason = "ineligible";
+				if (!result) reason = "value-changed";
 				else if (!Object.is(value, editor.original)) reason = "value-changed";
 				else if (!Object.is(config.rowVersion?.(row), editor.rowVersion)) reason = "version-changed";
+				else if (!result.eligible) reason = "ineligible";
 			}
 			if (!unchanged()) return;
 			if (!column?.visible || !host.displayed(editor.address) || reason) suspendEditor(editor);
@@ -2100,6 +2736,142 @@ function createEditingController(host, options, clock = defaultClock) {
 			});
 		}
 	}
+	function captureRemoteValidation(row, rules) {
+		if (!rules?.project && !rules?.columns?.length) return void 0;
+		try {
+			return captureDependencies(rules, row, (key) => {
+				if (!(host.hasColumn?.(key) ?? host.column(key) !== void 0)) throw TypeError("Unknown validation dependency");
+				return host.read(row, key);
+			}, dependencyRevision);
+		} catch {
+			return;
+		}
+	}
+	function captureRemoteRow(key, row, config, current) {
+		if (!remote || !row) return current();
+		try {
+			const version = config.rowVersion?.(row);
+			const validation = captureRemoteValidation(row, config.rowValidators);
+			if (!current()) return false;
+			remote.setRow(key, config.rowVersion, version, validation);
+			return true;
+		} catch {
+			if (!current()) return false;
+			remote.setRow(key, void 0, void 0);
+			return true;
+		}
+	}
+	function refreshRemoteDependencies(latest) {
+		const session = batch;
+		if (!remote || !session) return;
+		const schema = host.schema?.();
+		const config = options;
+		const current = () => live && revision === latest && session === batch && schema === host.schema?.() && config === options;
+		for (const [key, cells] of session.rows) {
+			const row = host.row(key);
+			if (!row) continue;
+			if (!captureRemoteRow(key, row, config, current)) return;
+			for (const columnKey of cells.keys()) {
+				const validation = captureRemoteValidation(row, host.column(columnKey)?.validators);
+				if (!current()) return;
+				remote.setCell(key, columnKey, validation);
+			}
+		}
+	}
+	function inspectDraft(staged, config) {
+		const { address } = staged;
+		let reason;
+		let value;
+		try {
+			const column = host.column(address.columnKey);
+			const row = host.row(address.rowKey);
+			if (!compatible(staged.column, column)) reason = "schema-changed";
+			else if (row === null && remote) {
+				const version = remote.get(address.rowKey);
+				if (version && version.versionRule === config.rowVersion && !Object.is(version.version, staged.rowVersion)) reason = "version-changed";
+				else if (column.editable === false) reason = "ineligible";
+				else return staged.conflict;
+			} else if (!row) reason = remote ? "ineligible" : "row-missing";
+			else {
+				const latest = resolve(address, staged.proposed, column);
+				value = latest?.original;
+				if (!latest || !Object.is(value, staged.original)) reason = "value-changed";
+				else if (!Object.is(config.rowVersion?.(row), staged.rowVersion)) reason = "version-changed";
+				else if (!latest.eligible) reason = "ineligible";
+				else return staged.conflict?.reason === "ineligible" ? void 0 : staged.conflict;
+			}
+		} catch {
+			reason = "ineligible";
+		}
+		return Object.freeze({
+			address,
+			reason,
+			currentValue: value
+		});
+	}
+	function reconcileDrafts() {
+		if (!batch || transaction) return;
+		const session = batch;
+		const observed = revision;
+		const config = options;
+		const schema = host.schema?.();
+		const conflicts = [];
+		for (const staged of session.entries) {
+			const conflict = inspectDraft(staged, config);
+			if (!live || batch !== session || observed !== revision || schema !== host.schema?.() || config !== options) return;
+			if (conflict?.reason !== staged.conflict?.reason || !Object.is(conflict?.currentValue, staged.conflict?.currentValue)) {
+				setDraft(staged.address, {
+					...staged,
+					conflict
+				});
+				if (conflict) conflicts.push(conflict);
+			}
+		}
+		if (conflicts.length) emit({
+			type: "conflict",
+			state: getState(),
+			conflicts: Object.freeze(conflicts)
+		});
+	}
+	function rejectBatch(tx, result) {
+		const incoming = result;
+		const session = batch;
+		const issues = scopedServerIssues(tx, result);
+		const byDraft = /* @__PURE__ */ new Map();
+		for (const reported of issues) {
+			const target = reported.target;
+			if (target.kind === "batch") continue;
+			const row = session.rows.get(target.kind === "cell" ? target.address.rowKey : target.rowKey);
+			const staged = (target.kind === "cell" ? row?.get(target.address.columnKey) : void 0) ?? row?.values().next().value;
+			if (!staged) continue;
+			const entry = byDraft.get(staged);
+			if (entry) entry.push(reported);
+			else byDraft.set(staged, [reported]);
+		}
+		const conflicts = /* @__PURE__ */ new Set();
+		for (const reported of Array.isArray(incoming.conflicts) ? incoming.conflicts : empty) {
+			const staged = reported?.address && draft(reported.address);
+			if (staged) conflicts.add(staged);
+		}
+		if (!current(tx) || batch !== session) return empty;
+		for (const staged of session.entries) {
+			const messages = byDraft.get(staged);
+			if (messages || conflicts.has(staged)) {
+				const conflict = conflicts.has(staged) ? Object.freeze({
+					address: staged.address,
+					reason: "server-conflict"
+				}) : staged.conflict;
+				setDraft(staged.address, {
+					...staged,
+					issues: messages ? Object.freeze(messages) : staged.issues,
+					conflict
+				});
+			}
+		}
+		const routed = issues.length ? issues : Object.freeze([editingIssue({ kind: "batch" }, "rejected", "The application rejected this batch.", "server")]);
+		session.issues = Object.freeze(routed.filter((item) => item.target.kind === "batch"));
+		return routed;
+	}
 	function disarm(tx) {
 		if (tx.timer !== void 0) clock.clear(tx.timer);
 		tx.timer = void 0;
@@ -2114,10 +2886,14 @@ function createEditingController(host, options, clock = defaultClock) {
 	function finish(tx, result, close) {
 		if (!current(tx)) return;
 		disarm(tx);
-		if (guarded.get(affectedKey(tx)) === tx) guarded.delete(affectedKey(tx));
+		if (retained.delete(tx.request.transactionId)) {
+			for (const key of tx.affectedRows) if (guarded.get(key) === tx) guarded.delete(key);
+			guardedCells -= tx.request.changes.length;
+		}
 		if (transaction === tx) {
 			transaction = void 0;
-			if (close) end("committed");
+			if (close) if (tx.request.mode === "batch") closeBatch("committed");
+			else end("committed");
 		}
 		tx.settle(result);
 		releaseReconciliation(tx, result);
@@ -2137,8 +2913,7 @@ function createEditingController(host, options, clock = defaultClock) {
 	}
 	function verify(tx) {
 		if (!current(tx) || tx.phase === "saving") return;
-		const address = tx.request.changes[0].address;
-		if (tx.phase !== "abandoned" && !compatible(tx.column, host.column(address.columnKey))) {
+		if (tx.phase !== "abandoned" && tx.request.changes.some(({ address }, index) => !compatible(tx.columns[index], host.column(address.columnKey)))) {
 			tx.freshAfter = revision;
 			enterRecovery(tx, "schema-changed");
 			return;
@@ -2146,14 +2921,17 @@ function createEditingController(host, options, clock = defaultClock) {
 		const evidence = tx.evidence;
 		const freshTag = !!evidence?.tagged && evidence.revision > tx.freshAfter;
 		if (tx.phase === "abandoned" || tx.outcome === "rejected") {
-			if (tx.outcome !== "indeterminate" && freshTag && evidence.sourceKnown) {
+			if (tx.outcome !== "indeterminate" && freshTag && evidence.sourceKnown && (!evidence.absent || tx.outcome !== "accepted" || tx.receipt)) {
 				const reopen = tx === transaction && tx.outcome === "rejected";
 				if (reopen && active) active.issues = empty;
 				finish(tx, {
 					status: "reconciled",
 					attemptId: tx.request.attemptId
 				}, false);
-				if (reopen) recheck();
+				if (reopen) {
+					recheck();
+					reconcileDrafts();
+				}
 			}
 			return;
 		}
@@ -2163,36 +2941,63 @@ function createEditingController(host, options, clock = defaultClock) {
 			return;
 		}
 		if (!freshTag) return;
-		if (Object.is(evidence.value, tx.receipt?.canonical[0].value)) finish(tx, {
+		if (evidence.values && tx.receipt?.canonical.every(({ value }, index) => {
+			const adopted = evidence.values[index];
+			return adopted === void 0 && host.external || Object.is(adopted, value);
+		})) finish(tx, {
 			status: "committed",
 			attemptId: tx.request.attemptId
 		}, true);
 		else enterRecovery(tx, "publication-mismatch");
+	}
+	function captureReceipt(tx, canonical) {
+		if (!Array.isArray(canonical) || canonical.length !== tx.request.changes.length) return void 0;
+		const positions = /* @__PURE__ */ new Map();
+		tx.request.changes.forEach(({ address }, index) => {
+			const row = positions.get(address.rowKey);
+			if (row === void 0) positions.set(address.rowKey, index);
+			else if (typeof row === "number") positions.set(address.rowKey, new Map([[tx.request.changes[row].address.columnKey, row], [address.columnKey, index]]));
+			else row.set(address.columnKey, index);
+		});
+		const captured = new Array(canonical.length);
+		for (const entry of canonical) {
+			const address = entry && Object.getOwnPropertyDescriptor(entry, "address")?.value;
+			const value = entry && Object.getOwnPropertyDescriptor(entry, "value");
+			const row = address && positions.get(address.rowKey);
+			const index = typeof row === "number" ? row : row?.get(address.columnKey);
+			if (typeof index !== "number" || tx.request.changes[index].address.columnKey !== address.columnKey || captured[index] || !value || !("value" in value) || !canEditScalar(tx.columns[index], value.value)) return void 0;
+			captured[index] = Object.freeze({
+				address: tx.request.changes[index].address,
+				value: value.value
+			});
+		}
+		return Object.freeze({
+			status: "accepted",
+			canonical: Object.freeze(captured)
+		});
 	}
 	function outcome(tx, result, recovered = false) {
 		if (!current(tx)) return;
 		try {
 			const candidate = result;
 			const candidateStatus = candidate?.status;
+			if (tx.partial) {
+				if (recovered && tx.phase === "abandoned" && candidateStatus === "partial-reconciled") {
+					tx.outcome = "partial-reconciled";
+					verify(tx);
+				}
+				return;
+			}
 			if (candidateStatus === "accepted") {
-				const canonical = candidate.canonical;
-				const value = canonical?.[0];
-				const address = tx.request.changes[0].address;
-				const reportedAddress = value?.address;
-				const reportedValue = value && Object.getOwnPropertyDescriptor(value, "value");
-				if (!Array.isArray(canonical) || canonical.length !== 1 || !reportedAddress || !sameEditAddress(reportedAddress, address) || !reportedValue || !("value" in reportedValue) || !canEditScalar(tx.column, reportedValue.value)) {
+				const receipt = captureReceipt(tx, candidate.canonical);
+				if (!current(tx)) return;
+				if (host.external) tx.outcome = "accepted";
+				if (!receipt) {
 					enterRecovery(tx, "invalid-receipt");
 					return;
 				}
-				if (!current(tx)) return;
 				tx.outcome = "accepted";
-				tx.receipt = Object.freeze({
-					status: "accepted",
-					canonical: Object.freeze([Object.freeze({
-						address,
-						value: reportedValue.value
-					})])
-				});
+				tx.receipt = receipt;
 				if (tx.phase !== "abandoned") tx.phase = "awaiting-publication";
 				if (!recovered) tx.timer = clock.set(() => transact(void 0, () => enterRecovery(tx, "publication-delayed")), publicationDeadline);
 				verify(tx);
@@ -2210,11 +3015,26 @@ function createEditingController(host, options, clock = defaultClock) {
 					return;
 				}
 				const submitted = tx.request.changes[0];
-				if (tx.evidence?.tagged && !tx.evidence.cause && !Object.is(tx.evidence.value, submitted.originalValue)) {
+				const evidence = tx.evidence;
+				if (evidence?.tagged && evidence.values && tx.request.changes.some((item, index) => {
+					const adopted = evidence.values[index];
+					return adopted !== void 0 && !Object.is(adopted, item.originalValue);
+				})) {
 					enterRecovery(tx, "unconfirmed");
 					return;
 				}
-				const issues = rejectionIssues(result, submitted.address);
+				if (tx.request.mode === "batch") {
+					const issues = rejectBatch(tx, result);
+					finish(tx, {
+						status: "rejected",
+						attemptId: tx.request.attemptId,
+						issues
+					}, false);
+					reconcileDrafts();
+					return;
+				}
+				const reported = scopedServerIssues(tx, result);
+				const issues = reported.length ? reported : Object.freeze([issue(submitted.address, "rejected", "The application rejected this edit.", "server")]);
 				const conflicts = result.conflicts;
 				const matching = Array.isArray(conflicts) && conflicts.some((conflict) => conflict?.address && sameEditAddress(conflict.address, submitted.address));
 				if (active) {
@@ -2236,12 +3056,16 @@ function createEditingController(host, options, clock = defaultClock) {
 				recheck();
 				return;
 			}
-			if (!recovered || tx.outcome === "indeterminate") enterRecovery(tx, candidate?.reason && [
-				"transport",
-				"partial-application",
-				"timeout",
-				"unconfirmed"
-			].includes(candidate.reason) ? candidate.reason : "unconfirmed");
+			if (!recovered || tx.outcome === "indeterminate") {
+				const causes = [
+					"transport",
+					"partial-application",
+					"timeout",
+					"unconfirmed"
+				];
+				if (candidate?.reason === "partial-application") tx.partial = true;
+				enterRecovery(tx, candidate?.reason && causes.includes(candidate.reason) ? candidate.reason : "unconfirmed");
+			}
 		} catch {
 			enterRecovery(tx, "invalid-receipt");
 		}
@@ -2249,8 +3073,9 @@ function createEditingController(host, options, clock = defaultClock) {
 	function commit() {
 		return transact(Promise.resolve(transaction ? status(transaction) : unavailable), () => {
 			if (transaction) return Promise.resolve(status(transaction));
+			if (batch) return Promise.resolve(stage());
 			const editor = active;
-			if (!editor || !host.displayed(editor.address) || !host.column(editor.address.columnKey)?.visible || guarded.size >= recoveryCapacity) return Promise.resolve(unavailable);
+			if (!editor || !host.displayed(editor.address) || !host.column(editor.address.columnKey)?.visible || retained.size >= recoveryCapacity || guardedCells >= batchCapacity) return Promise.resolve(unavailable);
 			const observed = revision;
 			const schema = host.schema?.();
 			const config = options;
@@ -2267,91 +3092,118 @@ function createEditingController(host, options, clock = defaultClock) {
 			if (!unchanged()) return Promise.resolve(unavailable);
 			if (!parsed.ok) return Promise.resolve(invalid(editor, [issue(editor.address, parsed.code, parsed.message, "parse")]));
 			const proposed = parsed.value;
-			const issues = checks(editor, column, proposed);
+			const plans = [];
+			const issues = checks(editor, column, proposed, true, plans);
 			if (!unchanged()) return Promise.resolve(unavailable);
-			if (issues.length) return Promise.resolve(invalid(editor, issues, proposed));
+			if (issues.length) {
+				validation?.clearCell(editor.address, true);
+				if (!unchanged()) return Promise.resolve(unavailable);
+				return Promise.resolve(invalid(editor, issues, proposed));
+			}
 			if (Object.is(proposed, editor.original)) {
 				end("cancelled");
 				return Promise.resolve({ status: "no-changes" });
 			}
 			editor.proposed = proposed;
 			editor.issues = empty;
-			const abort = new AbortController();
-			const attemptId = `edit-${generation}-${++sequence}`;
-			const transactionId = retry && Object.is(retry.proposed, proposed) ? retry.id : attemptId;
-			const token = Object.freeze({
-				transactionId,
-				attemptId
-			});
-			const request = Object.freeze({
-				...token,
-				publicationToken: token,
-				mode: "inline",
-				scopeKey: config.scopeKey,
-				changes: Object.freeze([change(editor, proposed)]),
-				signal: abort.signal
-			});
-			let settle;
-			const promise = new Promise((resolve) => {
-				settle = resolve;
-			});
-			const tx = {
-				request,
-				options: config,
-				column,
-				abort,
-				settle,
-				freshAfter: -1,
-				phase: "saving",
-				outcome: "indeterminate"
-			};
-			transaction = tx;
-			signalChange();
-			const reachable = host.displayed(editor.address) && host.column(editor.address.columnKey)?.visible;
-			if (!current(tx) || !reachable || !unchanged()) {
-				if (current(tx)) transaction = void 0;
-				abort.abort();
-				settle({
-					status: "superseded",
-					attemptId
+			const async = scheduleValidation(plans, unchanged);
+			if (!unchanged()) return Promise.resolve(unavailable);
+			if (async.pending || async.issues.length) {
+				if (async.issues.some((item) => item.code === "validation-capacity")) editor.issues = async.issues;
+				signalChange("validation");
+				return Promise.resolve({
+					status: async.issues.length ? "invalid" : "validation-pending",
+					issues: async.issues,
+					conflicts: empty
 				});
-				if (live && active === editor) signalChange();
-				return promise;
 			}
-			tx.timer = clock.set(() => transact(void 0, () => {
-				if (!current(tx) || tx.phase !== "saving") return;
-				enterRecovery(tx, "timeout");
-				tx.abort.abort();
-			}), dispatchDeadline);
-			let receipt;
-			allowPublication = true;
-			try {
-				receipt = config.onCommit(request);
-			} catch {
-				receipt = {
-					status: "indeterminate",
-					reason: "transport"
-				};
-			} finally {
-				allowPublication = false;
-			}
-			const received = (result) => transact(void 0, () => {
-				if (!current(tx) || tx.phase !== "saving") return;
-				disarm(tx);
-				outcome(tx, result);
-			});
-			Promise.resolve(receipt).then(received, () => received({
-				status: "indeterminate",
-				reason: "transport"
-			}));
-			return promise;
+			return dispatch([change(editor, proposed)], [column], [editor.address.rowKey], config, () => !!host.displayed(editor.address) && !!host.column(editor.address.columnKey)?.visible && unchanged(), retry && Object.is(retry.proposed, proposed) ? retry.id : void 0);
 		});
 	}
-	function checks(editor, column, proposed) {
+	function dispatch(changes, columns, affectedRows, config, admissible, logicalId, previous) {
+		const abort = new AbortController();
+		const attemptId = `edit-${generation}-${++sequence}`;
+		const token = Object.freeze({
+			transactionId: logicalId ?? attemptId,
+			attemptId
+		});
+		const request = Object.freeze({
+			...token,
+			publicationToken: token,
+			mode,
+			scopeKey: config.scopeKey,
+			changes: Object.freeze(changes),
+			signal: abort.signal
+		});
+		let settle;
+		const promise = new Promise((resolve) => {
+			settle = resolve;
+		});
+		const tx = {
+			request,
+			options: config,
+			columns,
+			affectedRows: Object.freeze(affectedRows),
+			abort,
+			settle,
+			freshAfter: -1,
+			phase: "saving",
+			outcome: "indeterminate"
+		};
+		transaction = tx;
+		signalChange();
+		if (previous && current(tx) && admissible()) previous.abort.abort();
+		if (!current(tx) || !admissible()) {
+			if (current(tx)) transaction = previous;
+			abort.abort();
+			settle({
+				status: "superseded",
+				attemptId
+			});
+			signalChange();
+			return promise;
+		}
+		invoke(tx);
+		return promise;
+	}
+	function invoke(tx) {
+		tx.timer = clock.set(() => transact(void 0, () => {
+			if (!current(tx) || tx.phase !== "saving") return;
+			enterRecovery(tx, "timeout");
+			tx.abort.abort();
+		}), dispatchDeadline);
+		let receipt;
+		allowPublication = true;
+		try {
+			receipt = tx.options.onCommit(tx.request);
+		} catch {
+			receipt = {
+				status: "indeterminate",
+				reason: "transport"
+			};
+		} finally {
+			allowPublication = false;
+		}
+		const received = (result) => transact(void 0, () => {
+			if (!current(tx) || tx.phase !== "saving") return;
+			disarm(tx);
+			outcome(tx, result);
+		});
+		Promise.resolve(receipt).then(received, () => received({
+			status: "indeterminate",
+			reason: "transport"
+		}));
+	}
+	function checks(editor, column, proposed, includeRow = true, plans) {
 		const observed = revision;
 		const schema = host.schema?.();
 		const config = options;
 		const row = host.row(editor.address.rowKey);
+		const parsed = parseEditorValue(column, proposed);
+		if (!parsed.ok) return Object.freeze([issue(editor.address, parsed.code, parsed.message, "rule")]);
+		const unloaded = row === null && !!remote;
+		const cached = unloaded ? remote?.get(editor.address.rowKey) : void 0;
+		if (unloaded && (column.editable !== true || config.rowVersion && cached?.versionRule !== config.rowVersion)) return Object.freeze([issue(editor.address, "dependency-unavailable", "Load this row again before saving its changes.", "rule")]);
 		validating = true;
 		try {
 			return validateEdit({
@@ -2362,14 +3214,187 @@ function createEditingController(host, options, clock = defaultClock) {
 				row,
 				rules: column.rules,
 				cell: column.validators,
-				rowRules: config.rowValidators,
-				hasColumn: (key) => host.hasColumn?.(key) ?? host.column(key) !== void 0,
-				read: (key) => host.read(row, key),
-				current: () => live && editor === active && observed === revision && schema === host.schema?.() && config === options
+				rowRules: includeRow ? config.rowValidators : void 0,
+				hasColumn,
+				read: (key) => effectiveValue(editor.address.rowKey, row, key),
+				readStaged: unloaded ? (key) => batch?.rows.get(editor.address.rowKey)?.get(key)?.proposed : void 0,
+				retained: unloaded ? (rules, target) => {
+					const dependencies = target.kind === "cell" ? cached?.cells.get(editor.address.columnKey) : cached?.validation;
+					return dependencies && matchesDependencies(rules, dependencies, dependencyRevision) ? dependencies : void 0;
+				} : void 0,
+				prepare: plans && (column.validators?.async?.length || includeRow && config.rowValidators?.async?.length) ? (plan) => plans.push(plan) : void 0,
+				current: () => live && observed === revision && schema === host.schema?.() && config === options
 			});
 		} finally {
 			validating = false;
 		}
+	}
+	function stage() {
+		const editor = active;
+		const session = batch;
+		if (!editor || !session) return unavailable;
+		const { address } = editor;
+		const column = host.column(address.columnKey);
+		if (!column?.visible || !host.displayed(address)) return unavailable;
+		const config = options;
+		const observed = revision;
+		const schema = host.schema?.();
+		const unchanged = () => live && batch === session && active === editor && revision === observed && host.schema?.() === schema && options === config;
+		recheck();
+		if (!unchanged()) return unavailable;
+		if (editor.conflict) return {
+			status: "conflict",
+			issues: editor.issues,
+			conflicts: [editor.conflict]
+		};
+		const parsed = parseEditorValue(column, editor.raw);
+		if (!parsed.ok) return invalid(editor, [issue(address, parsed.code, parsed.message, "parse")]);
+		const proposed = parsed.value;
+		const prior = draft(address);
+		const diverges = !Object.is(proposed, editor.original);
+		if (diverges && !prior && session.entries.length >= batchCapacity) return invalid(editor, [issue(address, "batch-limit", "Save or revert changes before adding more cells.", "rule")]);
+		const plans = [];
+		const issues = diverges ? checks(editor, column, proposed, true, plans) : empty;
+		if (!unchanged()) return unavailable;
+		let invalidated = false;
+		if (diverges) {
+			if (remote) {
+				const row = host.row(address.rowKey);
+				const validation = captureRemoteValidation(row, column.validators);
+				if (!unchanged() || !captureRemoteRow(address.rowKey, row, config, unchanged)) return unavailable;
+				remote.setCell(address.rowKey, address.columnKey, validation);
+			}
+			setDraft(address, {
+				address,
+				original: editor.original,
+				column,
+				proposed,
+				rowVersion: editor.rowVersion,
+				issues
+			});
+			if (!prior || !Object.is(prior.proposed, proposed)) invalidated = validation?.invalidate(address) ?? false;
+			if (issues.length) validation?.clearCell(address, true);
+			if (!unchanged()) return unavailable;
+			const async = scheduleValidation(plans, unchanged);
+			if (!unchanged()) return unavailable;
+			const capacityIssues = async.issues.filter((item) => item.code === "validation-capacity");
+			if (capacityIssues.length) setDraft(address, {
+				address,
+				original: editor.original,
+				column,
+				proposed,
+				rowVersion: editor.rowVersion,
+				issues: Object.freeze(capacityIssues)
+			});
+		} else invalidated = setDraft(address);
+		session.issues = empty;
+		end("staged");
+		if (invalidated) emit({
+			type: "validation",
+			state: getState()
+		});
+		return { status: diverges || prior ? "staged" : "no-changes" };
+	}
+	function commitBatch() {
+		const fallback = transaction ? status(transaction) : unavailable;
+		return transact(Promise.resolve(fallback), () => {
+			if (transaction) return Promise.resolve(status(transaction));
+			const session = batch;
+			if (!session) return Promise.resolve(unavailable);
+			if (active) {
+				const result = stage();
+				if (result.status !== "staged" && result.status !== "no-changes") return Promise.resolve(result);
+			}
+			if (!live || batch !== session) return Promise.resolve(unavailable);
+			if (!session.entries.length) {
+				closeBatch("committed");
+				return Promise.resolve({ status: "no-changes" });
+			}
+			if (retained.size >= recoveryCapacity || guardedCells + session.entries.length > batchCapacity) {
+				const issues = Object.freeze([editingIssue({ kind: "batch" }, "recovery-limit", "Reconcile a previous save before saving this batch.", "rule")]);
+				session.issues = issues;
+				signalChange("validation");
+				return Promise.resolve({
+					status: "invalid",
+					issues,
+					conflicts: empty
+				});
+			}
+			const config = options;
+			const observed = revision;
+			const schema = host.schema?.();
+			const unchanged = () => live && batch === session && revision === observed && host.schema?.() === schema && options === config;
+			const changes = [];
+			const columns = [];
+			const issues = [];
+			const conflicts = [];
+			const plans = [];
+			for (const cells of session.rows.values()) {
+				let checkRow = true;
+				for (const staged of cells.values()) {
+					const conflict = inspectDraft(staged, config);
+					if (!unchanged()) return Promise.resolve(unavailable);
+					if (conflict) {
+						conflicts.push(conflict);
+						setDraft(staged.address, {
+							...staged,
+							conflict
+						});
+						continue;
+					}
+					const column = host.column(staged.address.columnKey);
+					const messages = checks(staged, column, staged.proposed, checkRow, plans);
+					if (!unchanged()) return Promise.resolve(unavailable);
+					let checked = staged;
+					if (messages !== staged.issues || staged.conflict) {
+						checked = {
+							...staged,
+							issues: messages,
+							conflict: void 0
+						};
+						setDraft(staged.address, checked);
+					}
+					for (const message of messages) issues.push(message);
+					changes.push(change(checked, checked.proposed));
+					columns.push(column);
+					checkRow = false;
+				}
+			}
+			if (conflicts.length) {
+				const frozen = Object.freeze(conflicts);
+				emit({
+					type: "conflict",
+					state: getState(),
+					conflicts: frozen
+				});
+				return Promise.resolve({
+					status: "conflict",
+					issues: Object.freeze(issues),
+					conflicts: frozen
+				});
+			}
+			if (issues.length) {
+				signalChange("validation");
+				return Promise.resolve({
+					status: "invalid",
+					issues: Object.freeze(issues),
+					conflicts: empty
+				});
+			}
+			const async = scheduleValidation(plans, unchanged);
+			if (!unchanged()) return Promise.resolve(unavailable);
+			if (async.issues.length || async.pending) {
+				session.issues = async.issues.filter((item) => item.target.kind === "batch" || item.code === "validation-capacity");
+				signalChange("validation");
+				return Promise.resolve({
+					status: async.issues.length ? "invalid" : "validation-pending",
+					issues: async.issues,
+					conflicts: empty
+				});
+			}
+			session.issues = empty;
+			return dispatch(changes, columns, [...session.rows.keys()], config, unchanged);
+		});
 	}
 	function invalid(editor, issues, proposed) {
 		editor.proposed = Object.is(editor.original, proposed) ? void 0 : proposed;
@@ -2398,12 +3423,54 @@ function createEditingController(host, options, clock = defaultClock) {
 		editor.issues = Object.freeze([...result]);
 		signalChange("validation");
 	}
+	function refreshValidation() {
+		if (!validation || transaction || validating || !live) return;
+		const observed = revision;
+		const config = options;
+		const schema = host.schema?.();
+		const session = batch;
+		const unchanged = () => live && observed === revision && config === options && schema === host.schema?.() && session === batch;
+		const plans = [];
+		let refreshed = false;
+		function check(staged, proposed, includeRow) {
+			if (!validation.has(staged.address.rowKey, staged.address.columnKey) && !(includeRow && validation.has(staged.address.rowKey))) return;
+			refreshed = true;
+			const column = host.column(staged.address.columnKey);
+			const before = plans.length;
+			const issues = column && !staged.conflict ? checks(staged, column, proposed, includeRow, plans) : empty;
+			if (!unchanged()) return;
+			const newPlans = plans.slice(before);
+			if (!newPlans.some((plan) => plan.target.kind === "cell")) validation.clearCell(staged.address, false);
+			if (includeRow && !newPlans.some((plan) => plan.target.kind === "row")) validation.clearRow(staged.address.rowKey);
+			if (!unchanged()) return;
+			if (session && draft(staged.address)) setDraft(staged.address, {
+				...staged,
+				proposed,
+				issues
+			});
+			else if (active === staged) active.issues = issues;
+		}
+		if (session) for (const row of session.rows.values()) {
+			let includeRow = true;
+			for (const staged of row.values()) {
+				check(staged, staged.proposed, includeRow);
+				if (!unchanged()) return;
+				includeRow = false;
+			}
+		}
+		else if (active?.proposed !== void 0) check(active, active.proposed, true);
+		if (!refreshed || !unchanged()) return;
+		scheduleValidation(plans, unchanged);
+		if (unchanged()) signalChange("validation");
+	}
 	function find(publication) {
 		if (transaction?.request.publicationToken === publication.token) return transaction;
-		for (const tx of guarded.values()) if (tx.request.publicationToken === publication.token) return tx;
+		const tx = retained.get(publication.token?.transactionId);
+		return tx?.request.publicationToken === publication.token ? tx : void 0;
 	}
 	function publish(publication) {
-		if (!live || host.blocked?.() || locked && !allowPublication || publication?.kind !== "local" || !Array.isArray(publication.data) || descriptors.has(publication) || !find(publication)) return false;
+		const applicable = host.external ? publication?.kind === "external" && !!publication.state : publication?.kind === "local" && Array.isArray(publication.data);
+		if (!live || host.blocked?.() || locked && !allowPublication || !applicable || descriptors.has(publication) || !find(publication)) return false;
 		descriptors.add(publication);
 		if (locked) {
 			allowPublication = false;
@@ -2423,33 +3490,45 @@ function createEditingController(host, options, clock = defaultClock) {
 			}
 		});
 	}
-	function adopted(publication) {
+	function adopted(publication, authoritative = true) {
 		if (!live) return;
 		const before = locked;
 		locked = true;
 		try {
 			const latest = ++revision;
+			if (!authoritative) {
+				if (transaction) transaction.evidence = void 0;
+				for (const tx of retained.values()) tx.evidence = void 0;
+				if (active) suspendEditor(active);
+				return;
+			}
+			validationGeneration++;
 			const tagged = publication && find(publication);
-			const transactions = transaction ? [transaction, ...guarded.values()] : guarded.values();
+			const transactions = transaction ? [transaction, ...retained.values()] : retained.values();
 			for (const tx of transactions) {
 				if (!current(tx) || latest !== revision) return;
-				const { address } = tx.request.changes[0];
 				const evidence = {
 					tagged: tagged === tx,
 					revision: latest,
-					value: void 0
+					sourceKnown: true
 				};
 				try {
-					const column = host.column(address.columnKey);
-					const row = host.row(address.rowKey);
-					evidence.sourceKnown = row !== void 0;
-					if (!compatible(tx.column, column)) evidence.cause = "schema-changed";
-					else if (!row) evidence.cause = "row-missing";
-					else if (evidence.tagged) {
-						const value = readValue(tx.column, row, address.columnKey);
-						if (isEditScalar(value)) evidence.value = value;
-						else evidence.cause = "publication-mismatch";
+					const values = evidence.tagged ? new Array(tx.request.changes.length) : void 0;
+					for (let index = 0; index < tx.request.changes.length; index++) {
+						const { address } = tx.request.changes[index];
+						const row = host.row(address.rowKey);
+						if (row === void 0) evidence.sourceKnown = false;
+						if (!compatible(tx.columns[index], host.column(address.columnKey))) evidence.cause = "schema-changed";
+						else if (row === null && host.external) evidence.absent = true;
+						else if (!row) evidence.cause ??= host.external ? "publication-mismatch" : "row-missing";
+						else if (values) {
+							const value = readValue(tx.columns[index], row, address.columnKey);
+							if (isEditScalar(value)) values[index] = value;
+							else evidence.cause ??= "publication-mismatch";
+						}
+						if (!current(tx) || latest !== revision) return;
 					}
+					if (!evidence.cause) evidence.values = values;
 				} catch {
 					evidence.cause = "publication-mismatch";
 				}
@@ -2458,8 +3537,12 @@ function createEditingController(host, options, clock = defaultClock) {
 				verify(tx);
 			}
 			if (latest === revision) {
+				refreshRemoteDependencies(latest);
+				if (latest !== revision || !live) return;
 				recheck();
 				revalidate();
+				reconcileDrafts();
+				refreshValidation();
 			}
 		} finally {
 			locked = before;
@@ -2472,11 +3555,21 @@ function createEditingController(host, options, clock = defaultClock) {
 		clock.clear(reconcile.timer);
 		reconcile.settle(result);
 	}
+	function canRetry(transactionId) {
+		const tx = transaction;
+		return !!(live && tx && tx.request.transactionId === transactionId && tx.phase === "recovery" && tx.outcome === "indeterminate" && !tx.partial && !tx.reconciliation && tx.options.allowIdempotentRetry && tx.request.changes.every(({ address }, index) => compatible(tx.columns[index], host.column(address.columnKey))));
+	}
 	function recover(command) {
 		return transact(Promise.resolve(unavailable), () => {
-			const tx = transaction?.request.transactionId === command.transactionId ? transaction : [...guarded.values()].find((entry) => entry.request.transactionId === command.transactionId);
+			const tx = transaction?.request.transactionId === command.transactionId ? transaction : retained.get(command.transactionId);
 			if (!tx) return Promise.resolve(unavailable);
 			if (tx.phase === "saving") return Promise.resolve(status(tx));
+			if (command.action === "retry") {
+				if (!canRetry(command.transactionId)) return Promise.resolve(status(tx));
+				const observed = revision;
+				const schema = host.schema?.();
+				return dispatch(tx.request.changes, tx.columns, tx.affectedRows, tx.options, () => live && observed === revision && schema === host.schema?.() && !host.blocked?.(), tx.request.transactionId, tx);
+			}
 			if (command.action === "abandon") {
 				if (tx.phase === "abandoned") return Promise.resolve(status(tx));
 				const reconciliation = tx.reconciliation;
@@ -2487,10 +3580,13 @@ function createEditingController(host, options, clock = defaultClock) {
 				disarm(tx);
 				tx.phase = "abandoned";
 				tx.freshAfter = revision;
-				guarded.set(affectedKey(tx), tx);
+				retained.set(tx.request.transactionId, tx);
+				for (const key of tx.affectedRows) guarded.set(key, tx);
+				guardedCells += tx.request.changes.length;
 				transaction = void 0;
 				const result = status(tx);
-				end("cancelled");
+				if (tx.request.mode === "batch") closeBatch("discarded");
+				else end("cancelled");
 				reconciliation?.abort.abort();
 				emit({
 					type: "abandon",
@@ -2554,7 +3650,7 @@ function createEditingController(host, options, clock = defaultClock) {
 		canStart: (address, column) => transact(false, () => {
 			if (guarded.has(address.rowKey)) return false;
 			try {
-				const target = resolve(address, void 0, column);
+				const target = resolve(address, draft(address)?.proposed, column);
 				return !!target?.column.visible && target.eligible;
 			} catch {
 				return false;
@@ -2562,6 +3658,12 @@ function createEditingController(host, options, clock = defaultClock) {
 		}),
 		setInput,
 		present: () => live ? active : null,
+		draft,
+		canRetry,
+		cellValidation,
+		validationPending: () => validation?.pending() ?? false,
+		validationInvalid: () => !!(batch?.invalidCount || validation?.invalid()),
+		reviewChanges: (offset, limit) => batch?.entries.slice(offset, offset + limit).map((staged) => change(staged, staged.proposed)) ?? empty,
 		configure(next) {
 			const previousRules = options.rowValidators;
 			if (!Object.is(options.scopeKey, next.scopeKey)) {
@@ -2569,21 +3671,57 @@ function createEditingController(host, options, clock = defaultClock) {
 				return;
 			}
 			const rulesChanged = !sameRowRules(previousRules, next.rowValidators);
-			if (!rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit && options.onReconcile === next.onReconcile) return;
+			if (next.mode === options.mode && !rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit && options.onReconcile === next.onReconcile && options.allowIdempotentRetry === next.allowIdempotentRetry) return;
 			options = captureOptions(next);
+			if (rulesChanged) validationGeneration++;
+			applyRequestedMode();
 			this.recheck();
-			if (rulesChanged) transact(void 0, revalidate);
+			if (rulesChanged) {
+				if (locked && validation) queueMicrotask(() => transact(void 0, refreshValidation));
+				transact(void 0, () => {
+					revalidate();
+					refreshValidation();
+				});
+			}
+			if (batch && !locked) signalChange();
 		},
 		recheck() {
 			transact(void 0, () => {
 				recheck();
 				if (transaction) verify(transaction);
+				else if (lastCheckedSchema !== host.schema?.()) {
+					lastCheckedSchema = host.schema?.();
+					validationGeneration++;
+					reconcileDrafts();
+					refreshValidation();
+				}
 			});
 		},
 		adopted,
 		publish,
 		recover,
 		commitEdit: commit,
+		commitBatch,
+		beginBatch: () => transact(false, () => {
+			if (mode !== "batch" || batch || active || transaction) return false;
+			batch = {
+				rows: /* @__PURE__ */ new Map(),
+				entries: [],
+				issues: empty,
+				conflictCount: 0,
+				invalidCount: 0
+			};
+			emit({
+				type: "batch",
+				action: "opened"
+			});
+			return live && !!batch;
+		}),
+		discardBatch: () => transact(false, () => {
+			if (!batch || transaction) return false;
+			closeBatch("discarded");
+			return true;
+		}),
 		resumeEdit: () => transact(false, () => {
 			if (!active?.suspended || transaction && transaction.phase !== "saving" || !host.displayed(active.address)) return false;
 			if (!host.column(active.address.columnKey)?.visible || active.conflict) return false;
@@ -2597,13 +3735,26 @@ function createEditingController(host, options, clock = defaultClock) {
 			end("cancelled");
 			return true;
 		}),
-		getPendingChanges: () => active?.proposed === void 0 ? empty : Object.freeze([change(active, active.proposed)]),
+		getPendingChanges: () => batch ? Object.freeze(batch.entries.map((staged) => change(staged, staged.proposed))) : active?.proposed === void 0 ? empty : Object.freeze([change(active, active.proposed)]),
 		revertChange: (address) => transact(false, () => {
+			if (batch) {
+				if (transaction || !draft(address)) return false;
+				const invalidated = setDraft(address);
+				batch.issues = empty;
+				if (active && sameEditAddress(active.address, address)) end("cancelled");
+				else signalChange("change", address);
+				if (invalidated) emit({
+					type: "validation",
+					state: getState()
+				});
+				return true;
+			}
 			if (!active || transaction || !sameEditAddress(address, active.address)) return false;
 			end("cancelled");
 			return true;
 		}),
 		resolveConflict: (address, action) => transact(false, () => {
+			if (batch && draft(address)) return resolveBatchConflict(address, action);
 			if (!active?.conflict || transaction || !sameEditAddress(address, active.address)) return false;
 			if (action === "discard") {
 				end("cancelled");
@@ -2632,9 +3783,13 @@ function createEditingController(host, options, clock = defaultClock) {
 			if (!live) return;
 			live = false;
 			active = null;
-			const transactions = transaction ? [transaction, ...guarded.values()] : [...guarded.values()];
+			batch = void 0;
+			validation?.clear();
+			remote?.clear();
+			const transactions = transaction ? [transaction, ...retained.values()] : [...retained.values()];
 			transaction = void 0;
 			guarded.clear();
+			retained.clear();
 			for (const tx of transactions) {
 				disarm(tx);
 				const result = {
@@ -2903,6 +4058,15 @@ var getEditingStyles = () => editingStyles ??= i$6`
     .inline-editor [aria-invalid="true"] { border-style: dashed; }
     .inline-editor input[type="checkbox"] { width: min(1.25em, 100%); height: min(1.25em, 100%); margin-inline-start: .4em; }
     .inline-edit-preview { padding-inline: 12px; }
+    .batch-edit-indicator {
+      position: absolute;
+      overflow: hidden;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+    }
+    .batch-edit-summary { padding: .4em; }
+    .batch-edit-summary ol { margin-block: .4em; }
     .inline-editing-actions {
       display: flex;
       flex-wrap: wrap;
@@ -2921,6 +4085,8 @@ function createInlineHost(surface, host, options) {
 	const listeners = new AbortController();
 	let editor;
 	let preview;
+	let batchPreviews;
+	let batchSummary;
 	let actions;
 	let removeStyles;
 	let issueCells;
@@ -2975,6 +4141,86 @@ function createInlineHost(surface, host, options) {
 		previous.cell.classList.remove("editing-cell");
 		previous.container.remove();
 	}
+	function removeBatchPreview(cell) {
+		const previous = batchPreviews?.get(cell);
+		if (!previous) return;
+		batchPreviews.delete(cell);
+		D(A, previous.container);
+		previous.container.remove();
+		previous.indicator.remove();
+		if (editor?.cell !== cell) cell.classList.remove("editing-cell");
+	}
+	function showBatchPreview(cell, address) {
+		let previous = batchPreviews?.get(cell);
+		if (previous && (previous.container.parentNode !== cell || previous.indicator.parentNode !== cell)) {
+			removeBatchPreview(cell);
+			previous = void 0;
+		}
+		const staged = controller.draft(address);
+		if (!staged || editor?.cell === cell) {
+			removeBatchPreview(cell);
+			return;
+		}
+		const source = surface.previewSource(address);
+		if (!source) {
+			removeBatchPreview(cell);
+			return;
+		}
+		const doc = element.ownerDocument;
+		const container = previous?.container ?? doc.createElement("span");
+		const indicator = previous?.indicator ?? doc.createElement("span");
+		if (!previous) {
+			ensureStyles();
+			container.className = "inline-editor inline-edit-preview";
+			indicator.className = "inline-editor batch-edit-indicator";
+			cell.prepend(container, indicator);
+			cell.classList.add("editing-cell");
+		}
+		const same = previous && sameEditAddress(previous.address, address) && Object.is(previous.value, staged.proposed) && previous.source.row === source.row && previous.source.rowIndex === source.rowIndex && previous.source.render === source.render && previous.source.adoption === source.adoption && previous.source.rowEpoch === source.rowEpoch;
+		const async = controller.cellValidation(address);
+		const marker = [
+			"Unsaved change",
+			staged.conflict && "Conflict",
+			async.pending && "Validation pending",
+			...staged.issues.map((issue) => issue.message),
+			...async.issues.map((issue) => issue.message)
+		].filter(Boolean).join(". ");
+		if (indicator.textContent !== marker) indicator.textContent = marker;
+		if (async.pending) container.setAttribute("aria-busy", "true");
+		else container.removeAttribute("aria-busy");
+		if (same) return;
+		const entry = {
+			address,
+			container,
+			indicator,
+			value: staged.proposed,
+			source
+		};
+		batchPreviews ??= /* @__PURE__ */ new Map();
+		batchPreviews.set(cell, entry);
+		const content = source.render ? source.render(staged.proposed, source.row, source.rowIndex) : surface.formatPreview(staged.proposed);
+		if (live && batchPreviews?.get(cell) === entry && container.parentNode === cell) D(content, container);
+	}
+	function syncBatchPreviews(address, afterRender = false) {
+		const state = controller.getState();
+		if (!state.batchOpen || !state.dirtyCellCount) {
+			for (const cell of batchPreviews?.keys() ?? []) removeBatchPreview(cell);
+			batchPreviews = void 0;
+			return;
+		}
+		if (!afterRender && surface.pending()) return;
+		if (address) {
+			const cell = surface.cell(address);
+			if (cell) showBatchPreview(cell, address);
+			return;
+		}
+		for (const cell of batchPreviews?.keys() ?? []) if (!cell.isConnected || !surface.root().contains(cell)) removeBatchPreview(cell);
+		for (const cell of surface.mountedCells()) {
+			const key = surface.address(cell);
+			if (key) showBatchPreview(cell, key);
+			else removeBatchPreview(cell);
+		}
+	}
 	function editorKey(event) {
 		if (!editor || event.target !== editor.input) return;
 		event.stopPropagation();
@@ -2997,6 +4243,7 @@ function createInlineHost(surface, host, options) {
 		ensureStyles();
 		removePreview();
 		removeEditor();
+		removeBatchPreview(cell);
 		const container = element.ownerDocument.createElement("span");
 		container.className = "inline-editor";
 		const control = createBuiltInControl(element.ownerDocument, host.column(state.address.columnKey) ?? state.column, state.raw);
@@ -3040,10 +4287,116 @@ function createInlineHost(surface, host, options) {
 		cell.classList.add("editing-cell");
 		cell.prepend(container);
 	}
+	const summaryPageSize = 25;
+	function refreshBatchSummary() {
+		const state = controller.getState();
+		if (!state.batchOpen) {
+			const owned = batchSummary?.panel.contains(surface.root().activeElement);
+			batchSummary?.panel.remove();
+			batchSummary = void 0;
+			if (owned) focus(surface.viewport());
+			return;
+		}
+		const doc = element.ownerDocument;
+		const button = (label, callback) => {
+			const control = doc.createElement("button");
+			control.type = "button";
+			control.textContent = label;
+			control.onclick = callback;
+			return control;
+		};
+		if (!batchSummary) {
+			ensureStyles();
+			const panel = doc.createElement("section");
+			panel.className = "batch-edit-summary";
+			panel.setAttribute("aria-label", "Batch editing");
+			const status = doc.createElement("div");
+			status.setAttribute("role", "status");
+			const details = doc.createElement("details");
+			const title = doc.createElement("summary");
+			const list = doc.createElement("ol");
+			const save = button("Save batch", () => {
+				controller.commitBatch();
+			});
+			const discard = button("Discard batch", () => {
+				controller.discardBatch();
+			});
+			const previous = button("Previous changes", () => {
+				batchSummary.offset -= summaryPageSize;
+				refreshBatchSummary();
+			});
+			const next = button("Next changes", () => {
+				batchSummary.offset += summaryPageSize;
+				refreshBatchSummary();
+			});
+			details.append(title, list, previous, next);
+			details.addEventListener("toggle", refreshBatchSummary, { signal: listeners.signal });
+			panel.append(status, details, save, discard);
+			surface.root().append(panel);
+			batchSummary = {
+				panel,
+				status,
+				details,
+				title,
+				list,
+				save,
+				discard,
+				previous,
+				next,
+				offset: 0
+			};
+		}
+		const summary = batchSummary;
+		const count = state.dirtyCellCount;
+		const description = `Review changes (${count} ${count === 1 ? "cell" : "cells"}, ${state.dirtyRowCount} ${state.dirtyRowCount === 1 ? "row" : "rows"})`;
+		if (summary.title.textContent !== description) summary.title.textContent = description;
+		const pending = [
+			"saving",
+			"awaiting-publication",
+			"recovery"
+		].includes(state.phase);
+		const message = state.issues.map((issue) => issue.message).join(" ") || (pending ? "Batch save in progress." : controller.validationPending() ? "Validating changes." : controller.validationInvalid() ? "Some changes need attention. Review changes for details." : "");
+		if (summary.status.textContent !== message) summary.status.textContent = message;
+		summary.save.disabled = pending || !state.active && count === 0;
+		summary.discard.disabled = pending;
+		if (!summary.details.open) return;
+		summary.offset = Math.min(summary.offset, Math.max(0, Math.floor((count - 1) / summaryPageSize) * summaryPageSize));
+		const page = controller.reviewChanges(summary.offset, summaryPageSize);
+		const ownsFocus = summary.list.contains(surface.root().activeElement);
+		summary.list.start = summary.offset + 1;
+		summary.list.replaceChildren();
+		summary.previous.disabled = summary.offset === 0;
+		summary.next.disabled = summary.offset + summaryPageSize >= count;
+		for (const staged of page) {
+			const item = doc.createElement("li");
+			const label = surface.label(staged.address);
+			item.append(`${label}${surface.displayed(staged.address) ? "" : " (off page)"}: ${surface.formatPreview(staged.proposedValue)}. `);
+			if (staged.conflict) item.append(`Conflict: ${staged.conflict.reason}. `);
+			if (staged.validation === "pending") item.append("Validation pending. ");
+			for (const issue of staged.issues) item.append(`${issue.message} `);
+			const revert = button("Revert", () => {
+				controller.revertChange(staged.address);
+			});
+			revert.setAttribute("aria-label", `Revert ${label}`);
+			revert.disabled = pending;
+			item.append(revert);
+			if (staged.conflict) {
+				const rebase = button("Rebase", () => {
+					controller.resolveConflict(staged.address, "rebase");
+				});
+				rebase.setAttribute("aria-label", `Rebase ${label}`);
+				rebase.disabled = pending;
+				item.append(rebase);
+			}
+			summary.list.append(item);
+		}
+		if (ownsFocus) focus(summary.list.querySelector("button:not([disabled])") ?? summary.title);
+	}
 	function refreshActions() {
 		const state = controller.getState();
 		const open = state.active;
-		if (!!!(state.issues.length || state.recovery.length || state.phase === "conflicted" || open?.suspended)) {
+		const validating = !!open && controller.cellValidation(open.address).pending;
+		if (!!!(state.issues.length && open || state.recovery.length || controller.present()?.conflict || open?.suspended || validating)) {
 			actions?.remove();
 			actions = void 0;
 			return;
@@ -3060,6 +4413,7 @@ function createInlineHost(surface, host, options) {
 			state.phase,
 			open,
 			state.issues,
+			validating,
 			state.recovery.map(({ transactionId, phase, cause, reconciling }) => [
 				transactionId,
 				phase,
@@ -3074,7 +4428,7 @@ function createInlineHost(surface, host, options) {
 		const description = element.ownerDocument.createElement("span");
 		description.id = "litgrid-editing-message";
 		description.setAttribute("role", "status");
-		description.textContent = state.issues.map((item) => item.message).join(" ") || (state.phase === "conflicted" ? "The authoritative cell changed." : state.recovery.length ? "This edit needs authoritative confirmation." : "Editing is suspended.");
+		description.textContent = state.issues.map((item) => item.message).join(" ") || (validating ? "Validation is pending." : state.phase === "conflicted" ? "The authoritative cell changed." : state.recovery.length ? "This edit needs authoritative confirmation." : "Editing is suspended.");
 		actions.append(description);
 		const button = (label, handler) => {
 			const control = element.ownerDocument.createElement("button");
@@ -3083,7 +4437,7 @@ function createInlineHost(surface, host, options) {
 			control.onclick = handler;
 			actions.append(control);
 		};
-		if (open && state.phase === "conflicted") button("Rebase edit", () => {
+		if (open && controller.present()?.conflict) button("Rebase edit", () => {
 			if (controller.resolveConflict(open.address, "rebase")) resume();
 		});
 		else if (open?.suspended && !state.recovery.some((item) => item.phase !== "abandoned")) button("Resume editing", () => {
@@ -3097,6 +4451,12 @@ function createInlineHost(surface, host, options) {
 				controller.recover({
 					transactionId: pending.transactionId,
 					action: "reconcile"
+				});
+			});
+			if (controller.canRetry(pending.transactionId)) button("Retry save", () => {
+				controller.recover({
+					transactionId: pending.transactionId,
+					action: "retry"
 				});
 			});
 			if (pending.phase !== "abandoned") button("Abandon edit", () => {
@@ -3130,12 +4490,14 @@ function createInlineHost(surface, host, options) {
 		if (state && cell && !state.suspended && (!surface.pending() || afterRender)) {
 			if (!editor) mount(cell, state);
 			if (editor) {
-				const phase = controller.getState().phase;
+				const { phase, issues } = controller.getState();
 				editor.control.update(host.column(state.address.columnKey) ?? state.column, state.raw);
 				editor.busy = phase !== "editing" && phase !== "conflicted";
 				editor.control.setBusy(editor.busy);
-				editor.input.setAttribute("aria-invalid", String(!!state.issues.length));
-				if (state.issues.length) editor.input.setAttribute("aria-describedby", "litgrid-editing-message");
+				editor.input.setAttribute("aria-invalid", String(!!issues.length));
+				if (controller.cellValidation(state.address).pending) editor.input.setAttribute("aria-busy", "true");
+				else editor.input.removeAttribute("aria-busy");
+				if (issues.length) editor.input.setAttribute("aria-describedby", "litgrid-editing-message");
 				else editor.input.removeAttribute("aria-describedby");
 				if (needsFocus || gridOwned) {
 					if (needsFocus) surface.anchor(state.address);
@@ -3143,7 +4505,7 @@ function createInlineHost(surface, host, options) {
 					if (!internalFocus && surface.root().activeElement !== editor.input) focus(editor.input);
 				}
 			}
-		} else if (!surface.pending() || afterRender) {
+		} else if ((!surface.pending() || afterRender) && !controller.getState().batchOpen) {
 			if (preview && (!cell || preview.cell !== cell || preview.container.parentNode !== cell || state?.proposed === void 0)) removePreview();
 			if (state && cell && state.proposed !== void 0) {
 				const value = state.proposed;
@@ -3165,10 +4527,11 @@ function createInlineHost(surface, host, options) {
 			}
 		}
 		let invalid;
-		if (state?.issues.length) {
+		const issues = state ? controller.getState().issues : [];
+		if (state && issues.length) {
 			invalid = /* @__PURE__ */ new Set();
 			if (cell) invalid.add(cell);
-			for (const issue of state.issues) if (issue.target.kind === "cell") {
+			for (const issue of issues) if (issue.target.kind === "cell") {
 				const target = surface.cell(issue.target.address);
 				if (target) invalid.add(target);
 			}
@@ -3183,6 +4546,7 @@ function createInlineHost(surface, host, options) {
 		}
 		issueCells = invalid;
 		if (!editor && gridOwned) focus(surface.viewport());
+		if (afterRender && (batchSummary || batchPreviews)) syncBatchPreviews(void 0, true);
 		if (!afterRender) refreshActions();
 	}
 	function findTabTarget(direction) {
@@ -3204,7 +4568,7 @@ function createInlineHost(surface, host, options) {
 			if (result.status === "recovery" && !editor) focus(actions?.querySelector("button") ?? surface.viewport());
 			return;
 		}
-		if (result.status !== "committed" && result.status !== "no-changes") {
+		if (result.status !== "committed" && result.status !== "no-changes" && result.status !== "staged") {
 			focusIntent = void 0;
 			if (editor) focus(editor.input);
 			else focus(actions?.querySelector("button") ?? surface.viewport());
@@ -3248,6 +4612,13 @@ function createInlineHost(surface, host, options) {
 		}
 		if (event.type === "end") needsFocus = false;
 		sync();
+		if (controller.getState().batchOpen || batchSummary || batchPreviews) {
+			if (event.type === "end" || event.type === "start") syncBatchPreviews(event.address);
+			else if (event.type === "change" && event.address && !controller.present()) syncBatchPreviews(event.address);
+			else if (event.type === "validation") syncBatchPreviews(event.address);
+			else if (event.type === "batch" || event.type === "conflict" || event.type === "commit") syncBatchPreviews();
+			if (event.type !== "change" || !controller.present()) refreshBatchSummary();
+		}
 		const intent = focusIntent;
 		if (intent && event.type === "commit" && "attemptId" in event.result) {
 			if (intent.attempt === event.result.attemptId || !intent.attempt && event.result.status === "committed" && !controller.present()) restore(intent, event.result);
@@ -3352,7 +4723,7 @@ function createInlineHost(surface, host, options) {
 		signal
 	});
 	const intentChanged = (event) => {
-		if (internalFocus || event.composedPath()[0] === editor?.input || actions && event.composedPath().includes(actions)) return;
+		if (internalFocus || event.composedPath()[0] === editor?.input || actions && event.composedPath().includes(actions) || batchSummary && event.composedPath().includes(batchSummary.panel)) return;
 		epoch++;
 		focusIntent = void 0;
 		deferredCell = void 0;
@@ -3396,7 +4767,10 @@ function createInlineHost(surface, host, options) {
 			recover: controller.recover,
 			getPendingChanges: controller.getPendingChanges,
 			revertChange: controller.revertChange,
-			resolveConflict: controller.resolveConflict
+			resolveConflict: controller.resolveConflict,
+			beginBatch: controller.beginBatch,
+			commitBatch: controller.commitBatch,
+			discardBatch: controller.discardBatch
 		}),
 		controller,
 		sync,
@@ -3407,6 +4781,10 @@ function createInlineHost(surface, host, options) {
 			deferredCell = void 0;
 			removeEditor();
 			removePreview();
+			for (const cell of batchPreviews?.keys() ?? []) removeBatchPreview(cell);
+			batchPreviews = void 0;
+			batchSummary?.panel.remove();
+			batchSummary = void 0;
 			for (const target of issueCells ?? []) {
 				target.removeAttribute("aria-invalid");
 				target.removeAttribute("aria-describedby");
@@ -3695,7 +5073,7 @@ var DataGrid = class DataGrid extends i$3 {
 	}
 	set editing(next) {
 		const state = this.editingState;
-		if (next?.mode !== "inline" || typeof next.onCommit !== "function") {
+		if (next?.mode !== "inline" && next?.mode !== "batch" || typeof next.onCommit !== "function") {
 			if (!state?.options) return;
 			state.options = void 0;
 			if (state.adopting) state.needsData = true;
@@ -3742,9 +5120,8 @@ var DataGrid = class DataGrid extends i$3 {
 	}
 	columnForEdit(key) {
 		if (key === this.engine.getConfig().selection.rowKey) return void 0;
-		const index = this.sourceColumnDefs.findIndex((column) => column.key === key);
-		if (index < 0 || this.sourceColumnDefs.some((column, other) => index !== other && column.key === key)) return void 0;
-		const column = this.sourceColumnDefs[index];
+		const column = this.sourceColumnForEdit(key);
+		if (!column) return void 0;
 		const edit = column.edit;
 		if (!edit || column.accessor && !edit.read) return void 0;
 		return {
@@ -3752,6 +5129,19 @@ var DataGrid = class DataGrid extends i$3 {
 			...edit.editor ?? { kind: "text" },
 			visible: !this.hiddenColumnKeys.has(key)
 		};
+	}
+	sourceColumnForEdit(key) {
+		const editing = this.editingState;
+		if (!editing) return void 0;
+		if (editing.columns?.schema !== editing.schema) {
+			const byKey = /* @__PURE__ */ new Map();
+			for (const column of this.sourceColumnDefs) byKey.set(column.key, byKey.has(column.key) ? null : column);
+			editing.columns = {
+				schema: editing.schema,
+				byKey
+			};
+		}
+		return editing.columns.byKey.get(key) ?? void 0;
 	}
 	editAddress(rowIndex, columnKey) {
 		const row = this.engine.getRows()[rowIndex];
@@ -3861,7 +5251,8 @@ var DataGrid = class DataGrid extends i$3 {
 		if (!editing?.options || !this.isConnected || editing.needsData || editing.adopting) return void 0;
 		const options = editing.options;
 		const config = this.engine.getConfig();
-		if (config.queryMode !== "local" || config.selection.rowKey === void 0 || !this.sourceColumnDefs.length) return void 0;
+		const external = config.queryMode === "external";
+		if (config.selection.rowKey === void 0 || !this.sourceColumnDefs.length || external && (typeof options.scopeKey !== "string" && !(typeof options.scopeKey === "number" && Number.isFinite(options.scopeKey)) || isGridEditingExternalApply(this.engine))) return void 0;
 		if (this.inlineHost) return this.inlineHost;
 		const row = (key) => readGridEditingRow(this.engine, key);
 		const address = (rowIndex, columnIndex) => this.editAddress(rowIndex, this.getVisibleColumns()[columnIndex]?.key);
@@ -3871,6 +5262,7 @@ var DataGrid = class DataGrid extends i$3 {
 			address: (cell) => address(Number(cell.dataset.rowIndex), Number(cell.dataset.columnIndex)),
 			activeAddress: () => this.activeCell ? address(this.activeCell.rowIndex, this.activeCell.columnIndex) : void 0,
 			cell: (target) => this.editCell(target),
+			mountedCells: () => this.renderRoot.querySelectorAll(".cell[role=\"gridcell\"]"),
 			displayed: (target) => this.locateEdit(target) !== void 0,
 			pending: () => this.isUpdatePending,
 			adjacent: (target, direction, current) => this.nextEditAddress(target, direction, current),
@@ -3892,19 +5284,22 @@ var DataGrid = class DataGrid extends i$3 {
 			viewport: () => this.renderRoot?.querySelector(".viewport") ?? null,
 			updated: () => this.updateComplete
 		}, {
+			external,
 			row,
 			column: (key) => this.columnForEdit(key),
-			hasColumn: (key) => this.sourceColumnDefs.some((column) => column.key === key),
+			validationPool: () => this.editingValidationPool ??= createGridValidationPool(),
+			hasColumn: (key) => !!this.sourceColumnForEdit(key),
+			dependencyRevision: (key) => this.sourceColumnForEdit(key)?.edit?.revision,
 			read: (source, key) => {
-				const column = this.sourceColumnDefs.find((column) => column.key === key);
+				const column = this.sourceColumnForEdit(key);
 				if (column?.edit?.read) return column.edit.read(source);
 				if (column?.accessor) throw TypeError("Computed validation dependencies need an explicit read");
 				return Reflect.get(source, key);
 			},
 			displayed: (target) => !editing.adopting && this.locateEdit(target) !== void 0,
-			blocked: () => editing.adopting > 0,
+			blocked: () => editing.adopting > 0 || external && isGridEditingExternalApply(this.engine),
 			schema: () => editing.schema,
-			adopt: (publication) => this.adoptLocalData(publication.data, publication)
+			adopt: (publication) => publication.kind === "local" ? this.adoptLocalData(publication.data, publication) : this.adoptExternalState(publication.state, publication)
 		}, options);
 	}
 	requestUpdate(...args) {
@@ -4122,6 +5517,7 @@ var DataGrid = class DataGrid extends i$3 {
 			this.clearBestFitWidths();
 			this.resetVerticalScroll();
 			this.requestUpdate();
+			this.supersedeExternalEditing();
 			this.dispatchEvent(new CustomEvent("query-change", {
 				detail,
 				bubbles: true,
@@ -4752,7 +6148,10 @@ var DataGrid = class DataGrid extends i$3 {
 					};
 					host.controller.recheck();
 				}
-			} else editing.view = void 0;
+			} else {
+				editing.view = void 0;
+				if (host?.controller.getState().batchOpen) host.controller.recheck();
+			}
 			host?.sync(true);
 		}
 		const paginationTarget = this.paginationFocusTarget;
@@ -5464,9 +6863,32 @@ var DataGrid = class DataGrid extends i$3 {
 		if (value) this.setExternalState(value);
 	}
 	setExternalState(value) {
+		return this.adoptExternalState(value);
+	}
+	supersedeExternalEditing() {
+		const editing = this.editingState;
+		if (!editing) return;
+		editing.adoption++;
+		this.inlineHost?.controller.adopted(void 0, false);
+	}
+	adoptExternalState(value, publication) {
 		const preservePendingSearch = this.quickSearchDebounceId !== null && this.engine.getConfig().queryMode === "external" && value.requestId === this.engine.getQuery().requestId;
 		const inferred = this.captureInferredColumnState();
-		if (!this.engine.setExternalState(value)) return false;
+		const editing = this.editingState;
+		const boundary = editing?.boundary;
+		const observed = editing?.adoption;
+		const requestId = editing ? value.requestId : void 0;
+		let accepted;
+		if (editing) {
+			if (publication && editing.adopting) return false;
+			editing.adopting++;
+			try {
+				accepted = this.engine.setExternalState(value);
+			} finally {
+				this.finishEditingAdoption(editing);
+			}
+		} else accepted = this.engine.setExternalState(value);
+		if (!accepted) return false;
 		this.reconcileInferredColumnState(inferred);
 		if (!preservePendingSearch) {
 			this.clearQuickSearchDebounce();
@@ -5476,6 +6898,16 @@ var DataGrid = class DataGrid extends i$3 {
 		this.sourceRowCount = this.engine.getRowCount();
 		this.clearBestFitWidths();
 		this.requestUpdate();
+		if (editing && this.editingState === editing && editing.boundary === boundary && editing.adoption === observed) {
+			const result = this.engine.getExternalState();
+			if (result && result.requestId === requestId) {
+				editing.adoption++;
+				const terminal = !result.loading && !result.error;
+				if (terminal) editing.needsData = false;
+				this.releaseDisabledEditingState(editing);
+				(this.inlineHost ?? this.getInlineHost())?.controller.adopted(terminal ? publication : void 0, terminal);
+			}
+		}
 		return true;
 	}
 	getPageLabel() {
@@ -6376,6 +7808,7 @@ var DataGrid = class DataGrid extends i$3 {
 	set config(value) {
 		const previousConfig = this.engine.getConfig();
 		const previousQueryMode = previousConfig.queryMode;
+		const previousExternal = previousQueryMode === "external" && this.editingState ? this.engine.getExternalState() : null;
 		const wasVisible = this.isQuickSearchDisplayed();
 		const inputFocused = !!this.renderRoot?.querySelector(".quick-search input:focus");
 		const editing = this.editingState;
@@ -6390,6 +7823,7 @@ var DataGrid = class DataGrid extends i$3 {
 				this.finishEditingAdoption(editing);
 			}
 		} else this.engine.setConfig(value ?? {});
+		if (previousExternal && !this.engine.getExternalState()) this.supersedeExternalEditing();
 		if (previousQueryMode !== "external" && this.engine.getConfig().queryMode === "external") this.lastAdoptedLocalData = [];
 		const nowVisible = this.isQuickSearchDisplayed();
 		if (wasVisible && !nowVisible) {

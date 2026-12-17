@@ -3,9 +3,9 @@ export * from './editing/getGridEditing.js'
 export { syncGridEditing } from './editing/syncGridEditing.js'
 export type {
   GridBuiltInEditor, GridCellChange, GridEditAccepted, GridEditAddress, GridEditCallback, GridEditCellContext, GridEditCommitResult,
-  GridEditConflict, GridEditIndeterminate, GridEditIssue, GridEditLocalPublication, GridEditPersistenceOutcome,
+  GridEditConflict, GridEditExternalPublication, GridEditIndeterminate, GridEditIssue, GridEditLocalPublication, GridEditMode, GridEditPersistenceOutcome,
   GridEditPersistRequest, GridEditPublication, GridEditPublicationToken, GridEditReason, GridEditReconcileRequest,
-  GridEditRecoveryCommand, GridEditRecoveryState, GridEditRejected, GridEditRow, GridEditRowContext, GridEditTarget,
+  GridEditRecoveryCommand, GridEditRecoveryOutcome, GridEditRecoveryState, GridEditRejected, GridEditRow, GridEditRowContext, GridEditTarget,
   GridEditValueOptions, GridEditingApi, GridEditingCapability, GridEditingEvent, GridEditingOptions, GridEditingState,
   GridEditCellValidationContext, GridEditValidationContext, GridEditValidators, GridEditRules, GridEditMessage,
   GridEditFeedback, GridSelectValue, GridValidationValue

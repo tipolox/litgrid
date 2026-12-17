@@ -1,0 +1,18 @@
+{
+  "browser": "157.0",
+  "cases": [
+    {
+      "name": "Async validation keeps focus, exposes pending/error feedback and rejects retired work",
+      "inline": {
+        "aborted": true,
+        "proposed": "current",
+        "saves": 0
+      },
+      "batch": {
+        "status": "validation-pending",
+        "saves": 1
+      }
+    }
+  ],
+  "errors": []
+}

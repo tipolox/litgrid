@@ -1,0 +1,19 @@
+{
+  "browser": "157.0",
+  "cases": [
+    {
+      "name": "External batches pair exact terminal input, retain unknown-total drafts and retire scope A to B to A",
+      "unpaired": false,
+      "loadingPaired": true,
+      "whileLoading": "saving",
+      "confirmed": true,
+      "committed": true,
+      "oldResultBlocked": true,
+      "loadingKeepsScopeBlocked": true,
+      "retired": true,
+      "writes": 1,
+      "value": "Tenant A again"
+    }
+  ],
+  "errors": []
+}

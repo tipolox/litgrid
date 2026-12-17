@@ -688,6 +688,365 @@ async function optionalEditingStyles(page) {
   check('Editing bookkeeping and stylesheet allocation follow opt-in and first use', result)
 }
 
+async function batchEditing(page) {
+  const target = (row, key) => ({ rowKey: row, columnKey: key })
+  await makeGrid(page, 'accepted', false)
+  await page.evaluate(async () => {
+    const s = window.scenario
+    const { grid } = s
+    grid.config = { selection: { rowKey: 'id' }, pagination: { enabled: true, pageSize: 25 } }
+    grid.editing = { mode: 'batch', onCommit(request) {
+      s.saves++
+      s.request = request
+      return { status: 'accepted', canonical: request.changes.map(({ address, proposedValue }) => ({ address, value: proposedValue })) }
+    } }
+    s.api = grid.getEditing()
+    if (!s.api.beginBatch()) throw Error('Batch failed to open')
+    await grid.updateComplete
+    await new Promise(requestAnimationFrame)
+    await grid.updateComplete
+  })
+  const input = page.locator('yc-grid .inline-editor input')
+  const stage = async (row, column, value, key) => {
+    await focus(page, row, column)
+    await page.keyboard.press('F2')
+    await input.fill(value)
+    await page.keyboard.press(key)
+    await input.waitFor({ state: 'detached' })
+  }
+  const baseline = await page.evaluate(() => window.scenario.calls())
+  await stage(0, 1, 'zz staged', 'Enter')
+  const after = await page.evaluate(() => window.scenario.calls())
+  assert.equal(after - baseline, 1, 'Stage invokes just the edited renderer')
+  assert.equal(await cell(page, 0, 1).locator('.inline-edit-preview').textContent(), 'zz staged')
+  await stage(0, 2, 'other staged', 'Shift+Tab')
+  assert.equal(await cell(page, 0, 1).evaluate(node => node.getRootNode().activeElement === node), true)
+  assert.equal(await page.evaluate(() => window.scenario.saves), 0)
+  assert.equal(await page.evaluate(() => window.scenario.rows[0].name), 'row 0')
+  const review = page.getByText('Review changes (2 cells, 1 row)', { exact: true })
+  await review.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: /Revert name, row 0/i }).waitFor({ state: 'visible' })
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.sortBy('name', 'asc')
+    await grid.updateComplete
+    if (grid.shadowRoot.querySelector('.inline-edit-preview')?.textContent !== 'zz staged') {
+      throw Error('The proposed value changed committed ordering')
+    }
+    grid.setQuickSearch('zz staged')
+    await grid.updateComplete
+  })
+  assert.equal(await page.locator('yc-grid .inline-edit-preview').count(), 0)
+  await page.getByRole('button', { name: /Revert Other, row 0/i }).click()
+  assert.equal(await page.evaluate(() => window.scenario.api.getPendingChanges().length), 1)
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.clearQuickSearch()
+    grid.clearSort()
+    grid.setPage(1)
+    await grid.updateComplete
+  })
+  assert.equal(await page.locator('yc-grid .inline-edit-preview').count(), 0)
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.setPage(0)
+    await grid.updateComplete
+  })
+  assert.equal(await cell(page, 0, 1).locator('.inline-edit-preview').textContent(), 'zz staged')
+  const viewport = page.locator('yc-grid .viewport')
+  for (const axis of ['row', 'column']) {
+    await viewport.evaluate(async (node, axis) => {
+      if (axis === 'row') node.scrollTop = 550
+      else node.scrollLeft = 900
+      node.dispatchEvent(new Event('scroll'))
+      await new Promise(requestAnimationFrame)
+      await node.getRootNode().host.updateComplete
+    }, axis)
+    assert.equal(await page.locator('yc-grid .inline-edit-preview').count(), 0)
+    await viewport.evaluate(async node => {
+      node.scrollTop = node.scrollLeft = 0
+      node.dispatchEvent(new Event('scroll'))
+      await new Promise(requestAnimationFrame)
+      await node.getRootNode().host.updateComplete
+    })
+    assert.equal(await cell(page, 0, 1).locator('.inline-edit-preview').textContent(), 'zz staged')
+  }
+  await page.getByRole('button', { name: 'Save batch' }).click()
+  const persisted = await page.evaluate(async address => {
+    const { grid, request, api, rows, saves } = window.scenario
+    const saved = Object.freeze(rows.map(row => row.id === address.rowKey
+      ? Object.freeze({ ...row, name: request.changes[0].proposedValue }) : row))
+    const published = api.publish({ kind: 'local', data: saved, token: request.publicationToken })
+    await grid.updateComplete
+    return { saves, published, batchOpen: api.getState().batchOpen, original: rows[0].name,
+      mountedEditors: grid.shadowRoot.querySelectorAll('.inline-editor input').length }
+  }, target(0, 'name'))
+  assert.deepEqual(persisted, { saves: 1, published: true, batchOpen: false, original: 'row 0', mountedEditors: 0 })
+  check('Batch keyboard, renderer isolation, committed search and order, summary, pagination and both-axis virtualization',
+    { targetedRendererCalls: after - baseline, ...persisted })
+}
+
+async function externalBatchEditing(page) {
+  await page.evaluate(async () => {
+    const { syncGridEditing } = await import('/packages/grid-web/dist/index.js')
+    const grid = document.createElement('yc-grid')
+    grid.style.width = '420px'
+    grid.columns = [{ key: 'name', header: 'Name', edit: { editable: true } }]
+    const config = scopeKey => ({ queryMode: 'external', selection: { rowKey: 'id', scopeKey }, pagination: { pageSize: 2 } })
+    grid.config = config('a')
+    const state = (rows, status) => ({ ...grid.getQuery(), rows, total: { kind: 'unknown', hasMore: true }, ...status })
+    const s = window.scenario = { grid, state, config, syncGridEditing, writes: [] }
+    const options = scopeKey => ({ mode: 'batch', scopeKey,
+      onCommit(request) { s.writes.push(request); return new Promise(resolve => { s.accept = resolve }) }
+    })
+    s.options = options
+    grid.editing = options()
+    document.querySelector('main').replaceChildren(grid)
+    if (grid.getEditing()) throw Error('External editing enabled without an explicit scope')
+    grid.editing = options('a')
+    grid.externalState = state([{ id: 1, name: 'Alpha' }])
+    s.api = grid.getEditing()
+    if (!s.api?.beginBatch()) throw Error('External batch failed to open')
+    await grid.updateComplete
+  })
+  await focus(page, 0, 0)
+  await page.keyboard.press('F2')
+  const input = page.locator('yc-grid .inline-editor input')
+  await input.fill('Alpha staged')
+  await page.keyboard.press('Enter')
+  await input.waitFor({ state: 'detached' })
+  const stages = await page.evaluate(async () => {
+    const { api, grid, state, writes } = window.scenario
+    grid.setPage(1)
+    grid.externalState = state([{ id: '1', name: 'Beta' }])
+    await grid.updateComplete
+    return { writes: writes.length, dirty: api.getState().dirtyCellCount, unknown: grid.getPagination().totalKnown === false }
+  })
+  assert.deepEqual(stages, { writes: 0, dirty: 1, unknown: true })
+  await page.getByRole('button', { name: 'Save batch' }).click()
+  const result = await page.evaluate(async () => {
+    const s = window.scenario
+    const { api, grid, state, options, syncGridEditing, writes } = s
+    const write = writes[0]
+    const token = write.publicationToken
+    const terminal = state([{ id: '1', name: 'Beta' }])
+    const paired = { kind: 'external', token, state: terminal }
+    const unpaired = syncGridEditing(grid, grid.editing, paired, [], true, { ...terminal })
+    grid.refreshQuery()
+    const loading = state([], { loading: true })
+    const loadingPaired = syncGridEditing(grid, grid.editing, { kind: 'external', token, state: loading }, [], true, loading)
+    const whileLoading = api.getState().phase
+    const fresh = state([{ id: '1', name: 'Beta' }])
+    const confirmed = syncGridEditing(grid, grid.editing, { kind: 'external', token, state: fresh }, [], true, fresh)
+    s.accept({ status: 'accepted', canonical: [{ address: write.changes[0].address, value: 'Alpha staged' }] })
+    await Promise.resolve()
+    const committed = api.getState().phase === 'idle'
+    grid.config = s.config('b')
+    grid.editing = options('b')
+    const oldResultBlocked = syncGridEditing(grid, grid.editing, { kind: 'external', token, state: fresh }, [], true, fresh) &&
+      !grid.externalState && !grid.getEditing()
+    grid.editing = undefined
+    grid.externalState = state([], { loading: true })
+    grid.editing = options('b')
+    const loadingKeepsScopeBlocked = !grid.getEditing()
+    grid.editing = undefined
+    grid.externalState = state([{ id: 1, name: 'Tenant B' }])
+    grid.editing = options('b')
+    const b = grid.getEditing()
+    grid.config = s.config('a')
+    grid.editing = options('a')
+    grid.externalState = state([{ id: 1, name: 'Tenant A again' }])
+    const retired = !api.beginBatch() && !b?.beginBatch() && !!grid.getEditing()?.beginBatch()
+    return { unpaired, loadingPaired, whileLoading, confirmed, committed, oldResultBlocked, loadingKeepsScopeBlocked, retired,
+      writes: writes.length, value: grid.externalState.rows[0].name }
+  })
+  assert.deepEqual(result, { unpaired: false, loadingPaired: true, whileLoading: 'saving', confirmed: true, committed: true,
+    oldResultBlocked: true, loadingKeepsScopeBlocked: true, retired: true, writes: 1, value: 'Tenant A again' })
+  check('External batches pair exact terminal input, retain unknown-total drafts and retire scope A to B to A', result)
+}
+
+async function asyncEditing(page) {
+  await makeGrid(page, 'accepted', false)
+  await page.evaluate(async () => {
+    const s = window.scenario
+    const { grid } = s
+    s.jobs = []
+    const validate = (context, signal) => new Promise(resolve => s.jobs.push({ context, signal, resolve }))
+    grid.columns = [{ key: 'id' }, { key: 'name', edit: { editable: true, validators: { async: [validate] } } }, { key: 'other' }]
+    s.options = { mode: 'inline', onCommit(request) {
+      s.saves++
+      const change = request.changes[0]
+      grid.getEditing().publish({ kind: 'local', token: request.publicationToken, data: s.rows.map(row =>
+        row.id === change.address.rowKey ? Object.freeze({ ...row, name: change.proposedValue }) : row) })
+      return { status: 'accepted', canonical: request.changes.map(({ address, proposedValue }) => ({ address, value: proposedValue })) }
+    } }
+    grid.editing = s.options
+    await grid.updateComplete
+  })
+  await focus(page, 0, 1)
+  await page.keyboard.press('F2')
+  const editor = page.locator('yc-grid .inline-editor input')
+  await editor.fill('superseded')
+  await page.keyboard.press('Enter')
+  await page.locator('yc-grid #litgrid-editing-message').getByText('Validation is pending.').waitFor()
+  assert.equal(await editor.getAttribute('aria-busy'), 'true')
+  await editor.fill('current')
+  await page.keyboard.press('Enter')
+  const inline = await page.evaluate(() => {
+    const s = window.scenario
+    const [old, current] = s.jobs
+    old.resolve([{ code: 'stale', message: 'Old feedback must not appear.' }])
+    current.resolve([{ code: 'current', message: 'Choose another label.' }])
+    return { aborted: old.signal.aborted, proposed: current.context.proposedValue, saves: s.saves }
+  })
+  assert.deepEqual(inline, { aborted: true, proposed: 'current', saves: 0 })
+  await page.locator('yc-grid #litgrid-editing-message').getByText('Choose another label.').waitFor()
+  assert.equal(await editor.getAttribute('aria-invalid'), 'true')
+  assert.equal(await editor.getAttribute('aria-describedby'), 'litgrid-editing-message')
+  assert.equal(await page.getByText('Old feedback must not appear.', { exact: true }).count(), 0)
+  await editor.fill('saved')
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => window.scenario.jobs[2].resolve())
+  await page.waitForFunction(() => !window.scenario.grid.shadowRoot.querySelector('.inline-editor input')?.hasAttribute('aria-busy'))
+  await page.keyboard.press('Enter')
+  await editor.waitFor({ state: 'detached' })
+  assert.equal(await page.evaluate(() => window.scenario.saves), 1)
+  await page.evaluate(async () => {
+    const { grid, options } = window.scenario
+    grid.editing = { ...options, mode: 'batch' }
+    if (!grid.getEditing().beginBatch()) throw Error('Failed to open batch')
+    await grid.updateComplete
+  })
+  await focus(page, 0, 1)
+  await page.keyboard.press('F2')
+  await editor.fill('batch proposal')
+  await page.keyboard.press('Enter')
+  await editor.waitFor({ state: 'detached' })
+  await page.getByText('Review changes (1 cell, 1 row)', { exact: true }).click()
+  await page.locator('yc-grid .batch-edit-summary li').getByText('Validation pending.', { exact: false }).waitFor()
+  const pending = await page.evaluate(async () => {
+    const s = window.scenario
+    const result = await s.grid.getEditing().commitBatch()
+    return { status: result.status, saves: s.saves }
+  })
+  assert.deepEqual(pending, { status: 'validation-pending', saves: 1 })
+  await page.evaluate(() => window.scenario.jobs[3].resolve([{ code: 'batch', message: 'Review this batch value.' }]))
+  await page.locator('yc-grid .batch-edit-summary li').getByText('Review this batch value.', { exact: false }).waitFor()
+  assert.equal(await page.locator('yc-grid .batch-edit-summary [role=status]').textContent(),
+    'Some changes need attention. Review changes for details.')
+  const visible = await page.evaluate(async () => {
+    const { grid, jobs, options } = window.scenario
+    grid.getEditing().discardBatch()
+    grid.editing = options
+    const api = grid.getEditing()
+    const frame = () => new Promise(requestAnimationFrame)
+    const pending = []
+    const settled = []
+    for (let index = 0; index < 12; index++) {
+      if (!api.beginEdit({ rowKey: 0, columnKey: 'name' })) throw Error('Unable to start timing sample')
+      await grid.updateComplete
+      const editor = grid.shadowRoot.querySelector('.inline-editor input')
+      editor.value = `sample ${index}`
+      editor.dispatchEvent(new Event('input'))
+      const start = performance.now()
+      if ((await api.commitEdit()).status !== 'validation-pending') throw Error('Expected pending timing sample')
+      await frame()
+      if (editor.getAttribute('aria-busy') !== 'true') throw Error('Pending state failed to render')
+      pending.push(performance.now() - start)
+      const resolve = performance.now()
+      jobs.at(-1).resolve()
+      await frame()
+      if (editor.hasAttribute('aria-busy')) throw Error('Settlement state failed to render')
+      settled.push(performance.now() - resolve)
+      api.cancelEdit()
+    }
+    return { pendingMs: pending, settledMs: settled }
+  })
+  check('Async validation keeps focus, exposes pending/error feedback and rejects retired work', { inline, batch: pending, visible })
+}
+
+async function batchWorkloads(page) {
+  const results = await page.evaluate(async () => {
+    const results = []
+    const sampleP95 = samples => samples.slice().sort((a, b) => a - b)[Math.ceil(samples.length * 0.95) - 1]
+    const frame = () => new Promise(requestAnimationFrame)
+    for (const count of [1_000, 10_000]) {
+      for (const [pattern, width] of [['clustered', 5], ['wide', 125], ['mixed', 1]]) {
+        const grid = document.createElement('yc-grid')
+        const pageSize = 250
+        let writes = 0
+        grid.style.width = '420px'
+        grid.viewportHeight = 160
+        grid.config = { selection: { rowKey: 'id' }, pagination: { enabled: true, pageSize } }
+        const columns = Array.from({ length: width }, (_, index) => ({ key: `c${index}`, width: 95,
+          edit: { editor: { kind: 'number' }, editable: true } }))
+        const rows = Object.freeze(Array.from({ length: Math.ceil(count / width) }, (_, id) =>
+          Object.freeze({ id, ...Object.fromEntries(columns.map(column => [column.key, 0])) })))
+        grid.columns = columns
+        grid.data = rows
+        grid.editing = { mode: 'batch', onCommit() { writes++; return { status: 'rejected' } } }
+        document.querySelector('main').replaceChildren(grid)
+        await grid.updateComplete
+        await frame()
+        await grid.updateComplete
+        const api = grid.getEditing()
+        if (!api.beginBatch()) throw Error('Batch failed to open')
+        // Drive the same controller used by keyboard staging without a scroll-to-cell on every input.
+        const controller = grid.inlineHost.controller
+        const times = []
+        let maxEditors = 0
+        for (let startRow = 0; startRow < rows.length; startRow += pageSize) {
+          grid.setPage(startRow / pageSize)
+          await grid.updateComplete
+          for (let offset = 0; offset < pageSize && startRow + offset < rows.length; offset++) {
+            const rowKey = startRow + offset
+            const work = []
+            for (const { key: columnKey } of columns) {
+              if (!controller.beginEdit({ rowKey, columnKey })) throw Error('Cannot stage keyed cell')
+              if (times.length % 100 === 0) {
+                maxEditors = Math.max(maxEditors, grid.shadowRoot.querySelectorAll('.inline-editor input').length)
+              }
+              controller.setInput('1')
+              const start = performance.now()
+              work.push(controller.commitEdit())
+              times.push(performance.now() - start)
+            }
+            if ((await Promise.all(work)).some(result => result.status !== 'staged')) throw Error('Cell failed to stage')
+          }
+        }
+        const start = performance.now()
+        const snapshot = api.getPendingChanges()
+        const snapshotMs = performance.now() - start
+        if (snapshot.length !== count || rows.some(row => columns.some(column => row[column.key] !== 0))) {
+          throw Error('Incorrect draft count or source mutated')
+        }
+        grid.setPage(0)
+        await grid.updateComplete
+        const viewport = grid.shadowRoot.querySelector('.viewport')
+        const previews = grid.shadowRoot.querySelectorAll('.inline-edit-preview').length
+        if (!previews || previews >= count || maxEditors > 1) throw Error('Batch mounted presentation exceeded its viewport')
+        if (width === 125) {
+          viewport.scrollLeft = 5000
+          viewport.dispatchEvent(new Event('scroll'))
+          await frame()
+          await grid.updateComplete
+          if (!grid.shadowRoot.querySelector('.inline-edit-preview')) throw Error('Wide batch lost proposals after horizontal scrolling')
+        }
+        const discard = performance.now()
+        if (!api.discardBatch()) throw Error('Unable to discard workload')
+        const discardMs = performance.now() - discard
+        await grid.updateComplete
+        if (writes || grid.shadowRoot.querySelector('.inline-editor')) throw Error('Discard retained editing hosts or dispatched a write')
+        results.push({ count, pattern, mountedPreviews: previews, maxEditors, stageP95Ms: sampleP95(times), snapshotMs, discardMs })
+        grid.remove()
+      }
+    }
+    return results
+  })
+  check('Mounted and off-page batch workloads across clustered, wide, and cross-row changes', { results })
+}
+
 await server.listen()
 let browser
 try {
@@ -700,7 +1059,11 @@ try {
   page.on('pageerror', error => errors.push(error.stack))
   await page.goto('http://127.0.0.1:5230/inline-editing', { timeout: 60_000 })
   await page.waitForFunction(() => !!customElements.get('yc-grid'), { timeout: 30_000 })
-  if (process.argv.includes('--navigation-benchmark')) await sparseNavigation(page)
+  if (process.argv.includes('--batch-workloads')) await batchWorkloads(page)
+  else if (process.argv.includes('--async-only')) await asyncEditing(page)
+  else if (process.argv.includes('--external-batch-only')) await externalBatchEditing(page)
+  else if (process.argv.includes('--batch-only')) await batchEditing(page)
+  else if (process.argv.includes('--navigation-benchmark')) await sparseNavigation(page)
   else if (process.argv.includes('--native-only')) await verifyBuiltInEditors(page)
   else {
     await run(page)
@@ -709,6 +1072,9 @@ try {
       await presentationIsolation(page)
       await optionalEditingStyles(page)
     }
+    if (process.argv.includes('--batch')) await batchEditing(page)
+    if (process.argv.includes('--external-batch')) await externalBatchEditing(page)
+    if (process.argv.includes('--async')) await asyncEditing(page)
   }
   assert.deepEqual(errors, [])
 } catch (error) {

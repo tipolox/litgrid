@@ -4,6 +4,8 @@ import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
 import {
   createGridEngine,
+  createGridValidationPool,
+  isGridEditingExternalApply,
   readGridEditingRow,
   type FilterOperator,
   type GridConfig,
@@ -11,9 +13,11 @@ import {
   type GridSelection,
   type GridRowKey,
   type GridEditAddress,
-  type GridEditPublication,
+  type GridEditExternalPublication,
+  type GridEditLocalPublication,
   type GridEditingApi,
   type GridEditingOptions,
+  type GridValidationPool,
   type SelectionChangeDetail,
   type GridExternalState,
   type GridQueryChangeDetail,
@@ -75,6 +79,7 @@ type ActiveCell = {
 
 type EditingState = {
   options?: GridEditingOptions
+  columns?: { schema: number; byKey: Map<string, GridColumn | null> }
   view?: { rows: unknown[]; schema: number; visible: boolean }
   needsData: boolean
   boundary: number
@@ -111,11 +116,12 @@ export class DataGrid extends LitElement {
   private lastAdoptedLocalData: unknown[] = []
   private editingState?: EditingState
   private inlineHost?: InlineHost
+  private editingValidationPool?: GridValidationPool
   get editing(): GridEditingOptions | undefined { return this.editingState?.options }
 
   set editing(next: GridEditingOptions | undefined) {
     const state = this.editingState
-    if (next?.mode !== 'inline' || typeof next.onCommit !== 'function') {
+    if ((next?.mode !== 'inline' && next?.mode !== 'batch') || typeof next.onCommit !== 'function') {
       if (!state?.options) return
       state.options = undefined
       // An adoption started before retirement cannot unlock a re-enabled scope.
@@ -159,12 +165,22 @@ export class DataGrid extends LitElement {
 
   private columnForEdit(key: string): EditingColumn | undefined {
     if (key === this.engine.getConfig().selection.rowKey) return undefined
-    const index = this.sourceColumnDefs.findIndex(column => column.key === key)
-    if (index < 0 || this.sourceColumnDefs.some((column, other) => index !== other && column.key === key)) return undefined
-    const column = this.sourceColumnDefs[index]
+    const column = this.sourceColumnForEdit(key)
+    if (!column) return undefined
     const edit = column.edit
     if (!edit || column.accessor && !edit.read) return undefined
     return { ...edit, ...(edit.editor ?? { kind: 'text' }), visible: !this.hiddenColumnKeys.has(key) }
+  }
+
+  private sourceColumnForEdit(key: string): GridColumn | undefined {
+    const editing = this.editingState
+    if (!editing) return undefined
+    if (editing.columns?.schema !== editing.schema) {
+      const byKey = new Map<string, GridColumn | null>()
+      for (const column of this.sourceColumnDefs) byKey.set(column.key, byKey.has(column.key) ? null : column)
+      editing.columns = { schema: editing.schema, byKey }
+    }
+    return editing.columns.byKey.get(key) ?? undefined
   }
 
   private editAddress(rowIndex: number, columnKey: string | undefined): GridEditAddress | undefined {
@@ -277,7 +293,10 @@ export class DataGrid extends LitElement {
     if (!editing?.options || !this.isConnected || editing.needsData || editing.adopting) return undefined
     const options = editing.options
     const config = this.engine.getConfig()
-    if (config.queryMode !== 'local' || config.selection.rowKey === undefined || !this.sourceColumnDefs.length) return undefined
+    const external = config.queryMode === 'external'
+    if (config.selection.rowKey === undefined || !this.sourceColumnDefs.length ||
+        external && (typeof options.scopeKey !== 'string' && !(typeof options.scopeKey === 'number' && Number.isFinite(options.scopeKey)) ||
+          isGridEditingExternalApply(this.engine))) return undefined
     if (this.inlineHost) return this.inlineHost
     const row = (key: GridRowKey) => readGridEditingRow(this.engine, key)
     const address = (rowIndex: number, columnIndex: number) => this.editAddress(rowIndex, this.getVisibleColumns()[columnIndex]?.key)
@@ -287,6 +306,7 @@ export class DataGrid extends LitElement {
       address: cell => address(Number((cell as HTMLElement).dataset.rowIndex), Number((cell as HTMLElement).dataset.columnIndex)),
       activeAddress: () => this.activeCell ? address(this.activeCell.rowIndex, this.activeCell.columnIndex) : undefined,
       cell: target => this.editCell(target),
+      mountedCells: () => this.renderRoot.querySelectorAll<HTMLElement>('.cell[role="gridcell"]'),
       displayed: target => this.locateEdit(target) !== undefined,
       pending: () => this.isUpdatePending,
       adjacent: (target, direction, current) => this.nextEditAddress(target, direction, current),
@@ -303,18 +323,21 @@ export class DataGrid extends LitElement {
       viewport: () => this.renderRoot?.querySelector('.viewport') ?? null,
       updated: () => this.updateComplete
     }, {
-      row, column: key => this.columnForEdit(key),
-      hasColumn: key => this.sourceColumnDefs.some(column => column.key === key),
+      external, row, column: key => this.columnForEdit(key),
+      validationPool: () => this.editingValidationPool ??= createGridValidationPool(),
+      hasColumn: key => !!this.sourceColumnForEdit(key),
+      dependencyRevision: key => this.sourceColumnForEdit(key)?.edit?.revision,
       read: (source, key) => {
-        const column = this.sourceColumnDefs.find(column => column.key === key)
+        const column = this.sourceColumnForEdit(key)
         if (column?.edit?.read) return column.edit.read(source)
         if (column?.accessor) throw TypeError('Computed validation dependencies need an explicit read')
         return Reflect.get(source as object, key)
       },
       displayed: target => !editing.adopting && this.locateEdit(target) !== undefined,
-      blocked: () => editing.adopting > 0,
+      blocked: () => editing.adopting > 0 || external && isGridEditingExternalApply(this.engine),
       schema: () => editing.schema,
-      adopt: publication => this.adoptLocalData(publication.data, publication)
+      adopt: publication => publication.kind === 'local' ? this.adoptLocalData(publication.data, publication)
+        : this.adoptExternalState(publication.state, publication)
     }, options)
   }
 
@@ -430,6 +453,7 @@ export class DataGrid extends LitElement {
       this.clearBestFitWidths()
       this.resetVerticalScroll()
       this.requestUpdate()
+      this.supersedeExternalEditing()
       this.dispatchEvent(new CustomEvent<GridQueryChangeDetail>('query-change', {
         detail, bubbles: true, composed: true
       }))
@@ -1055,7 +1079,10 @@ export class DataGrid extends LitElement {
           editing.view = { rows, schema, visible }
           host.controller.recheck()
         }
-      } else editing.view = undefined
+      } else {
+        editing.view = undefined
+        if (host?.controller.getState().batchOpen) host.controller.recheck()
+      }
       host?.sync(true)
     }
     const paginationTarget = this.paginationFocusTarget
@@ -2036,6 +2063,17 @@ export class DataGrid extends LitElement {
     if (value) this.setExternalState(value)
   }
   setExternalState(value: GridExternalState): boolean {
+    return this.adoptExternalState(value)
+  }
+
+  private supersedeExternalEditing() {
+    const editing = this.editingState
+    if (!editing) return
+    editing.adoption++
+    this.inlineHost?.controller.adopted(undefined, false)
+  }
+
+  private adoptExternalState(value: GridExternalState, publication?: GridEditExternalPublication): boolean {
     // An earlier request may finish while the user is typing the next debounced
     // search. Its same-ID result must not erase the newer draft or its timer.
     // A higher-ID controlled query is an explicit replacement and still cancels it.
@@ -2043,7 +2081,17 @@ export class DataGrid extends LitElement {
       && this.engine.getConfig().queryMode === 'external'
       && value.requestId === this.engine.getQuery().requestId
     const inferred = this.captureInferredColumnState()
-    if (!this.engine.setExternalState(value)) return false
+    const editing = this.editingState
+    const boundary = editing?.boundary
+    const observed = editing?.adoption
+    const requestId = editing ? value.requestId : undefined
+    let accepted: boolean
+    if (editing) {
+      if (publication && editing.adopting) return false
+      editing.adopting++
+      try { accepted = this.engine.setExternalState(value) } finally { this.finishEditingAdoption(editing) }
+    } else accepted = this.engine.setExternalState(value)
+    if (!accepted) return false
     this.reconcileInferredColumnState(inferred)
     if (!preservePendingSearch) {
       this.clearQuickSearchDebounce()
@@ -2053,6 +2101,17 @@ export class DataGrid extends LitElement {
     this.sourceRowCount = this.engine.getRowCount()
     this.clearBestFitWidths()
     this.requestUpdate()
+    if (editing && this.editingState === editing && editing.boundary === boundary && editing.adoption === observed) {
+      const result = this.engine.getExternalState()
+      if (result && result.requestId === requestId) {
+        editing.adoption++
+        const terminal = !result.loading && !result.error
+        if (terminal) editing.needsData = false
+        this.releaseDisabledEditingState(editing)
+        const host = this.inlineHost ?? this.getInlineHost()
+        host?.controller.adopted(terminal ? publication : undefined, terminal)
+      }
+    }
     return true
   }
 
@@ -3043,7 +3102,7 @@ export class DataGrid extends LitElement {
     this.adoptLocalData(value)
   }
 
-  private adoptLocalData(value: unknown[], publication?: GridEditPublication, refresh = false): boolean {
+  private adoptLocalData(value: unknown[], publication?: GridEditLocalPublication, refresh = false): boolean {
     const editing = this.editingState
     if (this.engine.getConfig().queryMode === 'external' || publication && editing?.adopting) return false
     this.clearQuickSearchDebounce()
@@ -3348,6 +3407,7 @@ export class DataGrid extends LitElement {
   set config(value: GridConfig) {
     const previousConfig = this.engine.getConfig()
     const previousQueryMode = previousConfig.queryMode
+    const previousExternal = previousQueryMode === 'external' && this.editingState ? this.engine.getExternalState() : null
     const wasVisible = this.isQuickSearchDisplayed()
     const inputFocused = !!this.renderRoot?.querySelector<HTMLInputElement>('.quick-search input:focus')
     const editing = this.editingState
@@ -3362,6 +3422,7 @@ export class DataGrid extends LitElement {
         this.engine.setConfig(value ?? {})
       } finally { this.finishEditingAdoption(editing) }
     } else this.engine.setConfig(value ?? {})
+    if (previousExternal && !this.engine.getExternalState()) this.supersedeExternalEditing()
     if (previousQueryMode !== 'external' && this.engine.getConfig().queryMode === 'external') {
       // Never retain old local tenant data when a controlled remote grid
       // takes ownership; switching back needs a fresh local data adoption.

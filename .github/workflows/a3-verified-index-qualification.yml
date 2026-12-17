@@ -2,7 +2,7 @@ name: A3 Verified Index Reuse Qualification
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/community-editing-foundation]
     paths:
       - 'packages/grid-core/src/features/selection/selectionCoordination.ts'
       - 'packages/grid-core/src/core/verifiedIndexReuse.test.ts'
@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
@@ -58,6 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
