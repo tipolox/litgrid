@@ -1,0 +1,203 @@
+{
+  "browser": "156.0.8078.4",
+  "original": [
+    {
+      "framework": "react",
+      "passed": true,
+      "trace": [
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "independent",
+          "ordinary"
+        ],
+        [
+          "b",
+          "tenant-b",
+          "stale"
+        ],
+        [
+          "a",
+          "returned-a",
+          "stale"
+        ]
+      ],
+      "expected": [
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "independent",
+          "ordinary"
+        ],
+        [
+          "b",
+          "tenant-b",
+          "stale"
+        ],
+        [
+          "a",
+          "returned-a",
+          "stale"
+        ]
+      ]
+    },
+    {
+      "framework": "vue",
+      "passed": true,
+      "trace": [
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "independent",
+          "ordinary"
+        ],
+        [
+          "b",
+          "tenant-b",
+          "stale"
+        ],
+        [
+          "a",
+          "returned-a",
+          "stale"
+        ]
+      ],
+      "expected": [
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "independent",
+          "ordinary"
+        ],
+        [
+          "b",
+          "tenant-b",
+          "stale"
+        ],
+        [
+          "a",
+          "returned-a",
+          "stale"
+        ]
+      ]
+    },
+    {
+      "framework": "angular",
+      "passed": true,
+      "trace": [
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "independent",
+          "ordinary"
+        ],
+        [
+          "b",
+          "tenant-b",
+          "stale"
+        ],
+        [
+          "a",
+          "returned-a",
+          "stale"
+        ]
+      ],
+      "expected": [
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "adopted",
+          "tagged"
+        ],
+        [
+          "a",
+          "independent",
+          "ordinary"
+        ],
+        [
+          "b",
+          "tenant-b",
+          "stale"
+        ],
+        [
+          "a",
+          "returned-a",
+          "stale"
+        ]
+      ]
+    }
+  ],
+  "external": [
+    {
+      "framework": "react",
+      "exactTerminalInput": true,
+      "unpairedAuthority": true,
+      "scopeRetirement": true,
+      "saves": 1
+    },
+    {
+      "framework": "vue",
+      "exactTerminalInput": true,
+      "unpairedAuthority": true,
+      "scopeRetirement": true,
+      "saves": 1
+    },
+    {
+      "framework": "angular",
+      "exactTerminalInput": true,
+      "unpairedAuthority": true,
+      "scopeRetirement": true,
+      "saves": 1
+    }
+  ],
+  "errors": []
+}

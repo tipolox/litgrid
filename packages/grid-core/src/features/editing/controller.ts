@@ -654,18 +654,24 @@ export function createEditingController(host: Host, options: GridEditingOptions,
 
   function captureReceipt(tx: Transaction, canonical: unknown): GridEditAccepted | undefined {
     if (!Array.isArray(canonical) || canonical.length !== tx.request.changes.length) return undefined
-    const positions = new Map<GridRowKey, Map<string, number>>()
+    const positions = new Map<GridRowKey, number | Map<string, number>>()
     tx.request.changes.forEach(({ address }, index) => {
-      let row = positions.get(address.rowKey)
-      if (!row) positions.set(address.rowKey, row = new Map())
-      row.set(address.columnKey, index)
+      const row = positions.get(address.rowKey)
+      if (row === undefined) positions.set(address.rowKey, index)
+      else if (typeof row === 'number') {
+        positions.set(address.rowKey, new Map([
+          [tx.request.changes[row].address.columnKey, row], [address.columnKey, index]
+        ]))
+      } else row.set(address.columnKey, index)
     })
     const captured: GridEditAccepted['canonical'][number][] = new Array(canonical.length)
     for (const entry of canonical) {
       const address = entry && Object.getOwnPropertyDescriptor(entry, 'address')?.value
       const value = entry && Object.getOwnPropertyDescriptor(entry, 'value')
-      const index = address && positions.get(address.rowKey)?.get(address.columnKey)
-      if (typeof index !== 'number' || captured[index] || !value || !('value' in value) ||
+      const row = address && positions.get(address.rowKey)
+      const index = typeof row === 'number' ? row : row?.get(address.columnKey)
+      if (typeof index !== 'number' || tx.request.changes[index].address.columnKey !== address.columnKey ||
+          captured[index] || !value || !('value' in value) ||
           !canEditScalar(tx.columns[index], value.value)) return undefined
       captured[index] = Object.freeze({ address: tx.request.changes[index].address, value: value.value })
     }
@@ -963,13 +969,16 @@ export function createEditingController(host: Host, options: GridEditingOptions,
             setDraft(staged.address, { ...staged, conflict })
             continue
           }
-          if (staged.conflict) setDraft(staged.address, { ...staged, conflict: undefined })
           const column = host.column(staged.address.columnKey)!
           const messages = checks(staged, column, staged.proposed, checkRow, plans)
           if (!unchanged()) return Promise.resolve(unavailable)
-          if (messages !== staged.issues) setDraft(staged.address, { ...staged, issues: messages, conflict: undefined })
+          let checked = staged
+          if (messages !== staged.issues || staged.conflict) {
+            checked = { ...staged, issues: messages, conflict: undefined }
+            setDraft(staged.address, checked)
+          }
           for (const message of messages) issues.push(message)
-          changes.push(change({ ...staged, issues: messages }, staged.proposed))
+          changes.push(change(checked, checked.proposed))
           columns.push(column)
           checkRow = false
         }

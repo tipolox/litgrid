@@ -1,0 +1,312 @@
+{
+  "node": "v22.22.3",
+  "repetitions": 4,
+  "controls": [
+    {
+      "baseline": 0.009000000000014552,
+      "candidate": 0.013300000000072032
+    },
+    {
+      "candidate": 0.0014000000001033186,
+      "baseline": 0.0059000000001105946
+    },
+    {
+      "baseline": 0.0027999999992971425,
+      "candidate": 0.0010000000002037268
+    },
+    {
+      "candidate": 0.0011999999996987754,
+      "baseline": 0.002899999999499414
+    }
+  ],
+  "results": [
+    {
+      "count": 1000,
+      "pattern": "clustered",
+      "run": 0,
+      "stageP95Ms": 0.06479999999965003,
+      "revertP95Ms": 0.030700000000251748,
+      "retainedBytes": 292504,
+      "snapshotMs": 2.08179999999993,
+      "discardMs": 0.05760000000009313
+    },
+    {
+      "count": 1000,
+      "pattern": "wide",
+      "run": 0,
+      "stageP95Ms": 0.06930000000011205,
+      "revertP95Ms": 0.09880000000021028,
+      "retainedBytes": 297176,
+      "snapshotMs": 1.6414999999997235,
+      "discardMs": 0.4068999999999505
+    },
+    {
+      "count": 1000,
+      "pattern": "mixed",
+      "run": 0,
+      "stageP95Ms": 0.03719999999975698,
+      "revertP95Ms": 0.07150000000001455,
+      "retainedBytes": 433104,
+      "snapshotMs": 0.9881999999997788,
+      "discardMs": 0.05139999999983047
+    },
+    {
+      "count": 10000,
+      "pattern": "clustered",
+      "run": 0,
+      "stageP95Ms": 0.016000000000076398,
+      "revertP95Ms": 0.0048000000001593435,
+      "retainedBytes": 2553232,
+      "snapshotMs": 6.231299999999919,
+      "discardMs": 0.04790000000002692
+    },
+    {
+      "count": 10000,
+      "pattern": "wide",
+      "run": 0,
+      "stageP95Ms": 0.01710000000002765,
+      "revertP95Ms": 0.012000000000170985,
+      "retainedBytes": 2468008,
+      "snapshotMs": 27.73409999999967,
+      "discardMs": 0.06750000000010914
+    },
+    {
+      "count": 10000,
+      "pattern": "mixed",
+      "run": 0,
+      "stageP95Ms": 0.0181999999999789,
+      "revertP95Ms": 0.012900000000627188,
+      "retainedBytes": 4474824,
+      "snapshotMs": 21.186499999999796,
+      "discardMs": 0.10570000000006985
+    },
+    {
+      "count": 1000,
+      "pattern": "clustered",
+      "run": 1,
+      "stageP95Ms": 0.054500000000189175,
+      "revertP95Ms": 0.008499999999912689,
+      "retainedBytes": 303672,
+      "snapshotMs": 1.0244000000002416,
+      "admissionMs": 13.715799999999945,
+      "receiptMs": 4.62289999999939,
+      "reconciliationMs": 5.5942000000004555,
+      "applicationReceiptMs": 0.3228999999992084,
+      "applicationModelMs": 0.7902999999996609
+    },
+    {
+      "count": 1000,
+      "pattern": "wide",
+      "run": 1,
+      "stageP95Ms": 0.054799999999886495,
+      "revertP95Ms": 0.00830000000041764,
+      "retainedBytes": 273864,
+      "snapshotMs": 1.750199999999495,
+      "admissionMs": 9.303499999999985,
+      "receiptMs": 3.216400000000249,
+      "reconciliationMs": 3.216699999999946,
+      "applicationReceiptMs": 0.19470000000001164,
+      "applicationModelMs": 3.1805999999996857
+    },
+    {
+      "count": 1000,
+      "pattern": "mixed",
+      "run": 1,
+      "stageP95Ms": 0.022299999999631837,
+      "revertP95Ms": 0.011400000000321597,
+      "retainedBytes": -98256,
+      "snapshotMs": 1.6413000000002285,
+      "admissionMs": 17.25709999999981,
+      "receiptMs": 6.759900000000016,
+      "reconciliationMs": 4.105299999999261,
+      "applicationReceiptMs": 0.1779000000005908,
+      "applicationModelMs": 4.818299999999908
+    },
+    {
+      "count": 10000,
+      "pattern": "clustered",
+      "run": 1,
+      "stageP95Ms": 0.0065999999997075065,
+      "revertP95Ms": 0.0036000000000058208,
+      "retainedBytes": 2200408,
+      "snapshotMs": 9.291000000000167,
+      "admissionMs": 38.26520000000073,
+      "receiptMs": 22.504299999999603,
+      "reconciliationMs": 6.863199999999779,
+      "applicationReceiptMs": 1.0060999999996056,
+      "applicationModelMs": 4.16190000000006
+    },
+    {
+      "count": 10000,
+      "pattern": "wide",
+      "run": 1,
+      "stageP95Ms": 0.014700000000630098,
+      "revertP95Ms": 0.01739999999972497,
+      "retainedBytes": 2458072,
+      "snapshotMs": 8.723100000000159,
+      "admissionMs": 27.367999999999483,
+      "receiptMs": 86.04550000000017,
+      "reconciliationMs": 18.228399999999965,
+      "applicationReceiptMs": 1.5342000000000553,
+      "applicationModelMs": 61.77970000000005
+    },
+    {
+      "count": 10000,
+      "pattern": "mixed",
+      "run": 1,
+      "stageP95Ms": 0.015599999999722058,
+      "revertP95Ms": 0.00800000000072032,
+      "retainedBytes": 4427336,
+      "snapshotMs": 10.435599999999795,
+      "admissionMs": 110.51319999999942,
+      "receiptMs": 20.185699999999997,
+      "reconciliationMs": 10.48109999999997,
+      "applicationReceiptMs": 1.4967999999998938,
+      "applicationModelMs": 13.909299999999348
+    },
+    {
+      "count": 1000,
+      "pattern": "clustered",
+      "run": 2,
+      "stageP95Ms": 0.0690999999997075,
+      "revertP95Ms": 0.011899999999513966,
+      "retainedBytes": 346984,
+      "snapshotMs": 0.8227999999999156,
+      "discardMs": 0.03220000000055734
+    },
+    {
+      "count": 1000,
+      "pattern": "wide",
+      "run": 2,
+      "stageP95Ms": 0.018500000000130967,
+      "revertP95Ms": 0.010000000000218279,
+      "retainedBytes": 171376,
+      "snapshotMs": 0.8478000000004613,
+      "discardMs": 0.12370000000009895
+    },
+    {
+      "count": 1000,
+      "pattern": "mixed",
+      "run": 2,
+      "stageP95Ms": 0.014000000000123691,
+      "revertP95Ms": 0.00889999999981228,
+      "retainedBytes": 452160,
+      "snapshotMs": 0.3339000000005399,
+      "discardMs": 0.029500000000552973
+    },
+    {
+      "count": 10000,
+      "pattern": "clustered",
+      "run": 2,
+      "stageP95Ms": 0.011300000000119326,
+      "revertP95Ms": 0.06340000000000146,
+      "retainedBytes": 2615512,
+      "snapshotMs": 7.582800000000134,
+      "discardMs": 0.04129999999986467
+    },
+    {
+      "count": 10000,
+      "pattern": "wide",
+      "run": 2,
+      "stageP95Ms": 0.03269999999974971,
+      "revertP95Ms": 0.033699999999953434,
+      "retainedBytes": 2456120,
+      "snapshotMs": 16.765800000000127,
+      "discardMs": 0.073500000000422
+    },
+    {
+      "count": 10000,
+      "pattern": "mixed",
+      "run": 2,
+      "stageP95Ms": 0.01919999999972788,
+      "revertP95Ms": 0.01239999999961583,
+      "retainedBytes": 4470696,
+      "snapshotMs": 11.312399999999798,
+      "discardMs": 0.047700000000077125
+    },
+    {
+      "count": 1000,
+      "pattern": "clustered",
+      "run": 3,
+      "stageP95Ms": 0.06810000000041327,
+      "revertP95Ms": 0.012200000000120781,
+      "retainedBytes": 318296,
+      "snapshotMs": 0.6568999999999505,
+      "admissionMs": 8.453300000000127,
+      "receiptMs": 2.4719999999997526,
+      "reconciliationMs": 4.786999999999352,
+      "applicationReceiptMs": 0.16479999999955908,
+      "applicationModelMs": 1.4769999999998618
+    },
+    {
+      "count": 1000,
+      "pattern": "wide",
+      "run": 3,
+      "stageP95Ms": 0.04220000000077562,
+      "revertP95Ms": 0.015599999999722058,
+      "retainedBytes": 255160,
+      "snapshotMs": 0.6055000000005748,
+      "admissionMs": 3.1502000000000407,
+      "receiptMs": 3.7762000000002445,
+      "reconciliationMs": 2.9594000000006417,
+      "applicationReceiptMs": 0.3149999999995998,
+      "applicationModelMs": 6.3028000000003885
+    },
+    {
+      "count": 1000,
+      "pattern": "mixed",
+      "run": 3,
+      "stageP95Ms": 0.0625,
+      "revertP95Ms": 0.011499999999614374,
+      "retainedBytes": 520448,
+      "snapshotMs": 0.7051000000001295,
+      "admissionMs": 9.584499999999935,
+      "receiptMs": 2.912500000000364,
+      "reconciliationMs": 5.7192000000004555,
+      "applicationReceiptMs": 0.23869999999988067,
+      "applicationModelMs": 1.9290000000000873
+    },
+    {
+      "count": 10000,
+      "pattern": "clustered",
+      "run": 3,
+      "stageP95Ms": 0.00860000000011496,
+      "revertP95Ms": 0.006999999999607098,
+      "retainedBytes": 2236128,
+      "snapshotMs": 8.248099999999795,
+      "admissionMs": 56.26769999999942,
+      "receiptMs": 27.229299999999967,
+      "reconciliationMs": 9.45470000000023,
+      "applicationReceiptMs": 2.1264000000001033,
+      "applicationModelMs": 4.227100000000064
+    },
+    {
+      "count": 10000,
+      "pattern": "wide",
+      "run": 3,
+      "stageP95Ms": 0.01069999999981519,
+      "revertP95Ms": 0.03440000000045984,
+      "retainedBytes": -166760,
+      "snapshotMs": 13.29949999999917,
+      "admissionMs": 26.83429999999862,
+      "receiptMs": 20.82090000000062,
+      "reconciliationMs": 10.095900000000256,
+      "applicationReceiptMs": 2.0358000000014727,
+      "applicationModelMs": 10.787800000000061
+    },
+    {
+      "count": 10000,
+      "pattern": "mixed",
+      "run": 3,
+      "stageP95Ms": 0.012899999999717693,
+      "revertP95Ms": 0.010399999999208376,
+      "retainedBytes": 1897720,
+      "snapshotMs": 13.051900000000387,
+      "admissionMs": 154.503999999999,
+      "receiptMs": 96.54719999999907,
+      "reconciliationMs": 18.4958000000006,
+      "applicationReceiptMs": 6.075999999999112,
+      "applicationModelMs": 13.802999999999884
+    }
+  ]
+}

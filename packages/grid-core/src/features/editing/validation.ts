@@ -275,7 +275,7 @@ export function validateEdit(input: Validation): readonly GridEditIssue[] {
   if (!input.cell?.sync?.length && !input.rowRules?.sync?.length &&
       !(input.prepare && (input.cell?.async?.length || input.rowRules?.async?.length))) return empty
   const issues: GridEditIssue[] = []
-  const plans: AsyncValidationPlan[] = []
+  let plans: AsyncValidationPlan[] | undefined
   function run<T extends GridEditValidationContext>(
     rules: GridEditValidators<T> | undefined, target: ValidationTarget
   ) {
@@ -322,6 +322,7 @@ export function validateEdit(input: Validation): readonly GridEditIssue[] {
       }
       if (asyncRules?.length) {
         const { entries, characters } = size()
+        plans ??= []
         plans.push(prepareAsync(target, rowKey, detached, asyncRules, extend, entries * 48 + characters * 2))
       }
     } catch {
@@ -330,6 +331,7 @@ export function validateEdit(input: Validation): readonly GridEditIssue[] {
   }
   run(input.cell, cellTarget)
   run(input.rowRules, Object.freeze({ kind: 'row', rowKey: input.address.rowKey }))
-  if (!issues.length && input.current?.() !== false) for (const plan of plans) input.prepare?.(plan)
-  return Object.freeze(issues)
+  if (issues.length) return Object.freeze(issues)
+  if (plans && input.current?.() !== false) for (const plan of plans) input.prepare?.(plan)
+  return empty
 }

@@ -1877,7 +1877,7 @@ function validateEdit(input) {
 	}
 	if (!input.cell?.sync?.length && !input.rowRules?.sync?.length && !(input.prepare && (input.cell?.async?.length || input.rowRules?.async?.length))) return empty$2;
 	const issues = [];
-	const plans = [];
+	let plans;
 	function run(rules, target) {
 		const asyncRules = input.prepare ? rules?.async : void 0;
 		if (!rules?.sync?.length && !asyncRules?.length) return;
@@ -1927,6 +1927,7 @@ function validateEdit(input) {
 			}
 			if (asyncRules?.length) {
 				const { entries, characters } = size();
+				plans ??= [];
 				plans.push(prepareAsync(target, rowKey, detached, asyncRules, extend, entries * 48 + characters * 2));
 			}
 		} catch {
@@ -1938,8 +1939,9 @@ function validateEdit(input) {
 		kind: "row",
 		rowKey: input.address.rowKey
 	}));
-	if (!issues.length && input.current?.() !== false) for (const plan of plans) input.prepare?.(plan);
-	return Object.freeze(issues);
+	if (issues.length) return Object.freeze(issues);
+	if (plans && input.current?.() !== false) for (const plan of plans) input.prepare?.(plan);
+	return empty$2;
 }
 //#endregion
 //#region ../grid-core/dist/features/editing/remoteDependencies.js
@@ -2952,16 +2954,18 @@ function createEditingController(host, options, clock = defaultClock) {
 		if (!Array.isArray(canonical) || canonical.length !== tx.request.changes.length) return void 0;
 		const positions = /* @__PURE__ */ new Map();
 		tx.request.changes.forEach(({ address }, index) => {
-			let row = positions.get(address.rowKey);
-			if (!row) positions.set(address.rowKey, row = /* @__PURE__ */ new Map());
-			row.set(address.columnKey, index);
+			const row = positions.get(address.rowKey);
+			if (row === void 0) positions.set(address.rowKey, index);
+			else if (typeof row === "number") positions.set(address.rowKey, new Map([[tx.request.changes[row].address.columnKey, row], [address.columnKey, index]]));
+			else row.set(address.columnKey, index);
 		});
 		const captured = new Array(canonical.length);
 		for (const entry of canonical) {
 			const address = entry && Object.getOwnPropertyDescriptor(entry, "address")?.value;
 			const value = entry && Object.getOwnPropertyDescriptor(entry, "value");
-			const index = address && positions.get(address.rowKey)?.get(address.columnKey);
-			if (typeof index !== "number" || captured[index] || !value || !("value" in value) || !canEditScalar(tx.columns[index], value.value)) return void 0;
+			const row = address && positions.get(address.rowKey);
+			const index = typeof row === "number" ? row : row?.get(address.columnKey);
+			if (typeof index !== "number" || tx.request.changes[index].address.columnKey !== address.columnKey || captured[index] || !value || !("value" in value) || !canEditScalar(tx.columns[index], value.value)) return void 0;
 			captured[index] = Object.freeze({
 				address: tx.request.changes[index].address,
 				value: value.value
@@ -3338,23 +3342,20 @@ function createEditingController(host, options, clock = defaultClock) {
 						});
 						continue;
 					}
-					if (staged.conflict) setDraft(staged.address, {
-						...staged,
-						conflict: void 0
-					});
 					const column = host.column(staged.address.columnKey);
 					const messages = checks(staged, column, staged.proposed, checkRow, plans);
 					if (!unchanged()) return Promise.resolve(unavailable);
-					if (messages !== staged.issues) setDraft(staged.address, {
-						...staged,
-						issues: messages,
-						conflict: void 0
-					});
+					let checked = staged;
+					if (messages !== staged.issues || staged.conflict) {
+						checked = {
+							...staged,
+							issues: messages,
+							conflict: void 0
+						};
+						setDraft(staged.address, checked);
+					}
 					for (const message of messages) issues.push(message);
-					changes.push(change({
-						...staged,
-						issues: messages
-					}, staged.proposed));
+					changes.push(change(checked, checked.proposed));
 					columns.push(column);
 					checkRow = false;
 				}

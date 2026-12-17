@@ -49,4 +49,18 @@ The initial 10,000-cell diagnostic reached 24.86 MiB with pending work. The revi
 
 The Chromium workload ran 1,000 and 10,000 dirty cells in clustered, 125-column wide, and cross-row layouts with pagination and virtualization. Across the six runs, the largest stage p95 was 1.60 ms, the largest snapshot was 1.80 ms, and the largest discard was 2.20 ms. The viewport retained up to 63 draft previews and at most one editor, with zero writes and zero hosts remaining after discard. A separate 12-sample visible async check observed pending by the next animation frame at a p95 of 13.9 ms and settlement at 17.9 ms. These observations cover the tested viewport on this host. [Mounted workload](performance/evidence/community-editing/batch-2-mounted-workloads.json) · [Visible validation](performance/evidence/community-editing/batch-2-async-visible.json)
 
-The full local suites passed 535 JavaScript tests across 60 files and 137 Blazor tests. The Blazor browser host built successfully. Two successive embedded builds produced the same JS and source map bytes. Embedded JS grew from 263,200 to 318,204 bytes against the frozen parent. [Embedded byte counts and SHA-256](performance/evidence/community-editing/batch-2-embedded-rebuild.json)
+The full local suites passed 535 JavaScript tests across 60 files and 137 Blazor tests. The Blazor browser host built successfully. Two successive embedded builds produced the same JS and source map bytes. The frozen parent embedded JS was 263,200 bytes. [Candidate byte counts and SHA-256](performance/evidence/community-editing/batch-2-embedded-rebuild.json)
+
+The built React, Vue, and Angular components each confirmed a save only after receiving the exact tagged terminal input. Each applied an independent unpaired result, rejected markers from retired scopes through A → B → A, and invoked persistence once. [Framework pairing](performance/evidence/community-editing/batch-2-framework-pairing.json)
+
+### Late admission and receipt diagnostic
+
+A bounded rerun on the first stacked head measured 110.5 and 154.5 ms for 10,000-cell mixed admission and reached 96.5 ms for receipt processing. Admission included synchronous validation. The alternating four-pair comparison against local E3 `e0594339a6601c6e619830d880abca0dfb588a74` showed substantial timing variation in both builds. The candidate now reuses the empty validation result, avoids recreating unchanged drafts during preflight, and stores a single position for rows with one canonical receipt entry. [Initial stacked samples](performance/evidence/community-editing/batch-2-post-e4-diagnostic.json) · [Matched samples before compaction](performance/evidence/community-editing/batch-2-admission-matched-before.json)
+
+| 10,000-cell matched rerun | Local E3 range | Final candidate range |
+| --- | ---: | ---: |
+| Mixed admission including synchronous validation | 43.0–69.9 ms | 49.4–142.5 ms |
+| Wide admission including synchronous validation | 16.8–34.3 ms | 19.8–27.1 ms |
+| Receipt processing across both layouts | 16.4–58.9 ms | 13.6–25.9 ms |
+
+Mixed admission remains **INCONCLUSIVE** on this host. Both versions exceeded 50 ms in some samples, and the candidate's largest wall-time sample recorded less process CPU time than its matched control. The numerical release gates remain unchanged. [Matched samples after compaction](performance/evidence/community-editing/batch-2-admission-matched-after.json)
