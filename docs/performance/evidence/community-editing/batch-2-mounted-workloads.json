@@ -1,0 +1,65 @@
+{
+  "browser": "156.0.8078.4",
+  "cases": [
+    {
+      "name": "Mounted and off-page batch workloads across clustered, wide, and cross-row changes",
+      "results": [
+        {
+          "count": 1000,
+          "pattern": "clustered",
+          "mountedPreviews": 45,
+          "maxEditors": 1,
+          "stageP95Ms": 0.20000000298023224,
+          "snapshotMs": 0.6999999992549419,
+          "discardMs": 1.9000000022351742
+        },
+        {
+          "count": 1000,
+          "pattern": "wide",
+          "mountedPreviews": 56,
+          "maxEditors": 1,
+          "stageP95Ms": 1.6000000014901161,
+          "snapshotMs": 1.3999999985098839,
+          "discardMs": 2.199999999254942
+        },
+        {
+          "count": 1000,
+          "pattern": "mixed",
+          "mountedPreviews": 9,
+          "maxEditors": 1,
+          "stageP95Ms": 0.10000000149011612,
+          "snapshotMs": 0.19999999925494194,
+          "discardMs": 0.3999999985098839
+        },
+        {
+          "count": 10000,
+          "pattern": "clustered",
+          "mountedPreviews": 45,
+          "maxEditors": 1,
+          "stageP95Ms": 0.10000000149011612,
+          "snapshotMs": 1.4000000022351742,
+          "discardMs": 0.6999999992549419
+        },
+        {
+          "count": 10000,
+          "pattern": "wide",
+          "mountedPreviews": 63,
+          "maxEditors": 1,
+          "stageP95Ms": 0.10000000149011612,
+          "snapshotMs": 1.800000000745058,
+          "discardMs": 1.300000000745058
+        },
+        {
+          "count": 10000,
+          "pattern": "mixed",
+          "mountedPreviews": 9,
+          "maxEditors": 1,
+          "stageP95Ms": 0.10000000149011612,
+          "snapshotMs": 1,
+          "discardMs": 0.3999999985098839
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

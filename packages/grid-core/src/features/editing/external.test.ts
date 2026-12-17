@@ -172,6 +172,38 @@ describe('external batch editing', () => {
     f.controller.dispose()
   })
 
+  it('keeps async snapshots detached and validates against projected authority after remote navigation', async () => {
+    const settle: Array<() => void> = []
+    const fields: unknown[] = []
+    const f = fixture({ rowValidators: {
+      columns: ['stock', 'max'],
+      project: item => (item as ReturnType<typeof row>).tag,
+      async: [async context => {
+        await new Promise<void>(resolve => { settle.push(resolve) })
+        fields.push(context.fields)
+        expect(context.getValue('stock')).toBe(7)
+        expect(context.getValue('max')).toBe(10)
+      }]
+    } })
+    const source = row(1)
+    f.refresh()
+    f.ordinary(f.state([source]))
+    f.controller.beginBatch()
+    await f.stage(a, '7')
+    f.go(1)
+    source.tag.region = 'unreported change'
+    f.ordinary(f.state([row(3)]))
+    expect(await f.controller.commitBatch()).toMatchObject({ status: 'validation-pending' })
+    expect(f.commit).not.toHaveBeenCalled()
+    expect(settle).toHaveLength(1)
+    settle[0]()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect(fields).toEqual([{ region: 'A' }])
+    expect(await f.controller.commitBatch()).toMatchObject({ status: 'awaiting-publication' })
+    f.publish(f.state([row(3)], { requestId: 50 }))
+    expect(f.controller.getState().phase).toBe('idle')
+  })
+
   it('reloads accepted writes with the original token and never invokes persistence when reload fails', async () => {
     const reload = vi.fn(async () => { throw Error('reload failed') })
     const f = fixture({ allowIdempotentRetry: true, onReconcile: reload })
@@ -192,7 +224,7 @@ describe('external batch editing', () => {
 
   it('replays an explicitly eligible timed-out write with one frozen change set and new attempt capabilities', async () => {
     vi.useFakeTimers()
-    let respond!: (receipt: GridEditPersistenceOutcome) => void
+    let respond: ((receipt: GridEditPersistenceOutcome) => void) | undefined
     let resolveReconcile!: () => void
     const reconcile = vi.fn(() => new Promise<void>(resolve => { resolveReconcile = resolve }))
     const f = fixture({ allowIdempotentRetry: true, onReconcile: reconcile,
@@ -220,7 +252,8 @@ describe('external batch editing', () => {
     f.refresh()
     const terminal = f.state([row(1, 7)])
     expect(f.controller.publish({ kind: 'external', state: terminal, token: first.publicationToken })).toBe(false)
-    respond({ status: 'rejected' })
+    expect(respond).toBeDefined()
+    respond?.({ status: 'rejected' })
     await Promise.resolve()
     expect(f.publish(terminal, second)).toBe(true)
     expect(f.controller.getState().phase).toBe('idle')

@@ -1,4 +1,4 @@
-import type { GridColumn, GridEditingOptions, GridRowKey } from '@tipolox/litgrid-web'
+import type { GridColumn, GridEditExternalPublication, GridEditingApi, GridEditingOptions, GridRowKey } from '@tipolox/litgrid-web'
 import type { DataGridRef, DataGridRuntimeRef } from '@tipolox/litgrid-react'
 import type { DataGridInstance, DataGridRuntimeInstance } from '@tipolox/litgrid-vue'
 
@@ -37,11 +37,22 @@ const implemented: GridColumn<Person> = {
   key: 'name', edit: {
     editable: ({ row }) => !row.archived,
     read: row => row.name,
-    validators: { project: row => ({ archived: row.archived }), sync: [context => {
-      void context.getValue('name')
-      // @ts-expect-error Validators only receive detached values.
-      void context.row
-    }] }
+    validators: {
+      columns: ['name'],
+      project: row => ({ archived: row.archived }),
+      sync: [context => {
+        void context.getValue('name')
+        // @ts-expect-error Validators only receive detached values.
+        void context.row
+      }],
+      async: [async (context, signal) => {
+        await Promise.resolve()
+        if (signal.aborted) return
+        // @ts-expect-error Async validators also have no authoritative row reference.
+        void context.row
+        if (!context.getValue('name')) return [{ code: 'required', message: 'Enter a name.' }]
+      }]
+    }
   }
 }
 const implementedErased: GridColumn = implemented
@@ -76,4 +87,12 @@ const optionalVue: DataGridInstance & Capability = vueRef
 const legacyReact: DataGridRef = liveReact
 const legacyVue: DataGridInstance = liveVue
 
-void [unmodified, implementedErased, erasedOptions, legacyColumn, invalidKey, untyped, wrongRow, optionalReact, optionalVue, legacyReact, legacyVue]
+async function batch(api: GridEditingApi, marker: GridEditExternalPublication) {
+  if (!api.beginBatch()) return
+  const result = await api.commitBatch()
+  if (result.status === 'validation-pending') return
+  api.publish(marker)
+  api.discardBatch()
+}
+
+void [unmodified, implementedErased, erasedOptions, legacyColumn, invalidKey, untyped, wrongRow, optionalReact, optionalVue, legacyReact, legacyVue, batch]

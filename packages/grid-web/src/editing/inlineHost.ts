@@ -194,8 +194,12 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       previous.source.row === source.row && previous.source.rowIndex === source.rowIndex &&
       previous.source.render === source.render && previous.source.adoption === source.adoption &&
       previous.source.rowEpoch === source.rowEpoch
-    const marker = ['Unsaved change', staged.conflict && 'Conflict', ...staged.issues.map(issue => issue.message)].filter(Boolean).join('. ')
+    const async = controller.cellValidation(address)
+    const marker = ['Unsaved change', staged.conflict && 'Conflict', async.pending && 'Validation pending',
+      ...staged.issues.map(issue => issue.message), ...async.issues.map(issue => issue.message)].filter(Boolean).join('. ')
     if (indicator.textContent !== marker) indicator.textContent = marker
+    if (async.pending) container.setAttribute('aria-busy', 'true')
+    else container.removeAttribute('aria-busy')
     if (same) return
     const entry = { address, container, indicator, value: staged.proposed, source }
     batchPreviews ??= new Map()
@@ -204,13 +208,14 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     if (live && batchPreviews?.get(cell) === entry && container.parentNode === cell) render(content, container)
   }
 
-  function syncBatchPreviews(address?: GridEditAddress) {
+  function syncBatchPreviews(address?: GridEditAddress, afterRender = false) {
     const state = controller.getState()
     if (!state.batchOpen || !state.dirtyCellCount) {
       for (const cell of batchPreviews?.keys() ?? []) removeBatchPreview(cell)
       batchPreviews = undefined
       return
     }
+    if (!afterRender && surface.pending()) return
     if (address) {
       const cell = surface.cell(address)
       if (cell) showBatchPreview(cell, address)
@@ -328,7 +333,9 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     const description = `Review changes (${count} ${count === 1 ? 'cell' : 'cells'}, ${state.dirtyRowCount} ${state.dirtyRowCount === 1 ? 'row' : 'rows'})`
     if (summary.title.textContent !== description) summary.title.textContent = description
     const pending = ['saving', 'awaiting-publication', 'recovery'].includes(state.phase)
-    const message = state.issues.map(issue => issue.message).join(' ') || (pending ? 'Batch save in progress.' : '')
+    const message = state.issues.map(issue => issue.message).join(' ') || (pending ? 'Batch save in progress.' :
+      controller.validationPending() ? 'Validating changes.' :
+      controller.validationInvalid() ? 'Some changes need attention. Review changes for details.' : '')
     if (summary.status.textContent !== message) summary.status.textContent = message
     summary.save.disabled = pending || !state.active && count === 0
     summary.discard.disabled = pending
@@ -345,6 +352,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       const label = surface.label(staged.address)
       item.append(`${label}${surface.displayed(staged.address) ? '' : ' (off page)'}: ${surface.formatPreview(staged.proposedValue)}. `)
       if (staged.conflict) item.append(`Conflict: ${staged.conflict.reason}. `)
+      if (staged.validation === 'pending') item.append('Validation pending. ')
       for (const issue of staged.issues) item.append(`${issue.message} `)
       const revert = button('Revert', () => { controller.revertChange(staged.address) })
       revert.setAttribute('aria-label', `Revert ${label}`)
@@ -364,7 +372,8 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
   function refreshActions() {
     const state = controller.getState()
     const open = state.active
-    const show = !!(state.issues.length || state.recovery.length || state.phase === 'conflicted' || open?.suspended)
+    const validating = !!open && controller.cellValidation(open.address).pending
+    const show = !!(state.issues.length && open || state.recovery.length || controller.present()?.conflict || open?.suspended || validating)
     if (!show) { actions?.remove(); actions = undefined; return }
     if (!actions) {
       ensureStyles()
@@ -375,7 +384,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       surface.root().append(actions)
     }
     // Reuse controls until the status changes to preserve keyboard focus.
-    const signature = JSON.stringify([state.phase, open, state.issues, state.recovery.map(({ transactionId, phase, cause, reconciling }) =>
+    const signature = JSON.stringify([state.phase, open, state.issues, validating, state.recovery.map(({ transactionId, phase, cause, reconciling }) =>
       [transactionId, phase, cause, reconciling])])
     if (actions.dataset.signature === signature) return
     actions.dataset.signature = signature
@@ -385,7 +394,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     description.id = 'litgrid-editing-message'
     description.setAttribute('role', 'status')
     description.textContent = state.issues.map(item => item.message).join(' ') ||
-      (state.phase === 'conflicted' ? 'The authoritative cell changed.'
+      (validating ? 'Validation is pending.' : state.phase === 'conflicted' ? 'The authoritative cell changed.'
         : state.recovery.length ? 'This edit needs authoritative confirmation.' : 'Editing is suspended.')
     actions.append(description)
     const button = (label: string, handler: () => void) => {
@@ -395,7 +404,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       control.onclick = handler
       actions!.append(control)
     }
-    if (open && state.phase === 'conflicted') {
+    if (open && controller.present()?.conflict) {
       button('Rebase edit', () => { if (controller.resolveConflict(open.address, 'rebase')) resume() })
     } else if (open?.suspended && !state.recovery.some(item => item.phase !== 'abandoned')) button('Resume editing', () => { resume() })
     if (open && ['editing', 'conflicted'].includes(state.phase)) button('Cancel edit', () => {
@@ -433,12 +442,14 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     if (state && cell && !state.suspended && (!surface.pending() || afterRender)) {
       if (!editor) mount(cell, state)
       if (editor) {
-        const phase = controller.getState().phase
+        const { phase, issues } = controller.getState()
         editor.control.update(host.column(state.address.columnKey) ?? state.column, state.raw)
         editor.busy = phase !== 'editing' && phase !== 'conflicted'
         editor.control.setBusy(editor.busy)
-        editor.input.setAttribute('aria-invalid', String(!!state.issues.length))
-        if (state.issues.length) editor.input.setAttribute('aria-describedby', 'litgrid-editing-message')
+        editor.input.setAttribute('aria-invalid', String(!!issues.length))
+        if (controller.cellValidation(state.address).pending) editor.input.setAttribute('aria-busy', 'true')
+        else editor.input.removeAttribute('aria-busy')
+        if (issues.length) editor.input.setAttribute('aria-describedby', 'litgrid-editing-message')
         else editor.input.removeAttribute('aria-describedby')
         if (needsFocus || gridOwned) {
           if (needsFocus) surface.anchor(state.address)
@@ -465,10 +476,11 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
       }
     }
     let invalid: Set<HTMLElement> | undefined
-    if (state?.issues.length) {
+    const issues = state ? controller.getState().issues : []
+    if (state && issues.length) {
       invalid = new Set()
       if (cell) invalid.add(cell)
-      for (const issue of state.issues) if (issue.target.kind === 'cell') {
+      for (const issue of issues) if (issue.target.kind === 'cell') {
         const target = surface.cell(issue.target.address)
         if (target) invalid.add(target)
       }
@@ -483,7 +495,7 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     }
     issueCells = invalid
     if (!editor && gridOwned) focus(surface.viewport())
-    if (afterRender && (batchSummary || batchPreviews)) syncBatchPreviews()
+    if (afterRender && (batchSummary || batchPreviews)) syncBatchPreviews(undefined, true)
     if (!afterRender) refreshActions()
   }
 
@@ -558,8 +570,8 @@ export function createInlineHost(surface: Surface, host: CoreHost, options: Grid
     if (batchOpen || batchSummary || batchPreviews) {
       if (event.type === 'end' || event.type === 'start') syncBatchPreviews(event.address)
       else if (event.type === 'change' && event.address && !controller.present()) syncBatchPreviews(event.address)
-      else if (event.type === 'batch' || event.type === 'conflict' || event.type === 'commit' ||
-          event.type === 'validation' && !controller.present()) syncBatchPreviews()
+      else if (event.type === 'validation') syncBatchPreviews(event.address)
+      else if (event.type === 'batch' || event.type === 'conflict' || event.type === 'commit') syncBatchPreviews()
       if (event.type !== 'change' || !controller.present()) refreshBatchSummary()
     }
     const intent = focusIntent

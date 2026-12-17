@@ -2,13 +2,15 @@ import type { GridRowKey } from '../../model/GridState.js'
 import type {
   GridBuiltInEditor, GridCellChange, GridEditAccepted, GridEditAddress, GridEditCommitResult, GridEditConflict,
   GridEditIssue, GridEditMode, GridEditingApi, GridEditingEvent, GridEditingOptions, GridEditingState,
-  GridEditPersistRequest, GridEditPublication, GridEditReason, GridEditRecoveryCommand, GridEditRecoveryState, GridEditValueOptions
+  GridEditPersistRequest, GridEditPublication, GridEditReason, GridEditRecoveryCommand, GridEditRecoveryState, GridEditTarget, GridEditValueOptions
 } from './types.js'
 import {
   canEditScalar, captureDependencies, editingIssue, isEditScalar, matchesDependencies, parseEditorValue, validateEdit,
-  type ValidatorProjection
+  type AsyncValidationPlan, type ValidatorProjection
 } from './validation.js'
 import { createRemoteDependencies } from './remoteDependencies.js'
+import { createAsyncValidation } from './asyncValidation.js'
+import { createGridValidationPool, type GridValidationPool } from './validationPool.js'
 
 type Value = string | number | boolean | null
 type Cause = GridEditRecoveryState['cause']
@@ -30,6 +32,7 @@ type Batch = {
   entries: IndexedDraft[]
   issues: readonly GridEditIssue[]
   conflictCount: number
+  invalidCount: number
 }
 type Evidence = {
   values?: readonly (Value | undefined)[]
@@ -65,6 +68,7 @@ type Host = {
   read(row: unknown, key: string): unknown
   hasColumn?(key: string): boolean
   dependencyRevision?(key: string): unknown
+  validationPool?(): GridValidationPool
   displayed(address: GridEditAddress): boolean
   blocked?(): boolean
   schema?(): number
@@ -79,6 +83,9 @@ export type EditingController = GridEditingApi & {
   present(): Readonly<Editor> | null
   draft(address: GridEditAddress): Readonly<Draft> | undefined
   canRetry(transactionId: string): boolean
+  validationPending(): boolean
+  validationInvalid(): boolean
+  cellValidation(address: GridEditAddress): { checked: boolean; pending: boolean; issues: readonly GridEditIssue[] }
   reviewChanges(offset: number, limit: number): readonly GridCellChange[]
   configure(options: GridEditingOptions): void
   recheck(): void
@@ -120,13 +127,15 @@ function sameList<T>(a: readonly T[] = empty, b: readonly T[] = empty): boolean 
 }
 
 function sameRowRules(a: GridEditingOptions['rowValidators'], b: GridEditingOptions['rowValidators']): boolean {
-  return a?.project === b?.project && sameList(a?.columns, b?.columns) && sameList(a?.sync, b?.sync)
+  return a?.project === b?.project && sameList(a?.columns, b?.columns) && sameList(a?.sync, b?.sync) &&
+    sameList(a?.async, b?.async)
 }
 
 function captureOptions(options: GridEditingOptions): GridEditingOptions {
   const { mode, scopeKey, rowVersion, rowValidators, onCommit, onReconcile, allowIdempotentRetry } = options
   return { mode, scopeKey, rowVersion, onCommit, onReconcile, allowIdempotentRetry, rowValidators: rowValidators && {
-    project: rowValidators.project, columns: rowValidators.columns?.slice(), sync: rowValidators.sync?.slice()
+    project: rowValidators.project, columns: rowValidators.columns?.slice(), sync: rowValidators.sync?.slice(),
+    async: rowValidators.async?.slice()
   } }
 }
 
@@ -151,6 +160,9 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   let sequence = 0
   let guardedCells = 0
   let lastCheckedSchema = host.schema?.()
+  let validationGeneration = 0
+  let validation: ReturnType<typeof createAsyncValidation> | undefined
+  let validationGuard: { generation: number; schema: number | undefined; current: () => boolean } | undefined
 
   const transact = <T>(fallback: T, work: () => T): T => {
     if (!live || locked || host.blocked?.()) return fallback
@@ -162,6 +174,40 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     emit({ type, address, state: getState() })
   const current = (tx: Transaction) => live && (tx === transaction || retained.get(tx.request.transactionId) === tx)
   const draft = (address: GridEditAddress) => batch?.rows.get(address.rowKey)?.get(address.columnKey)
+  const hasColumn = (key: string) => host.hasColumn?.(key) ?? host.column(key) !== undefined
+  const noValidation = Object.freeze({ checked: false, pending: false, issues: empty })
+  const cellValidation = (address: GridEditAddress) => validation?.view(address) ?? noValidation
+
+  function combinedIssues(address: GridEditAddress, immediate: readonly GridEditIssue[]): readonly GridEditIssue[] {
+    const async = cellValidation(address).issues
+    return !async.length ? immediate : !immediate.length ? async : Object.freeze([...immediate, ...async])
+  }
+
+  function scheduleValidation(plans: readonly AsyncValidationPlan[], unchanged: () => boolean) {
+    if (!plans.length) return noValidation
+    if (!validation) validation = createAsyncValidation(host.validationPool?.() ?? createGridValidationPool(), hasColumn,
+      plan => transact(undefined, () => emit({ type: 'validation',
+        address: plan.target.kind === 'cell' ? plan.target.address : undefined, state: getState() })))
+    const generation = validationGeneration
+    const schema = host.schema?.()
+    if (validationGuard?.generation !== generation || validationGuard.schema !== schema) {
+      validationGuard = { generation, schema, current: () => live && generation === validationGeneration && schema === host.schema?.() }
+    }
+    const valid = validationGuard.current
+    const issues: GridEditIssue[] = []
+    let pending = false
+    for (const plan of plans) {
+      if (!unchanged()) break
+      const entry = validation.apply(plan, valid)
+      if (!entry) continue
+      if ('code' in entry) issues.push(entry)
+      else {
+        pending ||= entry.pending > 0
+        for (const issue of entry.issues) issues.push(issue)
+      }
+    }
+    return { checked: true, issues: issues.length ? Object.freeze(issues) : empty, pending }
+  }
 
   function effectiveValue(rowKey: GridRowKey, row: unknown, columnKey: string): unknown {
     const staged = batch?.rows.get(rowKey)?.get(columnKey)
@@ -169,16 +215,18 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   }
 
   function setDraft(address: GridEditAddress, next?: Draft) {
-    if (!batch) return
+    if (!batch) return false
     let row = batch.rows.get(address.rowKey)
     const previous = row?.get(address.columnKey)
     if (previous?.conflict) batch.conflictCount--
+    if (previous?.issues.length) batch.invalidCount--
     if (next) {
       if (!row) batch.rows.set(address.rowKey, row = new Map())
       const indexed = { ...next, index: previous?.index ?? batch.entries.length }
       row.set(address.columnKey, indexed)
       batch.entries[indexed.index] = indexed
       if (next.conflict) batch.conflictCount++
+      if (next.issues.length) batch.invalidCount++
     } else if (previous && row) {
       row.delete(address.columnKey)
       remote?.delete(address.rowKey, address.columnKey, !row.size)
@@ -188,7 +236,9 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         last.index = previous.index
         batch.entries[last.index] = last
       }
+      return validation?.invalidate(address, !row.size) ?? false
     }
+    return false
   }
 
   function applyRequestedMode() {
@@ -210,8 +260,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         const rowVersion = config.rowVersion?.(latest.row)
         const diverges = !Object.is(staged.proposed, latest.original)
         const rebased = { ...staged, original: latest.original, column: latest.column, rowVersion, conflict: undefined }
-        const issues = diverges ? checks(rebased, latest.column, staged.proposed) : empty
-        if (!live || batch !== session || observed !== revision || config !== options || schema !== host.schema?.()) return false
+        const plans: AsyncValidationPlan[] = []
+        const unchanged = () => live && batch === session && observed === revision && config === options && schema === host.schema?.()
+        const issues = diverges ? checks(rebased, latest.column, staged.proposed, true, plans) : empty
+        if (!unchanged()) return false
         if (diverges && remote) {
           const validation = captureRemoteValidation(latest.row, latest.column.validators)
           if (!captureRemoteRow(address.rowKey, latest.row, config, () =>
@@ -219,6 +271,11 @@ export function createEditingController(host: Host, options: GridEditingOptions,
           remote.setCell(address.rowKey, address.columnKey, validation)
         }
         setDraft(address, diverges ? { ...rebased, issues } : undefined)
+        if (diverges) {
+          validation?.invalidate(address)
+          if (!unchanged()) return false
+          scheduleValidation(plans, unchanged)
+        }
       } catch { return false }
     } else return false
     session.issues = empty
@@ -250,7 +307,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       active: active && Object.freeze({ address: active.address, suspended: active.suspended }),
       phase: phase ?? (active?.conflict || batch?.conflictCount ? 'conflicted' : active || batch ? 'editing' : 'idle'),
       dirtyCellCount: batch?.entries.length ?? dirty, dirtyRowCount: batch?.rows.size ?? dirty,
-      issues: active?.issues.length ? active.issues : batch?.issues ?? empty,
+      issues: active ? combinedIssues(active.address, active.issues) : batch?.issues ?? empty,
       recovery: Object.freeze([
         ...(transaction && transaction.phase !== 'saving' ? [recovery(transaction)] : []),
         ...Array.from(retained.values(), recovery)
@@ -259,10 +316,13 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   }
 
   function change(editor: Change, proposed: Value): GridCellChange {
+    const state = cellValidation(editor.address)
+    const issues = combinedIssues(editor.address, editor.issues)
     return Object.freeze({
       address: editor.address, originalValue: editor.original, proposedValue: proposed,
-      originalRowVersion: editor.rowVersion, validation: editor.issues.length ? 'invalid' : 'valid',
-      issues: editor.issues, conflict: editor.conflict
+      originalRowVersion: editor.rowVersion, validation: issues.length ? 'invalid' : state.pending ? 'pending'
+        : !state.checked && (editor.column.validators?.async?.length || options.rowValidators?.async?.length) ? 'unchecked' : 'valid',
+      issues, conflict: editor.conflict
     })
   }
 
@@ -270,22 +330,29 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     return Object.freeze({ target: Object.freeze({ kind: 'cell', address }), code, message, source })
   }
 
-  function rejectionIssues(result: unknown, address: GridEditAddress): readonly GridEditIssue[] {
+  function scopedServerIssues(tx: Transaction, result: unknown): readonly GridEditIssue[] {
     const reported = (result as { issues?: unknown }).issues
-    if (Array.isArray(reported)) {
-      const valid: GridEditIssue[] = []
-      for (const item of reported) {
-        if (typeof item?.code !== 'string' || typeof item.message !== 'string' || !item.message.trim()) continue
-        if (item.target?.kind === 'cell' && item.target.address && sameEditAddress(address, item.target.address)) {
-          valid.push(issue(address, item.code, item.message, 'server'))
-        } else if (item.target?.kind === 'row' && item.target.rowKey === address.rowKey) {
-          valid.push(Object.freeze({ target: Object.freeze({ kind: 'row', rowKey: address.rowKey }),
-            code: item.code, message: item.message, source: 'server' }))
-        }
+    if (!Array.isArray(reported) || reported.length > 2_048) return empty
+    const rows = new Set(tx.affectedRows)
+    const issues: GridEditIssue[] = []
+    let characters = 0
+    for (const item of reported) {
+      const code = item && Object.getOwnPropertyDescriptor(item, 'code')?.value
+      const message = item && Object.getOwnPropertyDescriptor(item, 'message')?.value
+      const target: GridEditTarget | undefined = item && Object.getOwnPropertyDescriptor(item, 'target')?.value
+      if (typeof code !== 'string' || !code.trim() || typeof message !== 'string' || !message.trim()) continue
+      if ((characters += code.length + message.length) > 65_536) return empty
+      if (target?.kind === 'cell' && target.address && rows.has(target.address.rowKey) &&
+          typeof target.address.columnKey === 'string' && hasColumn(target.address.columnKey)) {
+        const address = Object.freeze({ rowKey: target.address.rowKey, columnKey: target.address.columnKey })
+        issues.push(issue(address, code, message, 'server'))
+      } else if (target?.kind === 'row' && rows.has(target.rowKey)) {
+        issues.push(editingIssue({ kind: 'row', rowKey: target.rowKey }, code, message, 'server'))
+      } else if (target?.kind === 'batch' && tx.request.mode === 'batch') {
+        issues.push(editingIssue({ kind: 'batch' }, code, message, 'server'))
       }
-      if (valid.length) return Object.freeze(valid)
     }
-    return Object.freeze([issue(address, 'rejected', 'The application rejected this edit.', 'server')])
+    return issues.length ? Object.freeze(issues) : empty
   }
 
   function resolve(address: GridEditAddress, proposed?: unknown, column = host.column(address.columnKey)) {
@@ -330,6 +397,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       active.raw = input
       active.proposed = undefined
       active.issues = empty
+      if (!batch) validation?.clearCell(active.address, true)
       signalChange()
     })
   }
@@ -338,6 +406,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     const editor = active
     active = null
     retry = undefined
+    if (editor && !batch) validation?.clearCell(editor.address, true)
     applyRequestedMode()
     if (editor) emit({ type: 'end', address: editor.address, reason })
   }
@@ -352,6 +421,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   function closeBatch(action: 'discarded' | 'committed') {
     batch = undefined
     remote?.clear()
+    validation?.clear()
     end(action === 'committed' ? 'committed' : 'cancelled')
     emit({ type: 'batch', action })
   }
@@ -478,36 +548,20 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   }
 
   function rejectBatch(tx: Transaction, result: unknown): readonly GridEditIssue[] {
-    const incoming = result as { issues?: readonly GridEditIssue[]; conflicts?: readonly GridEditConflict[] }
+    const incoming = result as { conflicts?: readonly GridEditConflict[] }
     const session = batch!
-    const issues: GridEditIssue[] = []
+    const issues = scopedServerIssues(tx, result)
     const byDraft = new Map<Draft, GridEditIssue[]>()
-    for (const reported of Array.isArray(incoming.issues) ? incoming.issues : empty) {
-      if (!reported || typeof reported.code !== 'string' || !reported.code.trim() ||
-          typeof reported.message !== 'string' || !reported.message.trim()) continue
+    for (const reported of issues) {
       const target = reported.target
-      let targets: Iterable<IndexedDraft>
-      let sanitized: GridEditIssue
-      if (target?.kind === 'cell') {
-        const staged = target.address && draft(target.address)
-        if (!staged) continue
-        targets = [staged]
-        sanitized = issue(staged.address, reported.code, reported.message, 'server')
-      } else if (target?.kind === 'row') {
-        const row = session.rows.get(target.rowKey)
-        if (!row) continue
-        targets = row.values()
-        sanitized = editingIssue({ kind: 'row', rowKey: target.rowKey }, reported.code, reported.message, 'server')
-      } else if (target?.kind === 'batch') {
-        targets = empty
-        sanitized = editingIssue({ kind: 'batch' }, reported.code, reported.message, 'server')
-      } else continue
-      issues.push(sanitized)
-      for (const staged of targets) {
-        const entry = byDraft.get(staged)
-        if (entry) entry.push(sanitized)
-        else byDraft.set(staged, [sanitized])
-      }
+      if (target.kind === 'batch') continue
+      const row = session.rows.get(target.kind === 'cell' ? target.address.rowKey : target.rowKey)
+      const exact = target.kind === 'cell' ? row?.get(target.address.columnKey) : undefined
+      const staged = exact ?? row?.values().next().value
+      if (!staged) continue
+      const entry = byDraft.get(staged)
+      if (entry) entry.push(reported)
+      else byDraft.set(staged, [reported])
     }
     const conflicts = new Set<Draft>()
     for (const reported of Array.isArray(incoming.conflicts) ? incoming.conflicts : empty) {
@@ -522,9 +576,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         setDraft(staged.address, { ...staged, issues: messages ? Object.freeze(messages) : staged.issues, conflict })
       }
     }
-    if (!issues.length) issues.push(editingIssue({ kind: 'batch' }, 'rejected', 'The application rejected this batch.', 'server'))
-    session.issues = Object.freeze(issues.filter(item => item.target.kind === 'batch'))
-    return Object.freeze(issues)
+    const routed = issues.length ? issues :
+      Object.freeze([editingIssue({ kind: 'batch' }, 'rejected', 'The application rejected this batch.', 'server')])
+    session.issues = Object.freeze(routed.filter(item => item.target.kind === 'batch'))
+    return routed
   }
 
   function disarm(tx: Transaction) {
@@ -668,7 +723,9 @@ export function createEditingController(host: Host, options: GridEditingOptions,
           reconcileDrafts()
           return
         }
-        const issues = rejectionIssues(result, submitted.address)
+        const reported = scopedServerIssues(tx, result)
+        const issues = reported.length ? reported :
+          Object.freeze([issue(submitted.address, 'rejected', 'The application rejected this edit.', 'server')])
         const conflicts = (result as { conflicts?: readonly GridEditConflict[] }).conflicts
         const matching = Array.isArray(conflicts) && conflicts.some(conflict => conflict?.address &&
           sameEditAddress(conflict.address, submitted.address))
@@ -708,15 +765,27 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       if (!unchanged()) return Promise.resolve(unavailable)
       if (!parsed.ok) return Promise.resolve(invalid(editor, [issue(editor.address, parsed.code, parsed.message, 'parse')]))
       const proposed = parsed.value
-      const issues = checks(editor, column, proposed)
+      const plans: AsyncValidationPlan[] = []
+      const issues = checks(editor, column, proposed, true, plans)
       if (!unchanged()) return Promise.resolve(unavailable)
-      if (issues.length) return Promise.resolve(invalid(editor, issues, proposed))
+      if (issues.length) {
+        validation?.clearCell(editor.address, true)
+        if (!unchanged()) return Promise.resolve(unavailable)
+        return Promise.resolve(invalid(editor, issues, proposed))
+      }
       if (Object.is(proposed, editor.original)) {
         end('cancelled')
         return Promise.resolve({ status: 'no-changes' })
       }
       editor.proposed = proposed
       editor.issues = empty
+      const async = scheduleValidation(plans, unchanged)
+      if (!unchanged()) return Promise.resolve(unavailable)
+      if (async.pending || async.issues.length) {
+        if (async.issues.some(item => item.code === 'validation-capacity')) editor.issues = async.issues
+        signalChange('validation')
+        return Promise.resolve({ status: async.issues.length ? 'invalid' : 'validation-pending', issues: async.issues, conflicts: empty })
+      }
       return dispatch([change(editor, proposed)], [column], [editor.address.rowKey], config,
         () => !!host.displayed(editor.address) && !!host.column(editor.address.columnKey)?.visible && unchanged(),
         retry && Object.is(retry.proposed, proposed) ? retry.id : undefined)
@@ -769,7 +838,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     void Promise.resolve(receipt).then(received, () => received({ status: 'indeterminate', reason: 'transport' }))
   }
 
-  function checks(editor: Change, column: EditingColumn, proposed: Value, includeRow = true) {
+  function checks(editor: Change, column: EditingColumn, proposed: Value, includeRow = true, plans?: AsyncValidationPlan[]) {
     const observed = revision
     const schema = host.schema?.()
     const config = options
@@ -786,13 +855,15 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       return validateEdit({
         editor: column, address: editor.address, original: editor.original, proposed,
         row, rules: column.rules, cell: column.validators, rowRules: includeRow ? config.rowValidators : undefined,
-        hasColumn: key => host.hasColumn?.(key) ?? host.column(key) !== undefined,
+        hasColumn,
         read: key => effectiveValue(editor.address.rowKey, row, key),
         readStaged: unloaded ? key => batch?.rows.get(editor.address.rowKey)?.get(key)?.proposed : undefined,
         retained: unloaded ? (rules, target) => {
           const dependencies = target.kind === 'cell' ? cached?.cells.get(editor.address.columnKey) : cached?.validation
           return dependencies && matchesDependencies(rules, dependencies, dependencyRevision) ? dependencies : undefined
         } : undefined,
+        prepare: plans && (column.validators?.async?.length || includeRow && config.rowValidators?.async?.length)
+          ? plan => plans.push(plan) : undefined,
         current: () => live && observed === revision && schema === host.schema?.() && config === options
       })
     } finally { validating = false }
@@ -821,8 +892,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     if (diverges && !prior && session.entries.length >= batchCapacity) {
       return invalid(editor, [issue(address, 'batch-limit', 'Save or revert changes before adding more cells.', 'rule')])
     }
-    const issues = diverges ? checks(editor, column, proposed) : empty
+    const plans: AsyncValidationPlan[] = []
+    const issues = diverges ? checks(editor, column, proposed, true, plans) : empty
     if (!unchanged()) return unavailable
+    let invalidated = false
     if (diverges) {
       if (remote) {
         const row = host.row(address.rowKey)
@@ -831,9 +904,20 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         remote.setCell(address.rowKey, address.columnKey, validation)
       }
       setDraft(address, { address, original: editor.original, column, proposed, rowVersion: editor.rowVersion, issues })
-    } else setDraft(address)
+      if (!prior || !Object.is(prior.proposed, proposed)) invalidated = validation?.invalidate(address) ?? false
+      if (issues.length) validation?.clearCell(address, true)
+      if (!unchanged()) return unavailable
+      const async = scheduleValidation(plans, unchanged)
+      if (!unchanged()) return unavailable
+      const capacityIssues = async.issues.filter(item => item.code === 'validation-capacity')
+      if (capacityIssues.length) {
+        setDraft(address, { address, original: editor.original, column, proposed, rowVersion: editor.rowVersion,
+          issues: Object.freeze(capacityIssues) })
+      }
+    } else invalidated = setDraft(address)
     session.issues = empty
     end('staged')
+    if (invalidated) emit({ type: 'validation', state: getState() })
     return { status: diverges || prior ? 'staged' : 'no-changes' }
   }
 
@@ -868,6 +952,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       const columns: EditingColumn[] = []
       const issues: GridEditIssue[] = []
       const conflicts: GridEditConflict[] = []
+      const plans: AsyncValidationPlan[] = []
       for (const cells of session.rows.values()) {
         let checkRow = true
         for (const staged of cells.values()) {
@@ -880,7 +965,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
           }
           if (staged.conflict) setDraft(staged.address, { ...staged, conflict: undefined })
           const column = host.column(staged.address.columnKey)!
-          const messages = checks(staged, column, staged.proposed, checkRow)
+          const messages = checks(staged, column, staged.proposed, checkRow, plans)
           if (!unchanged()) return Promise.resolve(unavailable)
           if (messages !== staged.issues) setDraft(staged.address, { ...staged, issues: messages, conflict: undefined })
           for (const message of messages) issues.push(message)
@@ -897,6 +982,13 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       if (issues.length) {
         signalChange('validation')
         return Promise.resolve({ status: 'invalid', issues: Object.freeze(issues), conflicts: empty })
+      }
+      const async = scheduleValidation(plans, unchanged)
+      if (!unchanged()) return Promise.resolve(unavailable)
+      if (async.issues.length || async.pending) {
+        session.issues = async.issues.filter(item => item.target.kind === 'batch' || item.code === 'validation-capacity')
+        signalChange('validation')
+        return Promise.resolve({ status: async.issues.length ? 'invalid' : 'validation-pending', issues: async.issues, conflicts: empty })
       }
       session.issues = empty
       return dispatch(changes, columns, [...session.rows.keys()], config, unchanged)
@@ -925,6 +1017,45 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     if (!live || editor !== active || observed !== revision || schema !== host.schema?.() || config !== options) return
     editor.issues = Object.freeze([...result])
     signalChange('validation')
+  }
+
+  function refreshValidation() {
+    if (!validation || transaction || validating || !live) return
+    const observed = revision
+    const config = options
+    const schema = host.schema?.()
+    const session = batch
+    const unchanged = () => live && observed === revision && config === options && schema === host.schema?.() && session === batch
+    const plans: AsyncValidationPlan[] = []
+    let refreshed = false
+    function check(staged: Change, proposed: Value, includeRow: boolean) {
+      if (!validation!.has(staged.address.rowKey, staged.address.columnKey) &&
+          !(includeRow && validation!.has(staged.address.rowKey))) return
+      refreshed = true
+      const column = host.column(staged.address.columnKey)
+      const before = plans.length
+      const issues = column && !staged.conflict ? checks(staged, column, proposed, includeRow, plans) : empty
+      if (!unchanged()) return
+      const newPlans = plans.slice(before)
+      if (!newPlans.some(plan => plan.target.kind === 'cell')) validation!.clearCell(staged.address, false)
+      if (includeRow && !newPlans.some(plan => plan.target.kind === 'row')) validation!.clearRow(staged.address.rowKey)
+      if (!unchanged()) return
+      if (session && draft(staged.address)) setDraft(staged.address, { ...staged, proposed, issues })
+      else if (active === staged) active.issues = issues
+    }
+    if (session) {
+      for (const row of session.rows.values()) {
+        let includeRow = true
+        for (const staged of row.values()) {
+          check(staged, staged.proposed, includeRow)
+          if (!unchanged()) return
+          includeRow = false
+        }
+      }
+    } else if (active?.proposed !== undefined) check(active, active.proposed, true)
+    if (!refreshed || !unchanged()) return
+    scheduleValidation(plans, unchanged)
+    if (unchanged()) signalChange('validation')
   }
 
   function find(publication: GridEditPublication): Transaction | undefined {
@@ -960,6 +1091,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         if (active) suspendEditor(active)
         return
       }
+      validationGeneration++
       const tagged = publication && find(publication)
       const transactions = transaction ? [transaction, ...retained.values()] : retained.values()
       for (const tx of transactions) {
@@ -993,6 +1125,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         recheck()
         revalidate()
         reconcileDrafts()
+        refreshValidation()
       }
     } finally { locked = before }
   }
@@ -1088,7 +1221,9 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         return !!target?.column.visible && target.eligible
       } catch { return false }
     }),
-    setInput, present: () => live ? active : null, draft, canRetry,
+    setInput, present: () => live ? active : null, draft, canRetry, cellValidation,
+    validationPending: () => validation?.pending() ?? false,
+    validationInvalid: () => !!(batch?.invalidCount || validation?.invalid()),
     reviewChanges: (offset, limit) => batch?.entries.slice(offset, offset + limit)
       .map(staged => change(staged, staged.proposed)) ?? empty,
     configure(next) {
@@ -1101,25 +1236,31 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       if (next.mode === options.mode && !rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit &&
           options.onReconcile === next.onReconcile && options.allowIdempotentRetry === next.allowIdempotentRetry) return
       options = captureOptions(next)
+      if (rulesChanged) validationGeneration++
       applyRequestedMode()
       this.recheck()
-      if (rulesChanged) transact(undefined, revalidate)
+      if (rulesChanged) {
+        if (locked && validation) queueMicrotask(() => transact(undefined, refreshValidation))
+        transact(undefined, () => { revalidate(); refreshValidation() })
+      }
       if (batch && !locked) signalChange()
     },
     recheck() {
       transact(undefined, () => {
         recheck()
         if (transaction) verify(transaction)
-        else if (batch && lastCheckedSchema !== host.schema?.()) {
+        else if (lastCheckedSchema !== host.schema?.()) {
           lastCheckedSchema = host.schema?.()
+          validationGeneration++
           reconcileDrafts()
+          refreshValidation()
         }
       })
     },
     adopted, publish, recover, commitEdit: commit, commitBatch,
     beginBatch: () => transact(false, () => {
       if (mode !== 'batch' || batch || active || transaction) return false
-      batch = { rows: new Map(), entries: [], issues: empty, conflictCount: 0 }
+      batch = { rows: new Map(), entries: [], issues: empty, conflictCount: 0, invalidCount: 0 }
       emit({ type: 'batch', action: 'opened' })
       return live && !!batch
     }),
@@ -1146,10 +1287,11 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     revertChange: address => transact(false, () => {
       if (batch) {
         if (transaction || !draft(address)) return false
-        setDraft(address)
+        const invalidated = setDraft(address)
         batch.issues = empty
         if (active && sameEditAddress(active.address, address)) end('cancelled')
         else signalChange('change', address)
+        if (invalidated) emit({ type: 'validation', state: getState() })
         return true
       }
       if (!active || transaction || !sameEditAddress(address, active.address)) return false
@@ -1182,6 +1324,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       live = false
       active = null
       batch = undefined
+      validation?.clear()
       remote?.clear()
       const transactions = transaction ? [transaction, ...retained.values()] : [...retained.values()]
       transaction = undefined

@@ -1,0 +1,89 @@
+{
+  "node": "v22.22.3",
+  "results": [
+    {
+      "repetition": 0,
+      "count": 1000,
+      "stageAndScheduleP95Ms": 0.034099999999995134,
+      "settlementP95Ms": 0.01269999999999527,
+      "queuedHeap": 2595376,
+      "settledHeap": 1746160,
+      "disposedHeap": 483864,
+      "peakLive": 8,
+      "queued": {
+        "live": 8,
+        "queued": 992
+      }
+    },
+    {
+      "repetition": 0,
+      "count": 10000,
+      "stageAndScheduleP95Ms": 0.019400000000018736,
+      "settlementP95Ms": 0.015599999999949432,
+      "queuedHeap": 26062392,
+      "settledHeap": 16836056,
+      "disposedHeap": 3815752,
+      "peakLive": 8,
+      "queued": {
+        "live": 8,
+        "queued": 9992
+      }
+    },
+    {
+      "repetition": 1,
+      "count": 1000,
+      "stageAndScheduleP95Ms": 0.05009999999992942,
+      "settlementP95Ms": 0.020299999999906504,
+      "queuedHeap": 2603888,
+      "settledHeap": 1721536,
+      "disposedHeap": 487984,
+      "peakLive": 8,
+      "queued": {
+        "live": 8,
+        "queued": 992
+      }
+    },
+    {
+      "repetition": 1,
+      "count": 10000,
+      "stageAndScheduleP95Ms": 0.025799999999890133,
+      "settlementP95Ms": 0.009900000000016007,
+      "queuedHeap": 25913640,
+      "settledHeap": 16602696,
+      "disposedHeap": 3518712,
+      "peakLive": 8,
+      "queued": {
+        "live": 8,
+        "queued": 9992
+      }
+    },
+    {
+      "repetition": 2,
+      "count": 1000,
+      "stageAndScheduleP95Ms": 0.06580000000008113,
+      "settlementP95Ms": 0.026400000000194268,
+      "queuedHeap": 2592712,
+      "settledHeap": 1832656,
+      "disposedHeap": 589944,
+      "peakLive": 8,
+      "queued": {
+        "live": 8,
+        "queued": 992
+      }
+    },
+    {
+      "repetition": 2,
+      "count": 10000,
+      "stageAndScheduleP95Ms": 0.01470000000017535,
+      "settlementP95Ms": 0.013400000000274304,
+      "queuedHeap": 25798368,
+      "settledHeap": 16562952,
+      "disposedHeap": 3438584,
+      "peakLive": 8,
+      "queued": {
+        "live": 8,
+        "queued": 9992
+      }
+    }
+  ]
+}

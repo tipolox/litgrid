@@ -10,6 +10,7 @@ const maxSnapshotDepth = 16
 const maxSnapshotEntries = 2048
 const maxSnapshotCharacters = 65536
 const empty = Object.freeze([]) as readonly never[]
+const emptyValues: ReadonlyMap<string, GridValidationValue> = new Map()
 
 export function isEditScalar(value: unknown): value is GridSelectValue {
   return value === null || typeof value === 'string' || typeof value === 'boolean' ||
@@ -108,7 +109,9 @@ function snapshotter() {
       const prototype = Object.getPrototypeOf(input)
       if (prototype !== null && prototype !== Object.prototype) throw TypeError('Unsupported snapshot record')
       const result: Record<string, GridValidationValue> = Object.create(null)
-      for (const key of Reflect.ownKeys(input)) {
+      const keys = Reflect.ownKeys(input)
+      if (keys.length > remaining) throw TypeError('Snapshot limit')
+      for (const key of keys) {
         const property = Object.getOwnPropertyDescriptor(input, key)
         if (typeof key !== 'string' || !property || !('value' in property) || (characters -= key.length) < 0) {
           throw TypeError('Unsupported snapshot property')
@@ -166,70 +169,167 @@ type Validation = {
   readStaged?(key: string): GridSelectValue | undefined
   retained?(rules: ValidatorProjection, target: GridEditTarget): RetainedDependencies | undefined
   current?(): boolean
+  prepare?(plan: AsyncValidationPlan): void
+}
+
+type ValidationTarget = Extract<GridEditTarget, { kind: 'cell' | 'row' }>
+interface ValidationValues extends Iterable<[string, GridValidationValue]> {
+  readonly size: number
+  get(key: string): GridValidationValue
+  has(key: string): boolean
+  keys(): Iterable<string>
+}
+class SingleDependency implements ValidationValues {
+  readonly size = 1
+  constructor(private readonly key: string, private readonly value: GridValidationValue) {}
+  has(key: string) { return this.key === key }
+  get(key: string) { return this.has(key) ? this.value : undefined }
+  *keys() { yield this.key }
+  *[Symbol.iterator](): Generator<[string, GridValidationValue]> { yield [this.key, this.value] }
+}
+
+type ContextValues = {
+  readonly values: ValidationValues
+  readonly fields?: GridValidationValue
+  readonly original?: GridSelectValue
+  readonly proposed?: GridSelectValue
+  readonly ownColumn?: string
+}
+export type AsyncValidationPlan = Readonly<{
+  target: ValidationTarget
+  rowKey: GridEditAddress['rowKey']
+  snapshot: ContextValues
+  rules: readonly unknown[]
+  size: number
+  launch(index: number, signal: AbortSignal): unknown
+}>
+
+function contextFor<T extends GridEditValidationContext>(rowKey: GridEditAddress['rowKey'], snapshot: ContextValues,
+  extend: (common: GridEditValidationContext) => T) {
+  let undeclared = false
+  const context = Object.freeze(extend({ rowKey, fields: snapshot.fields, getValue(key) {
+    if (typeof key === 'string' && key === snapshot.ownColumn) return snapshot.proposed
+    if (!snapshot.values.has(key)) {
+      undeclared = true
+      throw TypeError('Undeclared validation dependency')
+    }
+    return snapshot.values.get(key)
+  } }))
+  return { context, checked(result: unknown) {
+    if (undeclared) throw TypeError('Undeclared validation dependency')
+    return result
+  } }
+}
+
+function extendContext<T extends GridEditValidationContext>(
+  address?: GridEditAddress, originalValue?: GridSelectValue, proposedValue?: GridSelectValue
+) {
+  return (common: GridEditValidationContext) =>
+    (address ? { ...common, address, originalValue, proposedValue } : common) as T
+}
+
+export function validationFailure(target: ValidationTarget): GridEditIssue {
+  return editingIssue(target, 'validation-failed', 'This value could not be validated.', 'validator')
+}
+
+export function validationFeedback(result: unknown, target: ValidationTarget, rowKey: GridEditAddress['rowKey'],
+  hasColumn: (key: string) => boolean): readonly GridEditIssue[] {
+  if (result === undefined) return empty
+  if (!Array.isArray(result) || result.length > maxSnapshotEntries) throw TypeError('Invalid validation result')
+  const issues: GridEditIssue[] = []
+  let textLength = 0
+  for (const item of result) {
+    const code = item && Object.getOwnPropertyDescriptor(item, 'code')?.value
+    const message = item && Object.getOwnPropertyDescriptor(item, 'message')?.value
+    const column = item && Object.getOwnPropertyDescriptor(item, 'columnKey')
+    const columnKey = column?.value
+    if (typeof code !== 'string' || !code.trim() || typeof message !== 'string' || !message.trim() ||
+        (textLength += code.length + message.length) > maxSnapshotCharacters ||
+        column && !('value' in column) || columnKey !== undefined && (typeof columnKey !== 'string' || !hasColumn(columnKey))) {
+      throw TypeError('Invalid validation message')
+    }
+    const affected: GridEditTarget = columnKey === undefined ? target :
+      { kind: 'cell', address: Object.freeze({ rowKey, columnKey }) }
+    issues.push(editingIssue(affected, code, message, 'validator'))
+  }
+  return Object.freeze(issues)
+}
+
+function prepareAsync<T extends GridEditValidationContext>(
+  target: ValidationTarget, rowKey: GridEditAddress['rowKey'], snapshot: ContextValues,
+  validators: NonNullable<GridEditValidators<T>['async']>, extend: (common: GridEditValidationContext) => T, size: number
+): AsyncValidationPlan {
+  const rules = validators.slice()
+  return { target, rowKey, snapshot, rules, size, launch(index, signal) {
+    const captured = contextFor(rowKey, snapshot, extend)
+    return Promise.resolve(rules[index](captured.context, signal)).then(captured.checked)
+  } }
 }
 
 export function validateEdit(input: Validation): readonly GridEditIssue[] {
-  const cellTarget: GridEditTarget = { kind: 'cell', address: input.address }
+  const cellTarget = Object.freeze({ kind: 'cell', address: input.address } as const)
   if (input.rules) {
     const message = builtInRules(input.editor, input.rules, input.proposed)
     if (message) return Object.freeze([editingIssue(cellTarget, message.code, message.message, 'rule')])
   }
-  if (!input.cell?.sync?.length && !input.rowRules?.sync?.length) return empty
+  if (!input.cell?.sync?.length && !input.rowRules?.sync?.length &&
+      !(input.prepare && (input.cell?.async?.length || input.rowRules?.async?.length))) return empty
   const issues: GridEditIssue[] = []
+  const plans: AsyncValidationPlan[] = []
   function run<T extends GridEditValidationContext>(
-    rules: GridEditValidators<T> | undefined, target: GridEditTarget, context: (common: GridEditValidationContext) => T
+    rules: GridEditValidators<T> | undefined, target: ValidationTarget
   ) {
-    if (!rules?.sync?.length) return
+    const asyncRules = input.prepare ? rules?.async : undefined
+    if (!rules?.sync?.length && !asyncRules?.length) return
     if (input.current?.() === false) return
     try {
-      const retained = input.retained?.(rules, target)
-      if (input.retained && (rules.columns?.length || rules.project) && !retained) {
+      if (asyncRules && asyncRules.length > 32) throw TypeError('Too many asynchronous validation rules')
+      if ((rules!.columns?.length ?? 0) > maxSnapshotEntries) throw TypeError('Too many validation dependencies')
+      const retained = input.retained?.(rules!, target)
+      if (input.retained && (rules!.columns?.length || rules!.project) && !retained) {
         issues.push(editingIssue(target, 'dependency-unavailable', 'Load this row again to validate its changes.', 'rule'))
         return
       }
-      const { copy: snapshot } = snapshotter()
-      const values = new Map<string, GridValidationValue>()
-      if (target.kind === 'cell') values.set(input.address.columnKey, snapshot(input.proposed))
-      for (const key of rules.columns ?? empty) {
+      const { copy: snapshot, size } = snapshotter()
+      const ownColumn = target.kind === 'cell' ? input.address.columnKey : undefined
+      let values: Map<string, GridValidationValue> | undefined
+      let single: SingleDependency | undefined
+      for (const key of rules!.columns ?? empty) {
         if (typeof key !== 'string' || !input.hasColumn(key)) throw TypeError('Unknown validation dependency')
-        if (values.has(key)) continue
-        if (key === input.address.columnKey) values.set(key, snapshot(input.proposed))
-        else if (retained) {
-          const staged = input.readStaged?.(key)
-          values.set(key, snapshot(staged !== undefined ? staged : retained.values.get(key)))
-        } else values.set(key, snapshot(input.read(key)))
+        if (ownColumn === key || values?.has(key) || single?.has(key)) continue
+        const staged = retained ? input.readStaged?.(key) : undefined
+        const value = snapshot(key === input.address.columnKey ? input.proposed : retained ?
+          staged !== undefined ? staged : retained.values.get(key) : input.read(key))
+        if (values) values.set(key, value)
+        else if (single) {
+          values = new Map(single)
+          values.set(key, value)
+        } else single = new SingleDependency(key, value)
       }
-      const fields = rules.project ? snapshot(retained ? retained.fields : rules.project(input.row)) : undefined
-      const getValue = (key: string) => {
-        if (!values.has(key)) throw TypeError('Undeclared validation dependency')
-        return values.get(key)
-      }
-      const captured = Object.freeze(context({ rowKey: input.address.rowKey, getValue, fields }))
-      for (const validator of rules.sync) {
+      const fields = rules!.project ? snapshot(retained ? retained.fields : rules!.project(input.row)) : undefined
+      const original = target.kind === 'cell' ? snapshot(input.original) as GridSelectValue : undefined
+      const proposed = target.kind === 'cell' ? snapshot(input.proposed) as GridSelectValue : undefined
+      const address = target.kind === 'cell' ? target.address : undefined
+      const rowKey = input.address.rowKey
+      const detached: ContextValues = { values: values ?? single ?? emptyValues, fields, original, proposed, ownColumn }
+      const extend = extendContext<T>(address, original, proposed)
+      for (const validator of rules!.sync ?? empty) {
         if (input.current?.() === false) return
-        const result: unknown = validator(captured)
-        if (result === undefined) continue
-        if (!Array.isArray(result) || result.length > maxSnapshotEntries) {
-          if (result instanceof Promise) void result.catch(() => {})
-          throw TypeError('Invalid validation result')
-        }
-        for (const item of result) {
-          if (!item || typeof item.code !== 'string' || !item.code.trim() || typeof item.message !== 'string' ||
-              !item.message.trim() || item.columnKey !== undefined &&
-              (typeof item.columnKey !== 'string' || !input.hasColumn(item.columnKey))) throw TypeError('Invalid validation message')
-          const affected: GridEditTarget = item.columnKey === undefined ? target : {
-            kind: 'cell', address: Object.freeze({ rowKey: input.address.rowKey, columnKey: item.columnKey })
-          }
-          issues.push(editingIssue(affected, item.code, item.message, 'validator'))
-        }
+        const captured = contextFor(rowKey, detached, extend)
+        const result: unknown = validator(captured.context)
+        if (result && typeof result === 'object' && !Array.isArray(result)) void Promise.resolve(result).catch(() => {})
+        for (const issue of validationFeedback(captured.checked(result), target, rowKey, input.hasColumn)) issues.push(issue)
+      }
+      if (asyncRules?.length) {
+        const { entries, characters } = size()
+        plans.push(prepareAsync(target, rowKey, detached, asyncRules, extend, entries * 48 + characters * 2))
       }
     } catch {
-      issues.push(editingIssue(target, 'validation-failed', 'This value could not be validated.', 'validator'))
+      issues.push(validationFailure(target))
     }
   }
-  run(input.cell, cellTarget, common => ({
-    ...common, address: input.address, originalValue: input.original, proposedValue: input.proposed
-  }))
-  run(input.rowRules, { kind: 'row', rowKey: input.address.rowKey }, common => common)
+  run(input.cell, cellTarget)
+  run(input.rowRules, Object.freeze({ kind: 'row', rowKey: input.address.rowKey }))
+  if (!issues.length && input.current?.() !== false) for (const plan of plans) input.prepare?.(plan)
   return Object.freeze(issues)
 }

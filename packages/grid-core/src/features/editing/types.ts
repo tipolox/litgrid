@@ -16,7 +16,7 @@ export type GridCellChange = Readonly<{
   originalValue: unknown
   proposedValue: unknown
   originalRowVersion?: GridRowKey
-  validation: 'unchecked' | 'valid' | 'invalid'
+  validation: 'unchecked' | 'pending' | 'valid' | 'invalid'
   issues: readonly GridEditIssue[]
   conflict?: GridEditConflict
 }>
@@ -51,6 +51,7 @@ export type GridEditValidators<T, TRow = unknown> = Readonly<{
   columns?: readonly string[]
   project?: GridEditCallback<TRow, [GridEditRow<TRow>], GridValidationValue>
   sync?: readonly ((context: T) => GridEditFeedback)[]
+  async?: readonly ((context: T, signal: AbortSignal) => Promise<GridEditFeedback>)[]
 }>
 export type GridEditRules = Readonly<{
   required?: boolean
@@ -124,7 +125,7 @@ export type GridEditingOptions<TRow = unknown> = Readonly<{
 }>
 export type GridEditCommitResult = Readonly<
   | { status: 'staged' | 'no-changes' | 'unavailable' }
-  | { status: 'invalid' | 'conflict'; issues: readonly GridEditIssue[]; conflicts: readonly GridEditConflict[] }
+  | { status: 'validation-pending' | 'invalid' | 'conflict'; issues: readonly GridEditIssue[]; conflicts: readonly GridEditConflict[] }
   | { status: 'committed' | 'saving' | 'superseded' | 'reconciled'; attemptId: string }
   | { status: 'awaiting-publication' | 'recovery' | 'abandoned'; recovery: GridEditRecoveryState }
   | { status: 'rejected'; attemptId: string; issues: readonly GridEditIssue[] }

@@ -4,6 +4,7 @@ import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
 import {
   createGridEngine,
+  createGridValidationPool,
   isGridEditingExternalApply,
   readGridEditingRow,
   type FilterOperator,
@@ -16,6 +17,7 @@ import {
   type GridEditLocalPublication,
   type GridEditingApi,
   type GridEditingOptions,
+  type GridValidationPool,
   type SelectionChangeDetail,
   type GridExternalState,
   type GridQueryChangeDetail,
@@ -114,6 +116,7 @@ export class DataGrid extends LitElement {
   private lastAdoptedLocalData: unknown[] = []
   private editingState?: EditingState
   private inlineHost?: InlineHost
+  private editingValidationPool?: GridValidationPool
   get editing(): GridEditingOptions | undefined { return this.editingState?.options }
 
   set editing(next: GridEditingOptions | undefined) {
@@ -321,6 +324,7 @@ export class DataGrid extends LitElement {
       updated: () => this.updateComplete
     }, {
       external, row, column: key => this.columnForEdit(key),
+      validationPool: () => this.editingValidationPool ??= createGridValidationPool(),
       hasColumn: key => !!this.sourceColumnForEdit(key),
       dependencyRevision: key => this.sourceColumnForEdit(key)?.edit?.revision,
       read: (source, key) => {

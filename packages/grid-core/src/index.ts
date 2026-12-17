@@ -3,6 +3,8 @@ export type { GridEngine, GridEngineRuntime } from './core/GridEngine.js'
 export type * from './features/editing/types.js'
 /** @internal Shared by the Core controller and the Web editing host. */
 export { createEditingController, sameEditAddress } from './features/editing/controller.js'
+/** @internal Preserve validator slots through Web editing scope changes. */
+export { createGridValidationPool, type GridValidationPool } from './features/editing/validationPool.js'
 /** @internal Reuse Core's validated keyed source without registering another index. */
 export { isGridEditingExternalApply, readGridEditingRow } from './features/editing/source.js'
 /** @internal Keep selected option identity consistent with the controller. */
