@@ -688,6 +688,105 @@ async function optionalEditingStyles(page) {
   check('Editing bookkeeping and stylesheet allocation follow opt-in and first use', result)
 }
 
+async function batchEditing(page) {
+  const target = (row, key) => ({ rowKey: row, columnKey: key })
+  await makeGrid(page, 'accepted', false)
+  await page.evaluate(async () => {
+    const s = window.scenario
+    const { grid } = s
+    grid.config = { selection: { rowKey: 'id' }, pagination: { enabled: true, pageSize: 25 } }
+    grid.editing = { mode: 'batch', onCommit(request) {
+      s.saves++
+      s.request = request
+      return { status: 'accepted', canonical: request.changes.map(({ address, proposedValue }) => ({ address, value: proposedValue })) }
+    } }
+    s.api = grid.getEditing()
+    if (!s.api.beginBatch()) throw Error('Batch failed to open')
+    await grid.updateComplete
+    await new Promise(requestAnimationFrame)
+    await grid.updateComplete
+  })
+  const input = page.locator('yc-grid .inline-editor input')
+  const stage = async (row, column, value, key) => {
+    await focus(page, row, column)
+    await page.keyboard.press('F2')
+    await input.fill(value)
+    await page.keyboard.press(key)
+    await input.waitFor({ state: 'detached' })
+  }
+  const baseline = await page.evaluate(() => window.scenario.calls())
+  await stage(0, 1, 'zz staged', 'Enter')
+  const after = await page.evaluate(() => window.scenario.calls())
+  assert.equal(after - baseline, 1, 'Stage invokes just the edited renderer')
+  assert.equal(await cell(page, 0, 1).locator('.inline-edit-preview').textContent(), 'zz staged')
+  await stage(0, 2, 'other staged', 'Shift+Tab')
+  assert.equal(await cell(page, 0, 1).evaluate(node => node.getRootNode().activeElement === node), true)
+  assert.equal(await page.evaluate(() => window.scenario.saves), 0)
+  assert.equal(await page.evaluate(() => window.scenario.rows[0].name), 'row 0')
+  const review = page.getByText('Review changes (2 cells, 1 row)', { exact: true })
+  await review.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: /Revert name, row 0/i }).waitFor({ state: 'visible' })
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.sortBy('name', 'asc')
+    await grid.updateComplete
+    if (grid.shadowRoot.querySelector('.inline-edit-preview')?.textContent !== 'zz staged') {
+      throw Error('The proposed value changed committed ordering')
+    }
+    grid.setQuickSearch('zz staged')
+    await grid.updateComplete
+  })
+  assert.equal(await page.locator('yc-grid .inline-edit-preview').count(), 0)
+  await page.getByRole('button', { name: /Revert Other, row 0/i }).click()
+  assert.equal(await page.evaluate(() => window.scenario.api.getPendingChanges().length), 1)
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.clearQuickSearch()
+    grid.clearSort()
+    grid.setPage(1)
+    await grid.updateComplete
+  })
+  assert.equal(await page.locator('yc-grid .inline-edit-preview').count(), 0)
+  await page.evaluate(async () => {
+    const { grid } = window.scenario
+    grid.setPage(0)
+    await grid.updateComplete
+  })
+  assert.equal(await cell(page, 0, 1).locator('.inline-edit-preview').textContent(), 'zz staged')
+  const viewport = page.locator('yc-grid .viewport')
+  for (const axis of ['row', 'column']) {
+    await viewport.evaluate(async (node, axis) => {
+      if (axis === 'row') node.scrollTop = 550
+      else node.scrollLeft = 900
+      node.dispatchEvent(new Event('scroll'))
+      await new Promise(requestAnimationFrame)
+      await node.getRootNode().host.updateComplete
+    }, axis)
+    assert.equal(await page.locator('yc-grid .inline-edit-preview').count(), 0)
+    await viewport.evaluate(async node => {
+      node.scrollTop = node.scrollLeft = 0
+      node.dispatchEvent(new Event('scroll'))
+      await new Promise(requestAnimationFrame)
+      await node.getRootNode().host.updateComplete
+    })
+    assert.equal(await cell(page, 0, 1).locator('.inline-edit-preview').textContent(), 'zz staged')
+  }
+  await page.getByRole('button', { name: 'Save batch' }).click()
+  const persisted = await page.evaluate(async address => {
+    const { grid, request, api, rows, saves } = window.scenario
+    const saved = Object.freeze(rows.map(row => row.id === address.rowKey
+      ? Object.freeze({ ...row, name: request.changes[0].proposedValue }) : row))
+    const published = api.publish({ kind: 'local', data: saved, token: request.publicationToken })
+    await grid.updateComplete
+    return { saves, published, batchOpen: api.getState().batchOpen, original: rows[0].name,
+      mountedEditors: grid.shadowRoot.querySelectorAll('.inline-editor input').length }
+  }, target(0, 'name'))
+  assert.deepEqual(persisted, { saves: 1, published: true, batchOpen: false, original: 'row 0', mountedEditors: 0 })
+  check('Batch keyboard, renderer isolation, committed search and order, summary, pagination and both-axis virtualization',
+    { targetedRendererCalls: after - baseline, ...persisted })
+}
+
 await server.listen()
 let browser
 try {
@@ -700,7 +799,8 @@ try {
   page.on('pageerror', error => errors.push(error.stack))
   await page.goto('http://127.0.0.1:5230/inline-editing', { timeout: 60_000 })
   await page.waitForFunction(() => !!customElements.get('yc-grid'), { timeout: 30_000 })
-  if (process.argv.includes('--navigation-benchmark')) await sparseNavigation(page)
+  if (process.argv.includes('--batch-only')) await batchEditing(page)
+  else if (process.argv.includes('--navigation-benchmark')) await sparseNavigation(page)
   else if (process.argv.includes('--native-only')) await verifyBuiltInEditors(page)
   else {
     await run(page)
@@ -709,6 +809,7 @@ try {
       await presentationIsolation(page)
       await optionalEditingStyles(page)
     }
+    if (process.argv.includes('--batch')) await batchEditing(page)
   }
   assert.deepEqual(errors, [])
 } catch (error) {

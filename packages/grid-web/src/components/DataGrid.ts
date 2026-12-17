@@ -75,6 +75,7 @@ type ActiveCell = {
 
 type EditingState = {
   options?: GridEditingOptions
+  columns?: { schema: number; byKey: Map<string, GridColumn | null> }
   view?: { rows: unknown[]; schema: number; visible: boolean }
   needsData: boolean
   boundary: number
@@ -115,7 +116,7 @@ export class DataGrid extends LitElement {
 
   set editing(next: GridEditingOptions | undefined) {
     const state = this.editingState
-    if (next?.mode !== 'inline' || typeof next.onCommit !== 'function') {
+    if ((next?.mode !== 'inline' && next?.mode !== 'batch') || typeof next.onCommit !== 'function') {
       if (!state?.options) return
       state.options = undefined
       // An adoption started before retirement cannot unlock a re-enabled scope.
@@ -159,12 +160,22 @@ export class DataGrid extends LitElement {
 
   private columnForEdit(key: string): EditingColumn | undefined {
     if (key === this.engine.getConfig().selection.rowKey) return undefined
-    const index = this.sourceColumnDefs.findIndex(column => column.key === key)
-    if (index < 0 || this.sourceColumnDefs.some((column, other) => index !== other && column.key === key)) return undefined
-    const column = this.sourceColumnDefs[index]
+    const column = this.sourceColumnForEdit(key)
+    if (!column) return undefined
     const edit = column.edit
     if (!edit || column.accessor && !edit.read) return undefined
     return { ...edit, ...(edit.editor ?? { kind: 'text' }), visible: !this.hiddenColumnKeys.has(key) }
+  }
+
+  private sourceColumnForEdit(key: string): GridColumn | undefined {
+    const editing = this.editingState
+    if (!editing) return undefined
+    if (editing.columns?.schema !== editing.schema) {
+      const byKey = new Map<string, GridColumn | null>()
+      for (const column of this.sourceColumnDefs) byKey.set(column.key, byKey.has(column.key) ? null : column)
+      editing.columns = { schema: editing.schema, byKey }
+    }
+    return editing.columns.byKey.get(key) ?? undefined
   }
 
   private editAddress(rowIndex: number, columnKey: string | undefined): GridEditAddress | undefined {
@@ -287,6 +298,7 @@ export class DataGrid extends LitElement {
       address: cell => address(Number((cell as HTMLElement).dataset.rowIndex), Number((cell as HTMLElement).dataset.columnIndex)),
       activeAddress: () => this.activeCell ? address(this.activeCell.rowIndex, this.activeCell.columnIndex) : undefined,
       cell: target => this.editCell(target),
+      mountedCells: () => this.renderRoot.querySelectorAll<HTMLElement>('.cell[role="gridcell"]'),
       displayed: target => this.locateEdit(target) !== undefined,
       pending: () => this.isUpdatePending,
       adjacent: (target, direction, current) => this.nextEditAddress(target, direction, current),
@@ -304,9 +316,9 @@ export class DataGrid extends LitElement {
       updated: () => this.updateComplete
     }, {
       row, column: key => this.columnForEdit(key),
-      hasColumn: key => this.sourceColumnDefs.some(column => column.key === key),
+      hasColumn: key => !!this.sourceColumnForEdit(key),
       read: (source, key) => {
-        const column = this.sourceColumnDefs.find(column => column.key === key)
+        const column = this.sourceColumnForEdit(key)
         if (column?.edit?.read) return column.edit.read(source)
         if (column?.accessor) throw TypeError('Computed validation dependencies need an explicit read')
         return Reflect.get(source as object, key)
@@ -1055,7 +1067,10 @@ export class DataGrid extends LitElement {
           editing.view = { rows, schema, visible }
           host.controller.recheck()
         }
-      } else editing.view = undefined
+      } else {
+        editing.view = undefined
+        if (host?.controller.getState().batchOpen) host.controller.recheck()
+      }
       host?.sync(true)
     }
     const paginationTarget = this.paginationFocusTarget

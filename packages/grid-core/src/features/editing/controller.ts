@@ -1,7 +1,7 @@
 import type { GridRowKey } from '../../model/GridState.js'
 import type {
   GridBuiltInEditor, GridCellChange, GridEditAccepted, GridEditAddress, GridEditCommitResult, GridEditConflict,
-  GridEditIssue, GridEditingApi, GridEditingEvent, GridEditingOptions, GridEditingState,
+  GridEditIssue, GridEditMode, GridEditingApi, GridEditingEvent, GridEditingOptions, GridEditingState,
   GridEditPersistRequest, GridEditPublication, GridEditReason, GridEditRecoveryState, GridEditValueOptions
 } from './types.js'
 import { canEditScalar, editingIssue, isEditScalar, parseEditorValue, validateEdit } from './validation.js'
@@ -9,22 +9,30 @@ import { canEditScalar, editingIssue, isEditScalar, parseEditorValue, validateEd
 type Value = string | number | boolean | null
 type Cause = GridEditRecoveryState['cause']
 type Clock = { set(task: () => void, delay: number): unknown; clear(timer: unknown): void }
-type Editor = {
+type Change = {
   address: GridEditAddress
   column: EditingColumn
   original: Value
   rowVersion?: GridRowKey
-  raw: unknown
   proposed?: Value
-  suspended: boolean
   issues: readonly GridEditIssue[]
   conflict?: GridEditConflict
 }
-type Evidence = { value: Value | undefined; tagged: boolean; revision: number; cause?: Cause; sourceKnown?: boolean }
+type Editor = Change & { raw: unknown; suspended: boolean }
+type Draft = Change & { proposed: Value }
+type IndexedDraft = Draft & { index: number }
+type Batch = {
+  rows: Map<GridRowKey, Map<string, IndexedDraft>>
+  entries: IndexedDraft[]
+  issues: readonly GridEditIssue[]
+  conflictCount: number
+}
+type Evidence = { values?: readonly Value[]; tagged: boolean; revision: number; cause?: Cause; sourceKnown: boolean }
 type Transaction = {
   request: GridEditPersistRequest
   options: GridEditingOptions
-  column: EditingColumn
+  columns: readonly EditingColumn[]
+  affectedRows: readonly GridRowKey[]
   abort: AbortController
   settle: (result: GridEditCommitResult) => void
   timer?: unknown
@@ -55,6 +63,8 @@ export type EditingController = GridEditingApi & {
   setInput(input: unknown): void
   suspend(): boolean
   present(): Readonly<Editor> | null
+  draft(address: GridEditAddress): Readonly<Draft> | undefined
+  reviewChanges(offset: number, limit: number): readonly GridCellChange[]
   configure(options: GridEditingOptions): void
   recheck(): void
   adopted(publication?: GridEditPublication): void
@@ -72,6 +82,7 @@ const defaultClock: Clock = {
   clear: timer => clearTimeout(timer as ReturnType<typeof setTimeout>)
 }
 const recoveryCapacity = 32
+const batchCapacity = 10_000
 const dispatchDeadline = 30_000
 const publicationDeadline = 10_000
 let nextGeneration = 0
@@ -108,8 +119,11 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   options = captureOptions(options)
   const generation = ++nextGeneration
   const guarded = new Map<GridRowKey, Transaction>()
+  const retained = new Map<string, Transaction>()
   const descriptors = new WeakSet<GridEditPublication>()
   let active: Editor | null = null
+  let batch: Batch | undefined
+  let mode: GridEditMode = options.mode
   let transaction: Transaction | undefined
   let retry: { id: string; proposed: Value } | undefined
   let live = true
@@ -118,6 +132,8 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   let validating = false
   let revision = 0
   let sequence = 0
+  let guardedCells = 0
+  let lastCheckedSchema = host.schema?.()
 
   const transact = <T>(fallback: T, work: () => T): T => {
     if (!live || locked || host.blocked?.()) return fallback
@@ -125,16 +141,74 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     try { return work() } finally { locked = false }
   }
   const emit = (event: GridEditingEvent) => { if (live) host.notify(event) }
-  const signalChange = (type: 'change' | 'validation' = 'change') => emit({ type, address: active?.address, state: getState() })
-  const affectedKey = (tx: Transaction) => tx.request.changes[0].address.rowKey
-  const current = (tx: Transaction) => live && (tx === transaction || guarded.get(affectedKey(tx)) === tx)
+  const signalChange = (type: 'change' | 'validation' = 'change', address = active?.address) =>
+    emit({ type, address, state: getState() })
+  const current = (tx: Transaction) => live && (tx === transaction || retained.get(tx.request.transactionId) === tx)
+  const draft = (address: GridEditAddress) => batch?.rows.get(address.rowKey)?.get(address.columnKey)
+
+  function effectiveValue(rowKey: GridRowKey, row: unknown, columnKey: string): unknown {
+    const staged = batch?.rows.get(rowKey)?.get(columnKey)
+    return staged ? staged.proposed : host.read(row, columnKey)
+  }
+
+  function setDraft(address: GridEditAddress, next?: Draft) {
+    if (!batch) return
+    let row = batch.rows.get(address.rowKey)
+    const previous = row?.get(address.columnKey)
+    if (previous?.conflict) batch.conflictCount--
+    if (next) {
+      if (!row) batch.rows.set(address.rowKey, row = new Map())
+      const indexed = { ...next, index: previous?.index ?? batch.entries.length }
+      row.set(address.columnKey, indexed)
+      batch.entries[indexed.index] = indexed
+      if (next.conflict) batch.conflictCount++
+    } else if (previous && row) {
+      row.delete(address.columnKey)
+      if (!row.size) batch.rows.delete(address.rowKey)
+      const last = batch.entries.pop()!
+      if (last !== previous) {
+        last.index = previous.index
+        batch.entries[last.index] = last
+      }
+    }
+  }
+
+  function applyRequestedMode() {
+    if (!active && !batch && !transaction) mode = options.mode
+  }
+
+  function resolveBatchConflict(address: GridEditAddress, action: 'discard' | 'rebase'): boolean {
+    const session = batch
+    const staged = draft(address)
+    if (!session || !staged?.conflict || transaction) return false
+    if (action === 'discard') setDraft(address)
+    else if (action === 'rebase') {
+      const observed = revision
+      const config = options
+      const schema = host.schema?.()
+      try {
+        const latest = resolve(staged.address, staged.proposed)
+        if (!latest?.eligible || !compatible(staged.column, latest.column)) return false
+        const rowVersion = config.rowVersion?.(latest.row)
+        const diverges = !Object.is(staged.proposed, latest.original)
+        const rebased = { ...staged, original: latest.original, column: latest.column, rowVersion, conflict: undefined }
+        const issues = diverges ? checks(rebased, latest.column, staged.proposed) : empty
+        if (!live || batch !== session || observed !== revision || config !== options || schema !== host.schema?.()) return false
+        setDraft(address, diverges ? { ...rebased, issues } : undefined)
+      } catch { return false }
+    } else return false
+    session.issues = empty
+    if (active && sameEditAddress(active.address, staged.address)) end('cancelled')
+    else signalChange('change', staged.address)
+    return true
+  }
 
   function recovery(tx: Transaction): GridEditRecoveryState {
     return Object.freeze({
       transactionId: tx.request.transactionId, attemptId: tx.request.attemptId,
       phase: tx.phase === 'saving' ? 'recovery' : tx.phase,
       outcome: tx.outcome, receipt: tx.receipt, cause: tx.cause,
-      affectedRows: Object.freeze([affectedKey(tx)]), reconciling: !!tx.reconciliation
+      affectedRows: tx.affectedRows, reconciling: !!tx.reconciliation
     })
   }
 
@@ -144,21 +218,23 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   }
 
   function getState(): GridEditingState {
-    if (!live || (!active && !guarded.size)) return idle
+    if (!live || (!active && !batch && !retained.size && mode === 'inline')) return idle
     const phase = transaction?.phase === 'abandoned' ? 'recovery' : transaction?.phase
     const dirty = active?.proposed !== undefined ? 1 : 0
     return Object.freeze({
-      ...idle, active: active && Object.freeze({ address: active.address, suspended: active.suspended }),
-      phase: phase ?? (active?.conflict ? 'conflicted' : active ? 'editing' : 'idle'),
-      dirtyCellCount: dirty, dirtyRowCount: dirty, issues: active?.issues ?? empty,
+      ...idle, mode, requestedMode: options.mode === mode ? undefined : options.mode, batchOpen: !!batch,
+      active: active && Object.freeze({ address: active.address, suspended: active.suspended }),
+      phase: phase ?? (active?.conflict || batch?.conflictCount ? 'conflicted' : active || batch ? 'editing' : 'idle'),
+      dirtyCellCount: batch?.entries.length ?? dirty, dirtyRowCount: batch?.rows.size ?? dirty,
+      issues: active?.issues.length ? active.issues : batch?.issues ?? empty,
       recovery: Object.freeze([
         ...(transaction && transaction.phase !== 'saving' ? [recovery(transaction)] : []),
-        ...Array.from(guarded.values(), recovery)
+        ...Array.from(retained.values(), recovery)
       ])
     })
   }
 
-  function change(editor: Editor, proposed: Value): GridCellChange {
+  function change(editor: Change, proposed: Value): GridCellChange {
     return Object.freeze({
       address: editor.address, originalValue: editor.original, proposedValue: proposed,
       originalRowVersion: editor.rowVersion, validation: editor.issues.length ? 'invalid' : 'valid',
@@ -196,23 +272,24 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     const effective = proposed === undefined ? original : proposed
     const eligible = typeof column.editable === 'function' ? column.editable(Object.freeze({
       row, rowKey: address.rowKey, address, originalValue: original, proposedValue: effective,
-      getValue: (key: string) => key === address.columnKey ? effective : host.read(row, key)
+      getValue: (key: string) => key === address.columnKey ? effective : effectiveValue(address.rowKey, row, key)
     })) === true : column.editable === true
     return { column, row, original, eligible }
   }
 
   function start(address: GridEditAddress, reason: GridEditReason): boolean {
     return transact(false, () => {
-      if (active || guarded.has(address.rowKey) || !host.displayed(address)) return false
+      if (active || transaction || mode === 'batch' && !batch || guarded.has(address.rowKey) || !host.displayed(address)) return false
       const stable = Object.freeze({ rowKey: address.rowKey, columnKey: address.columnKey })
       let next
       const observed = revision
       const schema = host.schema?.()
       const config = options
       try {
-        const value = resolve(stable)
+        const staged = draft(stable)
+        const value = resolve(stable, staged?.proposed)
         if (!value?.eligible || !value.column.visible) return false
-        next = { address: stable, column: value.column, original: value.original,
+        next = staged ? { ...staged, raw: staged.proposed, suspended: false } : { address: stable, column: value.column, original: value.original,
           rowVersion: config.rowVersion?.(value.row), raw: value.original,
           suspended: false, issues: empty }
       } catch { return false }
@@ -233,10 +310,11 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     })
   }
 
-  function end(reason: 'committed' | 'cancelled' | 'invalidated') {
+  function end(reason: 'staged' | 'committed' | 'cancelled' | 'invalidated') {
     const editor = active
     active = null
     retry = undefined
+    applyRequestedMode()
     if (editor) emit({ type: 'end', address: editor.address, reason })
   }
 
@@ -245,6 +323,12 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     editor.suspended = true
     emit({ type: 'end', address: editor.address, reason: 'suspended' })
     return true
+  }
+
+  function closeBatch(action: 'discarded' | 'committed') {
+    batch = undefined
+    end(action === 'committed' ? 'committed' : 'cancelled')
+    emit({ type: 'batch', action })
   }
 
   function recheck() {
@@ -265,9 +349,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         const parsed = parseEditorValue(column!, editor.raw)
         const result = resolve(editor.address, parsed.ok ? parsed.value : undefined)
         value = result?.original
-        if (!result?.eligible) reason = 'ineligible'
+        if (!result) reason = 'value-changed'
         else if (!Object.is(value, editor.original)) reason = 'value-changed'
         else if (!Object.is(config.rowVersion?.(row), editor.rowVersion)) reason = 'version-changed'
+        else if (!result.eligible) reason = 'ineligible'
       }
       if (!unchanged()) return
       if (!column?.visible || !host.displayed(editor.address) || reason) suspendEditor(editor)
@@ -277,6 +362,95 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       editor.conflict = Object.freeze({ address: editor.address, reason, currentValue: value })
       emit({ type: 'conflict', state: getState(), conflicts: Object.freeze([editor.conflict]) })
     }
+  }
+
+  function inspectDraft(staged: Draft, config: GridEditingOptions): GridEditConflict | undefined {
+    const { address } = staged
+    let reason: GridEditConflict['reason']
+    let value: Value | undefined
+    try {
+      const column = host.column(address.columnKey)
+      const row = host.row(address.rowKey)
+      if (!compatible(staged.column, column)) reason = 'schema-changed'
+      else if (!row) reason = 'row-missing'
+      else {
+        const latest = resolve(address, staged.proposed, column)
+        value = latest?.original
+        if (!latest || !Object.is(value, staged.original)) reason = 'value-changed'
+        else if (!Object.is(config.rowVersion?.(row), staged.rowVersion)) reason = 'version-changed'
+        else if (!latest.eligible) reason = 'ineligible'
+        else return staged.conflict?.reason === 'ineligible' ? undefined : staged.conflict
+      }
+    } catch { reason = 'ineligible' }
+    return Object.freeze({ address, reason, currentValue: value })
+  }
+
+  function reconcileDrafts() {
+    if (!batch || transaction) return
+    const session = batch
+    const observed = revision
+    const config = options
+    const schema = host.schema?.()
+    const conflicts: GridEditConflict[] = []
+    for (const staged of session.entries) {
+      const conflict = inspectDraft(staged, config)
+      if (!live || batch !== session || observed !== revision || schema !== host.schema?.() || config !== options) return
+      if (conflict?.reason !== staged.conflict?.reason || !Object.is(conflict?.currentValue, staged.conflict?.currentValue)) {
+        setDraft(staged.address, { ...staged, conflict })
+        if (conflict) conflicts.push(conflict)
+      }
+    }
+    if (conflicts.length) emit({ type: 'conflict', state: getState(), conflicts: Object.freeze(conflicts) })
+  }
+
+  function rejectBatch(tx: Transaction, result: unknown): readonly GridEditIssue[] {
+    const incoming = result as { issues?: readonly GridEditIssue[]; conflicts?: readonly GridEditConflict[] }
+    const session = batch!
+    const issues: GridEditIssue[] = []
+    const byDraft = new Map<Draft, GridEditIssue[]>()
+    for (const reported of Array.isArray(incoming.issues) ? incoming.issues : empty) {
+      if (!reported || typeof reported.code !== 'string' || !reported.code.trim() ||
+          typeof reported.message !== 'string' || !reported.message.trim()) continue
+      const target = reported.target
+      let targets: Iterable<IndexedDraft>
+      let sanitized: GridEditIssue
+      if (target?.kind === 'cell') {
+        const staged = target.address && draft(target.address)
+        if (!staged) continue
+        targets = [staged]
+        sanitized = issue(staged.address, reported.code, reported.message, 'server')
+      } else if (target?.kind === 'row') {
+        const row = session.rows.get(target.rowKey)
+        if (!row) continue
+        targets = row.values()
+        sanitized = editingIssue({ kind: 'row', rowKey: target.rowKey }, reported.code, reported.message, 'server')
+      } else if (target?.kind === 'batch') {
+        targets = empty
+        sanitized = editingIssue({ kind: 'batch' }, reported.code, reported.message, 'server')
+      } else continue
+      issues.push(sanitized)
+      for (const staged of targets) {
+        const entry = byDraft.get(staged)
+        if (entry) entry.push(sanitized)
+        else byDraft.set(staged, [sanitized])
+      }
+    }
+    const conflicts = new Set<Draft>()
+    for (const reported of Array.isArray(incoming.conflicts) ? incoming.conflicts : empty) {
+      const staged = reported?.address && draft(reported.address)
+      if (staged) conflicts.add(staged)
+    }
+    if (!current(tx) || batch !== session) return empty
+    for (const staged of session.entries) {
+      const messages = byDraft.get(staged)
+      if (messages || conflicts.has(staged)) {
+        const conflict = conflicts.has(staged) ? Object.freeze({ address: staged.address, reason: 'server-conflict' as const }) : staged.conflict
+        setDraft(staged.address, { ...staged, issues: messages ? Object.freeze(messages) : staged.issues, conflict })
+      }
+    }
+    if (!issues.length) issues.push(editingIssue({ kind: 'batch' }, 'rejected', 'The application rejected this batch.', 'server'))
+    session.issues = Object.freeze(issues.filter(item => item.target.kind === 'batch'))
+    return Object.freeze(issues)
   }
 
   function disarm(tx: Transaction) {
@@ -292,10 +466,16 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   function finish(tx: Transaction, result: GridEditCommitResult, close: boolean) {
     if (!current(tx)) return
     disarm(tx)
-    if (guarded.get(affectedKey(tx)) === tx) guarded.delete(affectedKey(tx))
+    if (retained.delete(tx.request.transactionId)) {
+      for (const key of tx.affectedRows) if (guarded.get(key) === tx) guarded.delete(key)
+      guardedCells -= tx.request.changes.length
+    }
     if (transaction === tx) {
       transaction = undefined
-      if (close) end('committed')
+      if (close) {
+        if (tx.request.mode === 'batch') closeBatch('committed')
+        else end('committed')
+      }
     }
     tx.settle(result)
     releaseReconciliation(tx, result)
@@ -314,8 +494,8 @@ export function createEditingController(host: Host, options: GridEditingOptions,
 
   function verify(tx: Transaction) {
     if (!current(tx) || tx.phase === 'saving') return
-    const address = tx.request.changes[0].address
-    if (tx.phase !== 'abandoned' && !compatible(tx.column, host.column(address.columnKey))) {
+    if (tx.phase !== 'abandoned' && tx.request.changes.some(({ address }, index) =>
+      !compatible(tx.columns[index], host.column(address.columnKey)))) {
       tx.freshAfter = revision
       enterRecovery(tx, 'schema-changed')
       return
@@ -327,16 +507,36 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         const reopen = tx === transaction && tx.outcome === 'rejected'
         if (reopen && active) active.issues = empty
         finish(tx, { status: 'reconciled', attemptId: tx.request.attemptId }, false)
-        if (reopen) recheck()
+        if (reopen) { recheck(); reconcileDrafts() }
       }
       return
     }
     if (tx.outcome !== 'accepted') return
     if (evidence?.cause) { enterRecovery(tx, evidence.cause); return }
     if (!freshTag) return
-    if (Object.is(evidence.value, tx.receipt?.canonical[0].value)) {
+    if (evidence.values && tx.receipt?.canonical.every(({ value }, index) => Object.is(evidence.values![index], value))) {
       finish(tx, { status: 'committed', attemptId: tx.request.attemptId }, true)
     } else enterRecovery(tx, 'publication-mismatch')
+  }
+
+  function captureReceipt(tx: Transaction, canonical: unknown): GridEditAccepted | undefined {
+    if (!Array.isArray(canonical) || canonical.length !== tx.request.changes.length) return undefined
+    const positions = new Map<GridRowKey, Map<string, number>>()
+    tx.request.changes.forEach(({ address }, index) => {
+      let row = positions.get(address.rowKey)
+      if (!row) positions.set(address.rowKey, row = new Map())
+      row.set(address.columnKey, index)
+    })
+    const captured: GridEditAccepted['canonical'][number][] = new Array(canonical.length)
+    for (const entry of canonical) {
+      const address = entry && Object.getOwnPropertyDescriptor(entry, 'address')?.value
+      const value = entry && Object.getOwnPropertyDescriptor(entry, 'value')
+      const index = address && positions.get(address.rowKey)?.get(address.columnKey)
+      if (typeof index !== 'number' || captured[index] || !value || !('value' in value) ||
+          !canEditScalar(tx.columns[index], value.value)) return undefined
+      captured[index] = Object.freeze({ address: tx.request.changes[index].address, value: value.value })
+    }
+    return Object.freeze({ status: 'accepted', canonical: Object.freeze(captured) })
   }
 
   function outcome(tx: Transaction, result: unknown, recovered = false) {
@@ -345,20 +545,11 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       const candidate = result as Partial<GridEditAccepted> & { reason?: Cause }
       const candidateStatus: unknown = candidate?.status
       if (candidateStatus === 'accepted') {
-        const canonical = candidate.canonical
-        const value = canonical?.[0]
-        const address = tx.request.changes[0].address
-        const reportedAddress = value?.address
-        const reportedValue = value && Object.getOwnPropertyDescriptor(value, 'value')
-        if (!Array.isArray(canonical) || canonical.length !== 1 || !reportedAddress ||
-            !sameEditAddress(reportedAddress, address) || !reportedValue || !('value' in reportedValue) ||
-            !canEditScalar(tx.column, reportedValue.value)) {
-          enterRecovery(tx, 'invalid-receipt')
-          return
-        }
+        const receipt = captureReceipt(tx, candidate.canonical)
         if (!current(tx)) return
+        if (!receipt) { enterRecovery(tx, 'invalid-receipt'); return }
         tx.outcome = 'accepted'
-        tx.receipt = Object.freeze({ status: 'accepted', canonical: Object.freeze([Object.freeze({ address, value: reportedValue.value })]) })
+        tx.receipt = receipt
         if (tx.phase !== 'abandoned') tx.phase = 'awaiting-publication'
         if (!recovered) {
           tx.timer = clock.set(() => transact(undefined, () => enterRecovery(tx, 'publication-delayed')), publicationDeadline)
@@ -377,8 +568,16 @@ export function createEditingController(host: Host, options: GridEditingOptions,
           return
         }
         const submitted = tx.request.changes[0]
-        if (tx.evidence?.tagged && !tx.evidence.cause && !Object.is(tx.evidence.value, submitted.originalValue)) {
+        const evidence = tx.evidence
+        if (evidence?.tagged && evidence.values && tx.request.changes.some((item, index) =>
+          !Object.is(evidence.values![index], item.originalValue))) {
           enterRecovery(tx, 'unconfirmed')
+          return
+        }
+        if (tx.request.mode === 'batch') {
+          const issues = rejectBatch(tx, result)
+          finish(tx, { status: 'rejected', attemptId: tx.request.attemptId, issues }, false)
+          reconcileDrafts()
           return
         }
         const issues = rejectionIssues(result, submitted.address)
@@ -404,9 +603,10 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   function commit(): Promise<GridEditCommitResult> {
     return transact(Promise.resolve<GridEditCommitResult>(transaction ? status(transaction) : unavailable), () => {
       if (transaction) return Promise.resolve(status(transaction))
+      if (batch) return Promise.resolve(stage())
       const editor = active
       if (!editor || !host.displayed(editor.address) || !host.column(editor.address.columnKey)?.visible ||
-          guarded.size >= recoveryCapacity) return Promise.resolve(unavailable)
+          retained.size >= recoveryCapacity || guardedCells >= batchCapacity) return Promise.resolve(unavailable)
       const observed = revision
       const schema = host.schema?.()
       const config = options
@@ -428,49 +628,58 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       }
       editor.proposed = proposed
       editor.issues = empty
-      const abort = new AbortController()
-      const attemptId = `edit-${generation}-${++sequence}`
-      const transactionId = retry && Object.is(retry.proposed, proposed) ? retry.id : attemptId
-      const token = Object.freeze({ transactionId, attemptId })
-      const request = Object.freeze({ ...token, publicationToken: token, mode: 'inline' as const, scopeKey: config.scopeKey,
-        changes: Object.freeze([change(editor, proposed)]), signal: abort.signal })
-      let settle!: Transaction['settle']
-      const promise = new Promise<GridEditCommitResult>(resolve => { settle = resolve })
-      const tx: Transaction = { request, options: config, column, abort, settle,
-        freshAfter: -1, phase: 'saving', outcome: 'indeterminate' }
-      transaction = tx
-      signalChange()
-      const reachable = host.displayed(editor.address) && host.column(editor.address.columnKey)?.visible
-      if (!current(tx) || !reachable || !unchanged()) {
-        if (current(tx)) transaction = undefined
-        abort.abort()
-        settle({ status: 'superseded', attemptId })
-        if (live && active === editor) signalChange()
-        return promise
-      }
-      // Admission linearizes here, after all synchronous notification and
-      // preflight hooks. From here on the attempt owns the captured callbacks.
-      tx.timer = clock.set(() => transact(undefined, () => {
-        if (!current(tx) || tx.phase !== 'saving') return
-        enterRecovery(tx, 'timeout')
-        tx.abort.abort()
-      }), dispatchDeadline)
-      let receipt
-      allowPublication = true
-      try { receipt = config.onCommit(request) }
-      catch { receipt = { status: 'indeterminate', reason: 'transport' } }
-      finally { allowPublication = false }
-      const received = (result: unknown) => transact(undefined, () => {
-        if (!current(tx) || tx.phase !== 'saving') return
-        disarm(tx)
-        outcome(tx, result)
-      })
-      void Promise.resolve(receipt).then(received, () => received({ status: 'indeterminate', reason: 'transport' }))
-      return promise
+      return dispatch([change(editor, proposed)], [column], [editor.address.rowKey], config,
+        () => !!host.displayed(editor.address) && !!host.column(editor.address.columnKey)?.visible && unchanged(),
+        retry && Object.is(retry.proposed, proposed) ? retry.id : undefined)
     })
   }
 
-  function checks(editor: Editor, column: EditingColumn, proposed: Value) {
+  function dispatch(changes: GridCellChange[], columns: EditingColumn[], affectedRows: GridRowKey[],
+    config: GridEditingOptions, admissible: () => boolean, logicalId?: string): Promise<GridEditCommitResult> {
+    const abort = new AbortController()
+    const attemptId = `edit-${generation}-${++sequence}`
+    const transactionId = logicalId ?? attemptId
+    const token = Object.freeze({ transactionId, attemptId })
+    const request = Object.freeze({ ...token, publicationToken: token, mode, scopeKey: config.scopeKey,
+      changes: Object.freeze(changes), signal: abort.signal })
+    let settle!: Transaction['settle']
+    const promise = new Promise<GridEditCommitResult>(resolve => { settle = resolve })
+    const tx: Transaction = { request, options: config, columns, affectedRows: Object.freeze(affectedRows), abort, settle,
+      freshAfter: -1, phase: 'saving', outcome: 'indeterminate' }
+    transaction = tx
+    signalChange()
+    if (!current(tx) || !admissible()) {
+      if (current(tx)) transaction = undefined
+      abort.abort()
+      settle({ status: 'superseded', attemptId })
+      signalChange()
+      return promise
+    }
+    // Application notifications may synchronously change preconditions.
+    invoke(tx)
+    return promise
+  }
+
+  function invoke(tx: Transaction) {
+    tx.timer = clock.set(() => transact(undefined, () => {
+      if (!current(tx) || tx.phase !== 'saving') return
+      enterRecovery(tx, 'timeout')
+      tx.abort.abort()
+    }), dispatchDeadline)
+    let receipt
+    allowPublication = true
+    try { receipt = tx.options.onCommit(tx.request) }
+    catch { receipt = { status: 'indeterminate', reason: 'transport' } }
+    finally { allowPublication = false }
+    const received = (result: unknown) => transact(undefined, () => {
+      if (!current(tx) || tx.phase !== 'saving') return
+      disarm(tx)
+      outcome(tx, result)
+    })
+    void Promise.resolve(receipt).then(received, () => received({ status: 'indeterminate', reason: 'transport' }))
+  }
+
+  function checks(editor: Change, column: EditingColumn, proposed: Value, includeRow = true) {
     const observed = revision
     const schema = host.schema?.()
     const config = options
@@ -479,12 +688,111 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     try {
       return validateEdit({
         editor: column, address: editor.address, original: editor.original, proposed,
-        row, rules: column.rules, cell: column.validators, rowRules: config.rowValidators,
+        row, rules: column.rules, cell: column.validators, rowRules: includeRow ? config.rowValidators : undefined,
         hasColumn: key => host.hasColumn?.(key) ?? host.column(key) !== undefined,
-        read: key => host.read(row, key),
-        current: () => live && editor === active && observed === revision && schema === host.schema?.() && config === options
+        read: key => effectiveValue(editor.address.rowKey, row, key),
+        current: () => live && observed === revision && schema === host.schema?.() && config === options
       })
     } finally { validating = false }
+  }
+
+  function stage(): GridEditCommitResult {
+    const editor = active
+    const session = batch
+    if (!editor || !session) return unavailable
+    const { address } = editor
+    const column = host.column(address.columnKey)
+    if (!column?.visible || !host.displayed(address)) return unavailable
+    const config = options
+    const observed = revision
+    const schema = host.schema?.()
+    const unchanged = () => live && batch === session && active === editor &&
+      revision === observed && host.schema?.() === schema && options === config
+    recheck()
+    if (!unchanged()) return unavailable
+    if (editor.conflict) return { status: 'conflict', issues: editor.issues, conflicts: [editor.conflict] }
+    const parsed = parseEditorValue(column, editor.raw)
+    if (!parsed.ok) return invalid(editor, [issue(address, parsed.code, parsed.message, 'parse')])
+    const proposed = parsed.value
+    const prior = draft(address)
+    const diverges = !Object.is(proposed, editor.original)
+    if (diverges && !prior && session.entries.length >= batchCapacity) {
+      return invalid(editor, [issue(address, 'batch-limit', 'Save or revert changes before adding more cells.', 'rule')])
+    }
+    const issues = diverges ? checks(editor, column, proposed) : empty
+    if (!unchanged()) return unavailable
+    if (diverges) {
+      setDraft(address, { address, original: editor.original, column, proposed, rowVersion: editor.rowVersion, issues })
+    } else setDraft(address)
+    session.issues = empty
+    end('staged')
+    return { status: diverges || prior ? 'staged' : 'no-changes' }
+  }
+
+  function commitBatch(): Promise<GridEditCommitResult> {
+    const fallback = transaction ? status(transaction) : unavailable
+    return transact(Promise.resolve<GridEditCommitResult>(fallback), () => {
+      if (transaction) return Promise.resolve(status(transaction))
+      const session = batch
+      if (!session) return Promise.resolve(unavailable)
+      if (active) {
+        const result = stage()
+        if (result.status !== 'staged' && result.status !== 'no-changes') return Promise.resolve(result)
+      }
+      if (!live || batch !== session) return Promise.resolve(unavailable)
+      if (!session.entries.length) {
+        closeBatch('committed')
+        return Promise.resolve({ status: 'no-changes' })
+      }
+      if (retained.size >= recoveryCapacity || guardedCells + session.entries.length > batchCapacity) {
+        const issues = Object.freeze([editingIssue({ kind: 'batch' }, 'recovery-limit',
+          'Reconcile a previous save before saving this batch.', 'rule')])
+        session.issues = issues
+        signalChange('validation')
+        return Promise.resolve({ status: 'invalid', issues, conflicts: empty })
+      }
+      const config = options
+      const observed = revision
+      const schema = host.schema?.()
+      const unchanged = () => live && batch === session && revision === observed &&
+        host.schema?.() === schema && options === config
+      const changes: GridCellChange[] = []
+      const columns: EditingColumn[] = []
+      const issues: GridEditIssue[] = []
+      const conflicts: GridEditConflict[] = []
+      for (const cells of session.rows.values()) {
+        let checkRow = true
+        for (const staged of cells.values()) {
+          const conflict = inspectDraft(staged, config)
+          if (!unchanged()) return Promise.resolve(unavailable)
+          if (conflict) {
+            conflicts.push(conflict)
+            setDraft(staged.address, { ...staged, conflict })
+            continue
+          }
+          if (staged.conflict) setDraft(staged.address, { ...staged, conflict: undefined })
+          const column = host.column(staged.address.columnKey)!
+          const messages = checks(staged, column, staged.proposed, checkRow)
+          if (!unchanged()) return Promise.resolve(unavailable)
+          if (messages !== staged.issues) setDraft(staged.address, { ...staged, issues: messages, conflict: undefined })
+          for (const message of messages) issues.push(message)
+          changes.push(change({ ...staged, issues: messages }, staged.proposed))
+          columns.push(column)
+          checkRow = false
+        }
+      }
+      if (conflicts.length) {
+        const frozen = Object.freeze(conflicts)
+        emit({ type: 'conflict', state: getState(), conflicts: frozen })
+        return Promise.resolve({ status: 'conflict', issues: Object.freeze(issues), conflicts: frozen })
+      }
+      if (issues.length) {
+        signalChange('validation')
+        return Promise.resolve({ status: 'invalid', issues: Object.freeze(issues), conflicts: empty })
+      }
+      session.issues = empty
+      return dispatch(changes, columns, [...session.rows.keys()], config, unchanged)
+    })
   }
 
   function invalid(editor: Editor, issues: readonly GridEditIssue[], proposed?: Value): GridEditCommitResult {
@@ -513,8 +821,8 @@ export function createEditingController(host: Host, options: GridEditingOptions,
 
   function find(publication: GridEditPublication): Transaction | undefined {
     if (transaction?.request.publicationToken === publication.token) return transaction
-    for (const tx of guarded.values()) if (tx.request.publicationToken === publication.token) return tx
-    return undefined
+    const tx = retained.get(publication.token?.transactionId)
+    return tx?.request.publicationToken === publication.token ? tx : undefined
   }
 
   function publish(publication: GridEditPublication): boolean {
@@ -537,22 +845,26 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     try {
       const latest = ++revision
       const tagged = publication && find(publication)
-      const transactions = transaction ? [transaction, ...guarded.values()] : guarded.values()
+      const transactions = transaction ? [transaction, ...retained.values()] : retained.values()
       for (const tx of transactions) {
         if (!current(tx) || latest !== revision) return
-        const { address } = tx.request.changes[0]
-        const evidence: Evidence = { tagged: tagged === tx, revision: latest, value: undefined }
+        const evidence: Evidence = { tagged: tagged === tx, revision: latest, sourceKnown: true }
         try {
-          const column = host.column(address.columnKey)
-          const row = host.row(address.rowKey)
-          evidence.sourceKnown = row !== undefined
-          if (!compatible(tx.column, column)) evidence.cause = 'schema-changed'
-          else if (!row) evidence.cause = 'row-missing'
-          else if (evidence.tagged) {
-            const value = readValue(tx.column, row, address.columnKey)
-            if (isEditScalar(value)) evidence.value = value
-            else evidence.cause = 'publication-mismatch'
+          const values: Value[] | undefined = evidence.tagged ? [] : undefined
+          for (let index = 0; index < tx.request.changes.length; index++) {
+            const { address } = tx.request.changes[index]
+            const row = host.row(address.rowKey)
+            if (row === undefined) evidence.sourceKnown = false
+            if (!compatible(tx.columns[index], host.column(address.columnKey))) evidence.cause = 'schema-changed'
+            else if (!row) evidence.cause ??= 'row-missing'
+            else if (values) {
+              const value = readValue(tx.columns[index], row, address.columnKey)
+              if (isEditScalar(value)) values[index] = value
+              else evidence.cause ??= 'publication-mismatch'
+            }
+            if (!current(tx) || latest !== revision) return
           }
+          if (!evidence.cause) evidence.values = values
         } catch { evidence.cause = 'publication-mismatch' }
         if (!current(tx) || latest !== revision) return
         tx.evidence = evidence
@@ -561,6 +873,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       if (latest === revision) {
         recheck()
         revalidate()
+        reconcileDrafts()
       }
     } finally { locked = before }
   }
@@ -576,7 +889,7 @@ export function createEditingController(host: Host, options: GridEditingOptions,
   function recover(command: { transactionId: string; action: 'reconcile' | 'abandon' }): Promise<GridEditCommitResult> {
     return transact(Promise.resolve<GridEditCommitResult>(unavailable), () => {
       const tx = transaction?.request.transactionId === command.transactionId ? transaction
-        : [...guarded.values()].find(entry => entry.request.transactionId === command.transactionId)
+        : retained.get(command.transactionId)
       if (!tx) return Promise.resolve(unavailable)
       if (tx.phase === 'saving') return Promise.resolve(status(tx))
       if (command.action === 'abandon') {
@@ -586,10 +899,13 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         disarm(tx)
         tx.phase = 'abandoned'
         tx.freshAfter = revision
-        guarded.set(affectedKey(tx), tx)
+        retained.set(tx.request.transactionId, tx)
+        for (const key of tx.affectedRows) guarded.set(key, tx)
+        guardedCells += tx.request.changes.length
         transaction = undefined
         const result = status(tx)
-        end('cancelled')
+        if (tx.request.mode === 'batch') closeBatch('discarded')
+        else end('cancelled')
         reconciliation?.abort.abort()
         emit({ type: 'abandon', recovery: recovery(tx), changes: tx.request.changes })
         return Promise.resolve(result)
@@ -634,11 +950,13 @@ export function createEditingController(host: Host, options: GridEditingOptions,
     canStart: (address, column) => transact(false, () => {
       if (guarded.has(address.rowKey)) return false
       try {
-        const target = resolve(address, undefined, column)
+        const target = resolve(address, draft(address)?.proposed, column)
         return !!target?.column.visible && target.eligible
       } catch { return false }
     }),
-    setInput, present: () => live ? active : null,
+    setInput, present: () => live ? active : null, draft,
+    reviewChanges: (offset, limit) => batch?.entries.slice(offset, offset + limit)
+      .map(staged => change(staged, staged.proposed)) ?? empty,
     configure(next) {
       const previousRules = options.rowValidators
       if (!Object.is(options.scopeKey, next.scopeKey)) {
@@ -646,19 +964,36 @@ export function createEditingController(host: Host, options: GridEditingOptions,
         return
       }
       const rulesChanged = !sameRowRules(previousRules, next.rowValidators)
-      if (!rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit &&
+      if (next.mode === options.mode && !rulesChanged && options.rowVersion === next.rowVersion && options.onCommit === next.onCommit &&
           options.onReconcile === next.onReconcile) return
       options = captureOptions(next)
+      applyRequestedMode()
       this.recheck()
       if (rulesChanged) transact(undefined, revalidate)
+      if (batch && !locked) signalChange()
     },
     recheck() {
       transact(undefined, () => {
         recheck()
         if (transaction) verify(transaction)
+        else if (batch && lastCheckedSchema !== host.schema?.()) {
+          lastCheckedSchema = host.schema?.()
+          reconcileDrafts()
+        }
       })
     },
-    adopted, publish, recover, commitEdit: commit,
+    adopted, publish, recover, commitEdit: commit, commitBatch,
+    beginBatch: () => transact(false, () => {
+      if (mode !== 'batch' || batch || active || transaction) return false
+      batch = { rows: new Map(), entries: [], issues: empty, conflictCount: 0 }
+      emit({ type: 'batch', action: 'opened' })
+      return live && !!batch
+    }),
+    discardBatch: () => transact(false, () => {
+      if (!batch || transaction) return false
+      closeBatch('discarded')
+      return true
+    }),
     resumeEdit: () => transact(false, () => {
       if (!active?.suspended || transaction && transaction.phase !== 'saving' || !host.displayed(active.address)) return false
       if (!host.column(active.address.columnKey)?.visible || active.conflict) return false
@@ -672,13 +1007,23 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       end('cancelled')
       return true
     }),
-    getPendingChanges: () => active?.proposed === undefined ? empty : Object.freeze([change(active, active.proposed)]),
+    getPendingChanges: () => batch ? Object.freeze(batch.entries.map(staged => change(staged, staged.proposed))) :
+      active?.proposed === undefined ? empty : Object.freeze([change(active, active.proposed)]),
     revertChange: address => transact(false, () => {
+      if (batch) {
+        if (transaction || !draft(address)) return false
+        setDraft(address)
+        batch.issues = empty
+        if (active && sameEditAddress(active.address, address)) end('cancelled')
+        else signalChange('change', address)
+        return true
+      }
       if (!active || transaction || !sameEditAddress(address, active.address)) return false
       end('cancelled')
       return true
     }),
     resolveConflict: (address, action) => transact(false, () => {
+      if (batch && draft(address)) return resolveBatchConflict(address, action)
       if (!active?.conflict || transaction || !sameEditAddress(address, active.address)) return false
       if (action === 'discard') { end('cancelled'); return true }
       if (action !== 'rebase') return false
@@ -702,9 +1047,11 @@ export function createEditingController(host: Host, options: GridEditingOptions,
       if (!live) return
       live = false
       active = null
-      const transactions = transaction ? [transaction, ...guarded.values()] : [...guarded.values()]
+      batch = undefined
+      const transactions = transaction ? [transaction, ...retained.values()] : [...retained.values()]
       transaction = undefined
       guarded.clear()
+      retained.clear()
       for (const tx of transactions) {
         disarm(tx)
         const result = { status: 'superseded', attemptId: tx.request.attemptId } as const
