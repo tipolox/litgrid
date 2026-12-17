@@ -1,7 +1,7 @@
 name: Candidate artifact qualification
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/community-editing-foundation]
 permissions:
   contents: read
 jobs:
