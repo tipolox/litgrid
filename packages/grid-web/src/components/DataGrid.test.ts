@@ -8,6 +8,41 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('DataGrid Shadow DOM boundary', () => {
+  it('renders inside the default open shadow root, leaving the light DOM clear', async () => {
+    const grid = new DataGrid()
+    grid.data = [{ name: 'Ada' }]
+    grid.columns = [{ key: 'name' }]
+    document.body.append(grid)
+    await grid.updateComplete
+
+    expect(grid.shadowRoot).toBeInstanceOf(ShadowRoot)
+    expect(grid.renderRoot).toBe(grid.shadowRoot)
+    expect(grid.renderRoot.querySelector('[role="grid"]')).not.toBeNull()
+    expect(grid.querySelector('[role="grid"]')).toBeNull()
+  })
+
+  it('delivers a user selection through an enclosing component boundary', async () => {
+    const host = document.createElement('div')
+    const grid = new DataGrid()
+    grid.config = { selection: { mode: 'row' } }
+    grid.data = [{ name: 'Ada' }]
+    grid.columns = [{ key: 'name' }]
+    host.attachShadow({ mode: 'open' }).append(grid)
+    document.body.append(host)
+    await grid.updateComplete
+
+    const selected = vi.fn()
+    host.addEventListener('selection-change', selected)
+    grid.renderRoot.querySelector<HTMLElement>('[role="gridcell"]')!.click()
+    await grid.updateComplete
+
+    expect(selected).toHaveBeenCalledTimes(1)
+    expect(selected.mock.calls[0][0].composed).toBe(true)
+    expect(grid.getSelection().rowIndexes).toEqual(new Set([0]))
+  })
+})
+
 describe('DataGrid ARIA support', () => {
   it('exposes the logical grid structure, coordinates, and configured label', async () => {
     const grid = new DataGrid()
